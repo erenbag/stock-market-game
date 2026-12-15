@@ -4,7 +4,7 @@
   "currency": "TRY",
   "starting_cash": 100000,
   "commission_rate": 0.001,
-  "tick_seconds": 5,
+  "tick_seconds": 10,
   "window_hours": 12,
   "signal_accuracy": 0.7
 }

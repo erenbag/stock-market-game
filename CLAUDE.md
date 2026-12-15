@@ -25,4 +25,5 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 (Faz 1'de doldurulacak: motor testleri, uygulama testleri, motoru yerelde çalıştırma.)
 
 ## Durum
-- 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Faz 1 onay bekliyor.
+- 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar). Faz 1 onay bekliyor; Flutter SDK henüz kurulu değil.
+- Tek geliştirici; Figma bağlı (ekranlar Faz 4 kodundan önce Figma'da netleşir).

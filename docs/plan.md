@@ -6,7 +6,7 @@
 
 **Architecture:** Python motoru (`engine/`) tohumlu ve deterministik olarak fiyat, haber, fon ve temettü üretir ve bunları statik dosyalara yazar. Zamanlanmış GitHub Actions motoru 6 saatte bir çalıştırıp sonraki 12 saatin dosyalarını ücretsiz statik barındırmaya yükler. Flutter uygulaması (`app/`) dosyaları indirir, saate göre oynatır; al-sat ve portföy telefonda tutulur, hiçbir fiyat telefonda hesaplanmaz.
 
-**Tech Stack:** Python 3.12, pytest, ruff; Flutter (stable) + Dart, flutter_test; GitHub Actions; statik barındırma (öneri: GitHub Pages); Faz 7'de Firebase Auth.
+**Tech Stack:** Python 3.12, pytest, ruff, cryptography (durum şifreleme); Flutter (stable) + Dart, flutter_test; GitHub Actions; GitHub Pages; Faz 7'de Firebase Auth.
 
 **Spec:** `docs/tasarim.md`
 
@@ -18,14 +18,16 @@
 - Fiyat hesabı yalnızca motorda; uygulama hazır dosyayı okur.
 - Motor tohumlu ve deterministik: aynı tohum + aynı başlangıç zamanı = bayt bayt aynı çıktı.
 - Tohum ve anahtarlar yalnızca GitHub Secrets'ta (`MARKET_SEED`, `STATE_KEY`); yerelde `.env` (gitignore'da).
-- Açık kararlar `config/game.json`'da: `game_name: "borsa-oyunu"`, `starting_cash: 100000`, `commission_rate: 0.001`, `tick_seconds: 5`, `window_hours: 12`, `signal_accuracy: 0.7`.
+- Açık kararlar `config/game.json`'da: `game_name: "borsa-oyunu"`, `starting_cash: 100000`, `commission_rate: 0.001`, `tick_seconds: 10`, `window_hours: 12`, `signal_accuracy: 0.7`.
 - Oyun adı yalnızca `config/game.json`'da; uygulama etiketi ve ekran yazıları oradan üretilir.
 - Dikey ekran; monitöre geçiş ≤ 0,5 sn.
 - 20 şirket, 5 sektör; şirketler batmaz (fiyat tabanı var).
 - Sinyaller 10'da 7 tutar (`signal_accuracy`).
 - Bütün zamanlar UTC epoch milisaniye; ekranda yerel saat.
 - Kod/yorum/commit İngilizce; ekran metinleri Türkçe.
-- Önce Android.
+- Önce Android. Paket kimliği: `io.github.erenbag.borsa` (oyun adından bağımsız, mağazaya çıktıktan sonra değişmez).
+- Play Console hedef yaş: 13+ (içerik herkese uygun; 13 altı için Aileler programına girilmez).
+- Tek geliştirici: motor ve uygulamayı aynı kişi yazar; fazlar sıralı.
 
 ## Review Focus
 
@@ -77,7 +79,7 @@ Barındırma kökünde:
 | --- | --- | --- |
 | `manifest.json` | `schema_version`, `generated_at`, pencere listesi (`start`, `end`, `path`) | her çalışma |
 | `universe.json` | şirketler, sektörler, fonlar, risk değerleri | nadiren |
-| `ticks/<start>.json.gz` | 12 saat, 5 sn adım, 20 şirket; fiyatlar kuruş tamsayı | her çalışma |
+| `ticks/<start>.json.gz` | 12 saat, 10 sn adım, 20 şirket; fiyatlar kuruş tamsayı | her çalışma |
 | `candles/1m.json.gz` | son 24 saat 1 dk mumlar (1G) | her çalışma |
 | `candles/1h.json.gz` | son 31 gün 1 sa mumlar (1H, 1A) | her çalışma |
 | `candles/1d.json.gz` | açılıştan önceki 1 yıl + sonrası, günlük mumlar (Tümü) | her çalışma |
@@ -110,7 +112,7 @@ def test_load_config_reads_repo_defaults():
     assert cfg.game_name == "borsa-oyunu"
     assert cfg.starting_cash == 100000
     assert cfg.commission_rate == 0.001
-    assert cfg.tick_seconds == 5
+    assert cfg.tick_seconds == 10
 
 def test_load_config_rejects_missing_key(tmp_path):
     p = tmp_path / "game.json"; p.write_text('{"game_name": "x"}')
@@ -126,7 +128,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 ### Task 1.2: Flutter iskeleti, dikey kilit, adın config'ten gelmesi
 
 **Files:**
-- Create: `app/` (`flutter create --org <paket öneki> --platforms android,ios app`), `scripts/sync_config.py`, `app/assets/config/game.json` (üretilir), `app/lib/config/game_config.dart`
+- Create: `app/` (`flutter create --org io.github.erenbag --project-name borsa --platforms android,ios app`), `scripts/sync_config.py`, `app/assets/config/game.json` (üretilir), `app/lib/config/game_config.dart`
 - Modify: `app/lib/main.dart`, `app/pubspec.yaml`, `app/android/app/src/main/AndroidManifest.xml` (`android:label="@string/app_name"`), `app/android/app/src/main/res/values/strings.xml`
 - Test: `app/test/smoke_test.dart`, `engine/tests/test_sync_config.py`
 
@@ -160,7 +162,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 | --- | --- | --- | --- |
 | 2.1 RNG | Sayaç tabanlı, anahtarlı akışlar: her (tohum, akış adı, adım) bağımsız; şirket eklemek diğerlerini değiştirmez; durum dosyasına RNG durumu yazılmaz | `Stream(seed: bytes, name: str)`, `.normal(step: int) -> float`, `.uniform(step: int) -> float` | aynı girdi aynı sayı; farklı ad bağımsız; 10⁵ örnekte ortalama/varyans |
 | 2.2 Evren | 20 kurgusal şirket, 5 sektör, başlangıç gerçek değeri, oynaklık, temettü politikası; 2 bağımsız fon + sektör fonları; risk 1-7 | `Company`, `Fund`, `build_universe() -> Universe` | 20 şirket, 5 sektör × 4; adlar benzersiz; yasak gerçek ad listesiyle çakışma yok |
-| 2.3 Fiyat modeli | Gerçek değer: yavaş log-rastgele yürüyüş + temelli haber sıçraması (kalıcı). Fiyat: gerçek değere log-ortalamaya dönüş + gürültü + söylenti şoku (geçici, sönümlenir). Taban: başlangıç fiyatının %2'si. `dt`'ye duyarlı (5 sn ve 1 dk adımda aynı dağılım) | `step(state: CompanyState, dt: float, shocks: Shocks, draws: Draws) -> CompanyState` (saf) | taban; uzun vadede fiyat/değer oranı 1 çevresinde; kalıcı ve geçici şokun farkı |
+| 2.3 Fiyat modeli | Gerçek değer: yavaş log-rastgele yürüyüş + temelli haber sıçraması (kalıcı). Fiyat: gerçek değere log-ortalamaya dönüş + gürültü + söylenti şoku (geçici, sönümlenir). Taban: başlangıç fiyatının %2'si. `dt`'ye duyarlı (10 sn ve 1 dk adımda aynı dağılım) | `step(state: CompanyState, dt: float, shocks: Shocks, draws: Draws) -> CompanyState` (saf) | taban; uzun vadede fiyat/değer oranı 1 çevresinde; kalıcı ve geçici şokun farkı |
 | 2.4 Fiyat etkisi kancası | `PriceImpact` protokolü; v1'de `NoImpact` sıfır döner; simülatör her adımda çağırır | `PriceImpact.shock(company_id, t) -> float` | `NoImpact` ile sonuç kancasız sonuçla aynı |
 | 2.5 Haberler | Şablonlar: olay türü (temelli/söylenti/abartı), etki gücü, süre, şirket/sektör; Türkçe metin; sinyal içeren haberlerde yön `signal_accuracy` olasılıkla doğru | `NewsEvent(id, time, company_id, kind, headline, body, strength, duration)`, `generate_news(...)` | 1000 sinyalde isabet 0,65-0,75; temelli haber gerçek değeri kalıcı değiştirir, söylenti değiştirmez |
 | 2.6 Bilanço ve temettü | Haftada bir bilanço (haber + gerçek değer etkisi); temettü olayları (hak kullanım zamanı, hisse başı TL) | `EarningsReport`, `DividendEvent(company_id, ex_time, amount_per_share)` | her şirket haftada tam 1 bilanço; temettü fiyatı tutar kadar düşürür |
@@ -177,7 +179,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Test yaklaşımı:** CLI uçtan uca testi (geçici klasörde iki ardışık `advance`, çakışan ticklerin eşitliği); workflow `workflow_dispatch` ile elle tetiklenip çıktı URL'den indirilerek doğrulanır; durum dosyasının şifresiz açılamadığı test edilir.
 
 - 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını commit'le (`[skip ci]`, 60 gün kuralını da karşılar).
-- 3.2 Barındırmaya yükleme (öneri: GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
+- 3.2 Barındırmaya yükleme (GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
 - 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş.
 - 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
 
@@ -185,11 +187,11 @@ def test_load_config_rejects_missing_key(tmp_path):
 
 ## Faz 4: Flutter iskeleti
 
-**Bitiş ölçütü:** telefonda canlı akan piyasa görünüyor (5 sn'de bir değişen fiyatlar), internet kesilince son veriyle devam ediyor.
+**Bitiş ölçütü:** telefonda canlı akan piyasa görünüyor (10 sn'de bir değişen fiyatlar), internet kesilince son veriyle devam ediyor.
 **Test yaklaşımı:** veri katmanı birim testleri (sahte HTTP), `ServerClock` testi, widget testleri (sekmeler, piyasa listesi), Figma'daki ekranlarla golden testler, gerçek telefonda elle deneme.
 
 - 4.1 Veri katmanı: `MarketRepository` (manifest → pencere → mumlar/haber indir, diske önbellekle), `ServerClock` (HTTP `Date` farkı).
-- 4.2 Oynatıcı: `MarketPlayback.priceAt(companyId, DateTime now) -> int` (kuruş), 5 sn'de bir yayın.
+- 4.2 Oynatıcı: `MarketPlayback.priceAt(companyId, DateTime now) -> int` (kuruş), 10 sn'de bir yayın.
 - 4.3 Ekranlar: alt sekmeler (Ofis, Eğitim, Profil); ofis arka planı + monitör dokunma alanı; monitör içinde Piyasa/Haber/Portföy sekmeleri, "← Ofis"; geçiş ≤ 0,5 sn.
 - 4.4 Hisse ekranı: fiyat, değişim, grafik (1G/1H/1A/Tümü), AL/SAT (bu fazda pasif), sağ üstte Haber düğmesi.
 - 4.5 Çevrimdışı: önbellekteki son veri; pencere bittiyse "veri güncel değil" bandı.
@@ -201,7 +203,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 
 - 5.1 Alan modeli: `Portfolio` (nakit, pozisyonlar, ortalama maliyet), `TradeService.buy/sell` (tam adet, komisyon = tutar × `commission_rate`, kuruşa yuvarlama), hata türleri (yetersiz nakit/adet).
 - 5.2 AL/SAT penceresi: eldeki adet, tutar + komisyon önizlemesi, risk göstergesi, büyük alımda "Emin misin?" (eşik: nakdin %50'si, öneri).
-- 5.3 Zarar kes: emir kaydı; açılışta ve oynatma sırasında geçmiş ticklere bakıp ilk tetiklenen fiyattan uygular.
+- 5.3 Zarar kes: emir kaydı (adet + tetik fiyatı). Gerçek hayattaki gibi: fiyat tetiğe değince ya da altına inince emir piyasa emrine döner ve pozisyon (belirtilen adet) o tick'in fiyatından satılır; fiyat boşlukla tetiğin altına düştüyse satış daha düşük fiyattan olur (kayma). Uygulama kapalıyken tetiklendiyse açılışta, tetiklendiği tick'in fiyatıyla uygulanır. Test: boşluklu düşüşte satış fiyatı < tetik.
 - 5.4 Fonlar: günlük fiyattan alım-satım, risk değeri.
 - 5.5 Temettü: hak kullanım anında eldeki adet × tutar; açılışta kaçırılanlar uygulanır.
 - 5.6 Portföy ekranı: maliyet, kâr/zarar, dağılım.
@@ -230,17 +232,23 @@ def test_load_config_rejects_missing_key(tmp_path):
 
 ---
 
+## Kararlar (2026-12-15)
+
+| # | Konu | Karar |
+| --- | --- | --- |
+| 1 | Barındırma | GitHub Pages |
+| 2 | Durum dosyası | Şifrelenip repoya commit edilir (AES-GCM, anahtar `STATE_KEY` GitHub Secrets'ta) |
+| 3 | Gelecek fiyatlar dosyada | Lig gelene kadar kabul |
+| 4 | Tick aralığı | 10 sn |
+| 5 | Grafik süreleri | 1G = 24 saat (1 dk mum), 1H = 7 gün, 1A = 30 gün (1 sa mum), Tümü = günlük |
+| 6 | Komisyon | Alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı |
+| 7 | Adet | Hisselerde tam adet, fonlarda kesirli pay (6 ondalık) |
+| 8 | Zarar kes | Gerçek hayattaki gibi: tetiklenince piyasa emri, o anki fiyattan çıkış (kayma olabilir); kapalıyken tetiklendiyse açılışta geriye dönük |
+| 9 | Paket kimliği | `io.github.erenbag.borsa` |
+| 10 | Yaş | Play Console'da 13+; içerik herkese uygun |
+| 11 | Geliştirici | Tek kişi; motor ve uygulama sırayla |
+| 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur |
+
 ## Açık sorular
 
-1. **Barındırma:** GitHub Pages (öneri: ücretsiz, repo ile aynı yerde) mi, Cloudflare R2 mi?
-2. **Durum dosyası gizliliği:** durum gerçek değerleri içerir; public repoda açık durursa oyuncu "gerçek değeri" görür. Şifreli commit (öneri, anahtar Secrets'ta) uygun mu?
-3. **Gelecek fiyatlar dosyada:** 12 saatlik dosya ileri fiyatları içerir, meraklı biri görebilir. Lig gelene kadar kabul (öneri) mi?
-4. **Tick aralığı:** sabit 5 sn (öneri) mi, 10 sn mi?
-5. **Grafik süreleri:** 1G = son 24 saat (1 dk mum), 1H = son 7 gün, 1A = son 30 gün (1 sa mum), Tümü = günlük. Doğru mu?
-6. **Komisyon:** alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı. Doğru mu?
-7. **Adet:** hisselerde tam adet, fonlarda kesirli pay (öneri). Uygun mu?
-8. **Zarar kes:** uygulama kapalıyken tetiklenirse açılışta, tetiklendiği andaki fiyattan uygulansın (öneri). Uygun mu?
-9. **Paket kimliği** (`com.xxx.yyy`) mağazaya çıkınca değişmez; oyun adından bağımsız bir kimlik (örn. `io.github.erenbag.borsa`) seçelim mi?
-10. **Yaş:** 18 yaş altı hedeflenince Google Play "Aileler" kuralları ve Firebase için ek şartlar gelir. 13+ mı, herkes mi?
-11. **Flutter işi:** Flutter tarafını arkadaşın mı yazacak, ben mi? (İş bölümü Faz 4 planını değiştirir.)
-12. **Şirket adları:** 20 kurgusal ad ve 5 sektörü ben önerip sana onaylatayım mı? ("Anadolu", "Deniz" gibi kelimeler gerçek şirket adlarına yakın düşebilir; gerçek BIST adlarıyla çakışma kontrolü yapılacak.)
+Şimdilik yok. Seviye atlama rakamları Faz 6 planında, lig kuralları 2. aşamada sorulacak.
