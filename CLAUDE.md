@@ -34,7 +34,8 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
   ardından `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine advance --dev --no-encrypt --out engine/out --state engine/state/state.json --now 2027-01-01T06:30:00Z`
   (`--now` verilmezse şu anki UTC saati). Gerçekte `--dev --no-encrypt` yerine `STATE_KEY` (32 baytın base64'ü) verilir.
   `genesis` mevcut durum dosyasının üzerine yazmaz (`--force`); `--history-days N` geçmişi kısaltır (varsayılan 365).
-  Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor.
+  Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor, `MARKET_SEED` durumun tohumuyla uyuşmuyor ya da `--out` durumun gerisinde.
+  Durum dosyası sürüm 2'dir (tohum parmak izi taşır); eski yerel durum için `genesis --force` yeniden çalıştırılır.
 
 ## Durum
 - 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar).
@@ -42,4 +43,5 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Repo: https://github.com/erenbag/stock-market-game (public, MIT). Paket kimliği: `io.github.erenbag.stockgame`. Oyun adı ayrıca belirlenecek.
 - Flutter SDK: `C:\dev\flutter` (3.50.3 stable). Android SDK `%LOCALAPPDATA%\Android\sdk` (NDK 28.2, platform 36).
 - Tek geliştirici; Figma bağlı (ekranlar Faz 4 kodundan önce Figma'da netleşir).
-- Faz 2'de ele alınacak küçükler: `config.py` `_TYPES` dataclass'tan türetilsin, float alanlarda int→float dönüşümü, `sync_config` anahtar doğrulaması, CI'da l10n dosyalarının güncelliği, `en` yerel ayarı için widget testi, CI'da çift çalışma ve önbellek.
+- 2026-12-15: Faz 2 (fiyat motoru) `worktree-phase-2-engine` dalında tamamlandı: tohumlu, deterministik motor (sayaç tabanlı RNG, 20 şirket/5 sektör/7 fon, kesin OU fiyat modeli, haberler, bilanço ve temettü, fon NAV'ları), 1 yıllık geçmiş ve mumlar, şifreli durum ile kesintisiz devam, şema v1 dosyaları ve `genesis`/`advance` CLI. Yerelde 141 Python testi (50 tohum × 1 yıl ve altın test dahil) ve ruff temiz. Çıktı sözleşmesi ve Faz 3 notları: `docs/plan.md` > Çıktı dosyaları.
+- Faz 3'te ele alınacak küçükler: `config.py` `_TYPES` dataclass'tan türetilsin, float alanlarda int→float dönüşümü, `sync_config` anahtar doğrulaması, CI'da l10n dosyalarının güncelliği, `en` yerel ayarı için widget testi, CI'da çift çalışma ve önbellek, CI'da pip önbelleği.
