@@ -16,6 +16,7 @@ include = ["market_engine*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: long-running tests (still run by default)"]
 
 [tool.ruff]
 line-length = 100
