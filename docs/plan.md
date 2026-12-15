@@ -1,0 +1,246 @@
+# İlk Sürüm Uygulama Planı
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Tasarım dokümanındaki "İlk sürüm" satırlarını 7 fazda, her faz sonunda denenebilir bir çıktıyla teslim etmek.
+
+**Architecture:** Python motoru (`engine/`) tohumlu ve deterministik olarak fiyat, haber, fon ve temettü üretir ve bunları statik dosyalara yazar. Zamanlanmış GitHub Actions motoru 6 saatte bir çalıştırıp sonraki 12 saatin dosyalarını ücretsiz statik barındırmaya yükler. Flutter uygulaması (`app/`) dosyaları indirir, saate göre oynatır; al-sat ve portföy telefonda tutulur, hiçbir fiyat telefonda hesaplanmaz.
+
+**Tech Stack:** Python 3.12, pytest, ruff; Flutter (stable) + Dart, flutter_test; GitHub Actions; statik barındırma (öneri: GitHub Pages); Faz 7'de Firebase Auth.
+
+**Spec:** `docs/tasarim.md`
+
+**Ayrıntı düzeyi:** Faz 1 adım adım yazıldı. Faz 2-7 görev, arayüz, bitiş ölçütü ve test yaklaşımı düzeyindedir; her faza başlamadan önce o faz için adım adım plan `docs/superpowers/plans/YYYY-MM-DD-faz-N-<ad>.md` olarak yazılır ve onaya sunulur (CLAUDE.md kuralı). Bunun nedeni Faz 2+ ayrıntılarının aşağıdaki açık sorulara bağlı olması.
+
+## Global Constraints
+
+- Gerçek şirket adı, gerçek borsa verisi, gerçek para, yatırım tavsiyesi, şans kutusu yok.
+- Fiyat hesabı yalnızca motorda; uygulama hazır dosyayı okur.
+- Motor tohumlu ve deterministik: aynı tohum + aynı başlangıç zamanı = bayt bayt aynı çıktı.
+- Tohum ve anahtarlar yalnızca GitHub Secrets'ta (`MARKET_SEED`, `STATE_KEY`); yerelde `.env` (gitignore'da).
+- Açık kararlar `config/game.json`'da: `game_name: "borsa-oyunu"`, `starting_cash: 100000`, `commission_rate: 0.001`, `tick_seconds: 5`, `window_hours: 12`, `signal_accuracy: 0.7`.
+- Oyun adı yalnızca `config/game.json`'da; uygulama etiketi ve ekran yazıları oradan üretilir.
+- Dikey ekran; monitöre geçiş ≤ 0,5 sn.
+- 20 şirket, 5 sektör; şirketler batmaz (fiyat tabanı var).
+- Sinyaller 10'da 7 tutar (`signal_accuracy`).
+- Bütün zamanlar UTC epoch milisaniye; ekranda yerel saat.
+- Kod/yorum/commit İngilizce; ekran metinleri Türkçe.
+- Önce Android.
+
+## Review Focus
+
+1. **Telefon saati yanlış / elle değiştirilmiş:** uygulama fiyatı cihaz saatine göre değil, indirmenin HTTP `Date` başlığından hesaplanan sunucu saati farkıyla seçer. Test: Faz 4 `ServerClock` testi (saat 2 saat ileri iken doğru tick).
+2. **Uygulama uzun süre kapalı / veri penceresi bitti:** son dosya geçmişteyse uygulama son fiyatta durur, "veri güncel değil" gösterir, çökmez; zarar kes ve temettü açılışta geriye dönük uygulanır. Test: Faz 4 ve Faz 5.
+3. **Actions gecikir ya da bir çalışma başarısız olur:** 6 saatte bir 12 saat üretildiği için en az 6 saat tampon var; motor bir önceki pencereyle çakışan kısmı aynı üretir (deterministik). Test: Faz 3 "iki ardışık çalışmanın çakışan tickleri eşit".
+4. **Fiyat sıfıra/negatife düşmesi, aşırı uçuş:** fiyat tabanı ve log-fiyat ortalamaya dönüşü. Test: Faz 2, 50 tohum × 1 yıl özellik testi.
+5. **Komisyon ve yuvarlama:** küçük alımlarda komisyon, kuruş yuvarlaması, eldekinden fazla satış, nakitten fazla alım. Test: Faz 5 `TradeService` sınır testleri.
+
+---
+
+## Dosya yapısı (hedef)
+
+```
+config/game.json                 # single source of open decisions + game name
+engine/
+  pyproject.toml
+  market_engine/
+    __init__.py
+    config.py                    # load config/game.json
+    rng.py                       # counter-based, keyed random streams
+    universe.py                  # companies, sectors, funds (static definitions)
+    model.py                     # fundamental value + price dynamics (pure functions)
+    news.py                      # news templates and event generation
+    funds.py                     # sector funds + independent funds (daily NAV)
+    dividends.py                 # weekly earnings + dividend events
+    impact.py                    # PriceImpact interface (v1: NoImpact)
+    simulator.py                 # steps the market over a time range
+    state.py                     # save/load (+ encrypt) engine state
+    history.py                   # pre-launch history + candle aggregation
+    publish.py                   # write output files (schema v1)
+    cli.py                       # `python -m market_engine ...`
+  tests/
+app/                             # flutter create output
+  lib/
+    config/  data/  domain/  ui/
+  test/
+scripts/sync_config.py           # config/game.json -> app assets + Android label
+.github/workflows/ci.yml         # tests on every push/PR
+.github/workflows/publish.yml    # scheduled engine run + upload
+docs/
+```
+
+## Çıktı dosyaları (şema v1, öneri)
+
+Barındırma kökünde:
+
+| Dosya | İçerik | Güncellenme |
+| --- | --- | --- |
+| `manifest.json` | `schema_version`, `generated_at`, pencere listesi (`start`, `end`, `path`) | her çalışma |
+| `universe.json` | şirketler, sektörler, fonlar, risk değerleri | nadiren |
+| `ticks/<start>.json.gz` | 12 saat, 5 sn adım, 20 şirket; fiyatlar kuruş tamsayı | her çalışma |
+| `candles/1m.json.gz` | son 24 saat 1 dk mumlar (1G) | her çalışma |
+| `candles/1h.json.gz` | son 31 gün 1 sa mumlar (1H, 1A) | her çalışma |
+| `candles/1d.json.gz` | açılıştan önceki 1 yıl + sonrası, günlük mumlar (Tümü) | her çalışma |
+| `news.json` | son 30 gün + penceredeki haberler (`time` ileri tarihli olabilir; uygulama `time ≤ now` olanı gösterir) | her çalışma |
+| `funds.json` | fon günlük fiyatları | her çalışma |
+| `corporate.json` | bilançolar ve temettü olayları (hak kullanım zamanı, hisse başı tutar) | her çalışma |
+
+---
+
+## Faz 1: Kurulum
+
+**Bitiş ölçütü:** `engine` testleri ve `app` testleri yerelde ve CI'da geçiyor; boş uygulama Android'de dikey açılıyor, başlığında `config/game.json`'daki ad görünüyor.
+**Test yaklaşımı:** pytest duman testi + config yükleme testi; flutter widget duman testi; CI her push'ta ikisini çalıştırır.
+**Önkoşul:** Flutter SDK + Android Studio kurulu, `flutter doctor` temiz.
+
+### Task 1.1: Motor iskeleti ve config yükleme
+
+**Files:**
+- Create: `engine/pyproject.toml`, `engine/market_engine/__init__.py`, `engine/market_engine/config.py`
+- Test: `engine/tests/test_config.py`
+
+**Interfaces:**
+- Produces: `market_engine.config.GameConfig` (frozen dataclass: `game_name: str`, `currency: str`, `starting_cash: int`, `commission_rate: float`, `tick_seconds: int`, `window_hours: int`, `signal_accuracy: float`); `load_config(path: Path | None = None) -> GameConfig` (varsayılan: repo kökündeki `config/game.json`; `_` ile başlayan anahtarları yok sayar).
+
+- [ ] **Step 1: Failing test yaz**
+
+```python
+def test_load_config_reads_repo_defaults():
+    cfg = load_config()
+    assert cfg.game_name == "borsa-oyunu"
+    assert cfg.starting_cash == 100000
+    assert cfg.commission_rate == 0.001
+    assert cfg.tick_seconds == 5
+
+def test_load_config_rejects_missing_key(tmp_path):
+    p = tmp_path / "game.json"; p.write_text('{"game_name": "x"}')
+    with pytest.raises(ValueError, match="starting_cash"):
+        load_config(p)
+```
+
+- [ ] **Step 2:** `cd engine && python -m pytest -v` → FAIL (`ModuleNotFoundError`)
+- [ ] **Step 3:** `pyproject.toml` (setuptools, `requires-python = ">=3.12"`, dev extras: `pytest`, `ruff`), `config.py` yaz.
+- [ ] **Step 4:** `python -m pytest -v` → 2 passed; `ruff check .` → temiz
+- [ ] **Step 5:** Commit `chore(engine): scaffold package and config loader`
+
+### Task 1.2: Flutter iskeleti, dikey kilit, adın config'ten gelmesi
+
+**Files:**
+- Create: `app/` (`flutter create --org <paket öneki> --platforms android,ios app`), `scripts/sync_config.py`, `app/assets/config/game.json` (üretilir), `app/lib/config/game_config.dart`
+- Modify: `app/lib/main.dart`, `app/pubspec.yaml`, `app/android/app/src/main/AndroidManifest.xml` (`android:label="@string/app_name"`), `app/android/app/src/main/res/values/strings.xml`
+- Test: `app/test/smoke_test.dart`, `engine/tests/test_sync_config.py`
+
+**Interfaces:**
+- Produces: `GameConfig.load() -> Future<GameConfig>` (Dart; asset'ten okur, alanlar Python ile aynı adlar camelCase); `scripts/sync_config.py` → `app/assets/config/game.json` kopyası ve `strings.xml` içinde `app_name`.
+
+- [ ] **Step 1:** Failing testler: Python `test_sync_config_writes_label` (geçici klasörde `strings.xml`'de `<string name="app_name">borsa-oyunu</string>`); Dart `smoke_test`: uygulama açılınca `find.text('borsa-oyunu')` bulunur.
+- [ ] **Step 2:** Çalıştır → FAIL
+- [ ] **Step 3:** `flutter create`, `sync_config.py`, `main.dart`'ta `SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp])` ve config'ten başlık.
+- [ ] **Step 4:** `python -m pytest`, `cd app && flutter test`, `flutter analyze` → hepsi temiz; `flutter run` ile telefonda dikey açılış elle doğrulanır.
+- [ ] **Step 5:** Commit `chore(app): scaffold flutter app with portrait lock and config-driven name`
+
+### Task 1.3: CI ve komutlar
+
+**Files:**
+- Create: `.github/workflows/ci.yml`
+- Modify: `CLAUDE.md` (Komutlar bölümü), `README.md`
+
+- [ ] **Step 1:** `ci.yml`: iki iş: `engine` (setup-python 3.12, `pip install -e engine[dev]`, `ruff check`, `pytest`), `app` (subosito/flutter-action stable, `python scripts/sync_config.py --check`, `flutter analyze`, `flutter test`). `--check`: üretilen dosyalar config'le uyuşmazsa çıkış kodu 1.
+- [ ] **Step 2:** Push → Actions'ta iki iş yeşil.
+- [ ] **Step 3:** Commit `ci: run engine and app tests on push`
+
+---
+
+## Faz 2: Fiyat motoru (Python)
+
+**Bitiş ölçütü:** aynı tohum aynı piyasayı üretir (test); 1 yıllık geçmiş çıkar; şema v1 dosyaları yerel klasöre yazılır; durum kaydedilip kaldığı yerden devam edilir ve kesintisiz çalışmayla aynı sonucu verir.
+**Test yaklaşımı:** saf fonksiyonlara birim testi; çok tohumlu özellik testleri (fiyat > taban, ortalamaya dönüş, sinyal isabeti 0,7 ± 0,05); altın dosya testi (sabit tohumun ilk 100 tick'i) kütüphane sürümüyle akış değişirse yakalar.
+
+| Görev | İçerik | Arayüz (üretilen) | Testler |
+| --- | --- | --- | --- |
+| 2.1 RNG | Sayaç tabanlı, anahtarlı akışlar: her (tohum, akış adı, adım) bağımsız; şirket eklemek diğerlerini değiştirmez; durum dosyasına RNG durumu yazılmaz | `Stream(seed: bytes, name: str)`, `.normal(step: int) -> float`, `.uniform(step: int) -> float` | aynı girdi aynı sayı; farklı ad bağımsız; 10⁵ örnekte ortalama/varyans |
+| 2.2 Evren | 20 kurgusal şirket, 5 sektör, başlangıç gerçek değeri, oynaklık, temettü politikası; 2 bağımsız fon + sektör fonları; risk 1-7 | `Company`, `Fund`, `build_universe() -> Universe` | 20 şirket, 5 sektör × 4; adlar benzersiz; yasak gerçek ad listesiyle çakışma yok |
+| 2.3 Fiyat modeli | Gerçek değer: yavaş log-rastgele yürüyüş + temelli haber sıçraması (kalıcı). Fiyat: gerçek değere log-ortalamaya dönüş + gürültü + söylenti şoku (geçici, sönümlenir). Taban: başlangıç fiyatının %2'si. `dt`'ye duyarlı (5 sn ve 1 dk adımda aynı dağılım) | `step(state: CompanyState, dt: float, shocks: Shocks, draws: Draws) -> CompanyState` (saf) | taban; uzun vadede fiyat/değer oranı 1 çevresinde; kalıcı ve geçici şokun farkı |
+| 2.4 Fiyat etkisi kancası | `PriceImpact` protokolü; v1'de `NoImpact` sıfır döner; simülatör her adımda çağırır | `PriceImpact.shock(company_id, t) -> float` | `NoImpact` ile sonuç kancasız sonuçla aynı |
+| 2.5 Haberler | Şablonlar: olay türü (temelli/söylenti/abartı), etki gücü, süre, şirket/sektör; Türkçe metin; sinyal içeren haberlerde yön `signal_accuracy` olasılıkla doğru | `NewsEvent(id, time, company_id, kind, headline, body, strength, duration)`, `generate_news(...)` | 1000 sinyalde isabet 0,65-0,75; temelli haber gerçek değeri kalıcı değiştirir, söylenti değiştirmez |
+| 2.6 Bilanço ve temettü | Haftada bir bilanço (haber + gerçek değer etkisi); temettü olayları (hak kullanım zamanı, hisse başı TL) | `EarningsReport`, `DividendEvent(company_id, ex_time, amount_per_share)` | her şirket haftada tam 1 bilanço; temettü fiyatı tutar kadar düşürür |
+| 2.7 Fonlar | Sektör fonu: bileşen hisselerden günlük NAV; para piyasası fonu (düşük oynak, yavaş artan), ikinci bağımsız fon (daha oynak); günde bir fiyat | `fund_navs(day) -> dict[str, int]` | sektör fonu bileşenleri izler; para piyasası günlük düşüş oranı çok düşük |
+| 2.8 Simülatör + durum | Zaman aralığını adımlar; durum kaydet/yükle (JSON, isteğe bağlı şifreli); `run(a→c)` = `run(a→b)` + kaydet + yükle + `run(b→c)` | `Simulator.run(start_ms, end_ms, step_s) -> Iterator[Tick]`, `save_state(path, key?)`, `load_state(path, key?)` | bölünmüş çalışma = kesintisiz çalışma (bayt eşit) |
+| 2.9 Geçmiş + mumlar | Açılıştan önce 1 yıl, 1 dk adımla; 1m/1h/1d mumlar | `generate_history(start_ms, days=365)`, `aggregate(ticks, interval) -> list[Candle]` | 365 günlük mum; OHLC tutarlı (low ≤ open,close ≤ high) |
+| 2.10 Yayın dosyaları + CLI | Şema v1 dosyalarını yazar; `python -m market_engine genesis --out DIR`, `advance --state S --out DIR --until <ms>` | `write_outputs(dir, ...)` | dosyalar JSON şemasına uyar; aynı tohumla iki çalışma aynı dosyaları üretir |
+
+---
+
+## Faz 3: Yayın hattı
+
+**Bitiş ölçütü:** dosyalar kendiliğinden yenileniyor: Actions 6 saatte bir çalışıyor, barındırmadaki `manifest.json` güncelleniyor, durum repoya şifreli yazılıyor.
+**Test yaklaşımı:** CLI uçtan uca testi (geçici klasörde iki ardışık `advance`, çakışan ticklerin eşitliği); workflow `workflow_dispatch` ile elle tetiklenip çıktı URL'den indirilerek doğrulanır; durum dosyasının şifresiz açılamadığı test edilir.
+
+- 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını commit'le (`[skip ci]`, 60 gün kuralını da karşılar).
+- 3.2 Barındırmaya yükleme (öneri: GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
+- 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş.
+- 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
+
+---
+
+## Faz 4: Flutter iskeleti
+
+**Bitiş ölçütü:** telefonda canlı akan piyasa görünüyor (5 sn'de bir değişen fiyatlar), internet kesilince son veriyle devam ediyor.
+**Test yaklaşımı:** veri katmanı birim testleri (sahte HTTP), `ServerClock` testi, widget testleri (sekmeler, piyasa listesi), Figma'daki ekranlarla golden testler, gerçek telefonda elle deneme.
+
+- 4.1 Veri katmanı: `MarketRepository` (manifest → pencere → mumlar/haber indir, diske önbellekle), `ServerClock` (HTTP `Date` farkı).
+- 4.2 Oynatıcı: `MarketPlayback.priceAt(companyId, DateTime now) -> int` (kuruş), 5 sn'de bir yayın.
+- 4.3 Ekranlar: alt sekmeler (Ofis, Eğitim, Profil); ofis arka planı + monitör dokunma alanı; monitör içinde Piyasa/Haber/Portföy sekmeleri, "← Ofis"; geçiş ≤ 0,5 sn.
+- 4.4 Hisse ekranı: fiyat, değişim, grafik (1G/1H/1A/Tümü), AL/SAT (bu fazda pasif), sağ üstte Haber düğmesi.
+- 4.5 Çevrimdışı: önbellekteki son veri; pencere bittiyse "veri güncel değil" bandı.
+
+## Faz 5: İşlem
+
+**Bitiş ölçütü:** 100.000 TL ile hisse ve fon alınıp satılıyor, komisyon kesiliyor, zarar kes tetikleniyor, temettü nakde ekleniyor; uygulama kapatılıp açılınca her şey yerinde.
+**Test yaklaşımı:** saf Dart alan modeli (`Portfolio`, `TradeService`) için kapsamlı birim testleri; yerel kayıt için gidiş-dönüş testi; zarar kes ve temettünün geriye dönük uygulanması için zaman yolculuğu testleri.
+
+- 5.1 Alan modeli: `Portfolio` (nakit, pozisyonlar, ortalama maliyet), `TradeService.buy/sell` (tam adet, komisyon = tutar × `commission_rate`, kuruşa yuvarlama), hata türleri (yetersiz nakit/adet).
+- 5.2 AL/SAT penceresi: eldeki adet, tutar + komisyon önizlemesi, risk göstergesi, büyük alımda "Emin misin?" (eşik: nakdin %50'si, öneri).
+- 5.3 Zarar kes: emir kaydı; açılışta ve oynatma sırasında geçmiş ticklere bakıp ilk tetiklenen fiyattan uygular.
+- 5.4 Fonlar: günlük fiyattan alım-satım, risk değeri.
+- 5.5 Temettü: hak kullanım anında eldeki adet × tutar; açılışta kaçırılanlar uygulanır.
+- 5.6 Portföy ekranı: maliyet, kâr/zarar, dağılım.
+- 5.7 Yerel kayıt (öneri: `drift`/sqlite) + şema sürümü.
+
+## Faz 6: Haber ve eğitim
+
+**Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
+**Test yaklaşımı:** seviye kuralları için saf birim testleri (`LevelRules.evaluate(portfolioHistory) -> Level`), ders içeriği için içerik doğrulama testi (her dersin anlatım/örnek/mini görevi var, "Unutma: gerçek hayatta" notu gereken derslerde var), widget testleri.
+
+- 6.1 Haber ekranı ve hisse ekranındaki Haber düğmesi (okunmamış noktası).
+- 6.2 Ders içeriği (Türkçe, `app/assets/lessons/*.json`): 1-3. seviye konuları dokümandaki tabloya göre; ilk karşılaşmada geçilebilir pop-up; Eğitim sekmesinde tamamlanma oranı.
+- 6.3 Seviye: atlama şartı (portföy hedefi + süre + tek hisseye yığmama), unvan geri alınmaz; rakamlar `config/game.json`'a eklenir (geçici).
+- 6.4 Ofis değişimi: Ev masası → Küçük ofis → Büyük ofis görselleri; seviye kilitleri (zarar kes 2. seviyede, göstergeler 3. seviyede).
+- 6.5 Göstergeler (3. seviye): ortalama ve RSI uygulamada mumlardan hesaplanır (gösterge fiyat üretmez, kuralı bozmaz); şirket değer tablosu (F/K, PD/DD) motorun bilanço dosyasından.
+
+## Faz 7: Hesap ve yayın
+
+**Bitiş ölçütü:** misafir oynuyor, isteyen Google/e-postayla hesap açıp ilerlemesini taşıyor; kapalı test (12 kişi, 14 gün) başlamış.
+**Test yaklaşımı:** Firebase emülatörüyle entegrasyon testleri; misafir → hesap geçişinde veri kaybı olmadığı testi; kapalı testte geri bildirim formu.
+
+- 7.1 Firebase Auth (anonim → Google/e-posta bağlama), misafire tek seferlik silme uyarısı.
+- 7.2 İlerlemenin kaydı (Firestore; yalnızca portföy, seviye, ders durumu; kişisel veri yok).
+- 7.3 "Sen yokken" özeti, 2 dakikalık ilk tur (ilk alımı yaptırır).
+- 7.4 Gizlilik politikası, yaş derecelendirmesi, Play Console, kapalı test, mağaza yayını.
+
+---
+
+## Açık sorular
+
+1. **Barındırma:** GitHub Pages (öneri: ücretsiz, repo ile aynı yerde) mi, Cloudflare R2 mi?
+2. **Durum dosyası gizliliği:** durum gerçek değerleri içerir; public repoda açık durursa oyuncu "gerçek değeri" görür. Şifreli commit (öneri, anahtar Secrets'ta) uygun mu?
+3. **Gelecek fiyatlar dosyada:** 12 saatlik dosya ileri fiyatları içerir, meraklı biri görebilir. Lig gelene kadar kabul (öneri) mi?
+4. **Tick aralığı:** sabit 5 sn (öneri) mi, 10 sn mi?
+5. **Grafik süreleri:** 1G = son 24 saat (1 dk mum), 1H = son 7 gün, 1A = son 30 gün (1 sa mum), Tümü = günlük. Doğru mu?
+6. **Komisyon:** alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı. Doğru mu?
+7. **Adet:** hisselerde tam adet, fonlarda kesirli pay (öneri). Uygun mu?
+8. **Zarar kes:** uygulama kapalıyken tetiklenirse açılışta, tetiklendiği andaki fiyattan uygulansın (öneri). Uygun mu?
+9. **Paket kimliği** (`com.xxx.yyy`) mağazaya çıkınca değişmez; oyun adından bağımsız bir kimlik (örn. `io.github.erenbag.borsa`) seçelim mi?
+10. **Yaş:** 18 yaş altı hedeflenince Google Play "Aileler" kuralları ve Firebase için ek şartlar gelir. 13+ mı, herkes mi?
+11. **Flutter işi:** Flutter tarafını arkadaşın mı yazacak, ben mi? (İş bölümü Faz 4 planını değiştirir.)
+12. **Şirket adları:** 20 kurgusal ad ve 5 sektörü ben önerip sana onaylatayım mı? ("Anadolu", "Deniz" gibi kelimeler gerçek şirket adlarına yakın düşebilir; gerçek BIST adlarıyla çakışma kontrolü yapılacak.)

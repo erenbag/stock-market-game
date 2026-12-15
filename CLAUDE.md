@@ -1,0 +1,28 @@
+# CLAUDE.md
+
+## Proje
+Kurgusal borsada oynayarak borsa öğreten, dikey ekranlı mobil oyun (Flutter + Python fiyat motoru).
+Tasarımın tamamı: `docs/tasarim.md` (onaylı; çelişkide esas odur, kullanıcıya sor). Plan: `docs/plan.md`.
+Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/game.json` içinde durur.
+
+## Kurallar
+- Konuşma Türkçe; kod, yorum ve commit mesajları İngilizce.
+- Gerçek şirket adı, gerçek veri, yatırım tavsiyesi ve şans kutusu yok; mümkün olduğunca az kişisel veri.
+- Fiyat hesabı yalnızca Python motorunda (`engine/`) yapılır; uygulama (`app/`) sadece hazır dosyaları okuyup gösterir.
+- Motor tohumlu ve deterministik olmalı; her değişiklikte test yazılır ve çalıştırılır (TDD).
+- Fiyat etkisi 2. aşamadır, ama motorun yapısı bunu sonradan eklemeye uygun kurulur.
+- Açık kararlar için `config/game.json`'daki geçici değerleri kullan (başlangıç parası 100.000 TL, komisyon binde 1); karar gerekirse sor.
+- Gizli bilgi (fiyat tohumu, şifreleme anahtarı, Firebase dosyaları, imza anahtarı) asla commit edilmez; GitHub Secrets kullanılır.
+- İlk sürümde sürekli açık sunucu yok: zamanlanmış GitHub Actions motoru çalıştırır, 12 saatlik dosyaları ücretsiz barındırmaya yükler.
+
+## Çalışma şekli
+- Fazlara sırayla git (`docs/plan.md`). Her faza başlamadan önce o fazın ayrıntılı planını
+  `docs/superpowers/plans/` altına yaz ve onay iste. Onaysız ürün kodu yazma.
+- Her faz ayrı dalda/worktree'de (`phase-N-<ad>`); faz sonunda çalışan, denenebilir bir şey olur.
+- Faz sonunda: kod incelemesi, doğrulama (testlerin çıktısıyla), dalı bitirme.
+
+## Komutlar
+(Faz 1'de doldurulacak: motor testleri, uygulama testleri, motoru yerelde çalıştırma.)
+
+## Durum
+- 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Faz 1 onay bekliyor.

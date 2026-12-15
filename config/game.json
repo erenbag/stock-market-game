@@ -1,0 +1,10 @@
+{
+  "_comment": "Single source of truth for open design decisions. Temporary values; see docs/tasarim.md 'Açık kararlar'.",
+  "game_name": "borsa-oyunu",
+  "currency": "TRY",
+  "starting_cash": 100000,
+  "commission_rate": 0.001,
+  "tick_seconds": 5,
+  "window_hours": 12,
+  "signal_accuracy": 0.7
+}
