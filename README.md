@@ -1,28 +1,75 @@
-# borsa-oyunu (temporary name)
+# borsa-oyunu
 
-A portrait mobile game that teaches how stock markets work by trading in a **fully fictional** market.
-No real money, no real companies, no real market data, no investment advice.
+> Working title. The final name will be chosen later and lives in one place: [`config/game.json`](config/game.json).
 
-> The game name is temporary. It lives in one place: [`config/game.json`](config/game.json).
+**Learn how the stock market works by playing in a fully fictional one.**
+A portrait mobile game (Android first) where everyone trades in the same shared, simulated market:
+20 fictional companies, news that moves prices, funds, dividends and lessons that unlock as you learn.
+
+🇹🇷 *Kurgusal bir borsada oynayarak borsayı öğreten, dikey ekranlı mobil oyun. Gerçek para, gerçek şirket ve yatırım tavsiyesi yok.*
+
+---
+
+## Principles
+
+- **Fully fictional.** No real money, no real company names, no real market data.
+- **Teaches, does not advise.** No investment advice, no loot boxes; real money never buys an in-game advantage.
+- **Honest signals.** News signals are right about 7 times out of 10, so players do not learn false confidence.
+- **Minimal personal data.** Play without an account; sign-up is optional.
+- **Warns, never blocks.** The game can scare you before a risky trade, but the decision is yours.
+
+## Features (first release)
+
+| | |
+| --- | --- |
+| 📈 Market | 20 fictional companies in 5 sectors, one shared market that runs 24/7, prices every 10 s |
+| 💸 Trading | Buy and sell, small commission, stop-loss |
+| 🧺 Funds | Sector funds plus two independent funds (money-market style and a more volatile one), risk scores 1-7, dividends |
+| 📰 News | Template-based news; fundamental news moves a company's value, rumors move only its price |
+| 🎓 Lessons | Short lessons with a mini task each, including common traps; levels 1-3 |
+| 🏢 Office | Your office grows with your level, from a home desk to a big office |
+
+Later: short selling, leverage, futures, IPOs, options, market impact and "whale" players, a prediction puzzle and friend leagues.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[GitHub Actions<br/>every 6 h] --> B[Python engine<br/>seeded, deterministic]
+    B --> C[Static files<br/>next 12 h of prices + news]
+    C --> D[GitHub Pages]
+    D --> E[Flutter app<br/>plays files back by clock]
+    B -. encrypted state .-> F[(repo)]
+```
+
+- All prices are computed by the **engine**; the phone only downloads and displays them, so every player sees the same market.
+- The engine is **seeded and deterministic**: the same seed produces the same market (used for tests and lesson scenarios). The seed is kept in GitHub Secrets.
+- No always-on server in the first release: a scheduled workflow generates the next 12 hours of data and publishes it as static files.
 
 ## Repository layout
 
 | Folder | What |
 | --- | --- |
-| `engine/` | Python price engine: seeded, deterministic; produces price/news files |
-| `app/` | Flutter (Dart) mobile app: downloads the files and shows them by clock |
-| `config/` | Shared settings (game name, starting cash, commission, ...) |
-| `docs/` | Design document (`tasarim.md`, Turkish) and plan (`plan.md`) |
+| [`engine/`](engine/) | Python price engine |
+| [`app/`](app/) | Flutter (Dart) mobile app |
+| [`config/`](config/) | Shared settings: game name, starting cash, commission, ... |
+| [`docs/`](docs/) | [Design document](docs/tasarim.md) (Turkish) and [plan](docs/plan.md) |
 
-## How it works (first release)
+## Roadmap
 
-1. A scheduled GitHub Actions workflow runs the engine a few times a day.
-2. The engine writes the next 12 hours of prices and news as static files and publishes them to free static hosting.
-3. The app downloads the files and plays them back according to the current time. All prices are computed by the engine, never on the phone.
+| Phase | | Status |
+| --- | --- | --- |
+| 1 | Setup: repo, tooling, CI, empty engine and app | ⏳ next |
+| 2 | Price engine: companies, fundamental value, news, funds, dividends, history | |
+| 3 | Publishing pipeline: scheduled GitHub Actions → GitHub Pages | |
+| 4 | Flutter skeleton: office, monitor, market, news, portfolio | |
+| 5 | Trading: buy/sell, commission, stop-loss, funds, dividends | |
+| 6 | News and lessons: levels 1-3, level-ups, changing office | |
+| 7 | Accounts and release: Firebase sign-in, onboarding tour, closed test, Play Store | |
 
-## Status
+## Tech stack
 
-Planning. See [`docs/plan.md`](docs/plan.md).
+Python 3.12 · pytest · Flutter / Dart · GitHub Actions · GitHub Pages · Firebase Auth (phase 7)
 
 ## License
 
