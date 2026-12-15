@@ -207,3 +207,18 @@ def test_one_year_sanity():
             assert math.isfinite(p)
             assert p >= round(0.02 * c.initial_price_kurus)
             assert p <= 100 * c.initial_price_kurus
+
+
+@pytest.mark.slow  # ~20 s
+def test_fifty_seeds_one_year_stay_in_bounds():
+    # Exact OU transition: a 1-day step has the same distribution as 10 s steps.
+    floors = {c.id: round(0.02 * c.initial_price_kurus) for c in U.companies}
+    caps = {c.id: 100 * c.initial_price_kurus for c in U.companies}
+    for i in range(50):
+        sim = _sim(seed=f"stress-throwaway-seed-{i:04d}".encode())
+        _, out = _run(sim, 365, DAY)
+        assert len(out.prices) == 365
+        for _, prices in out.prices:
+            for cid, p in prices.items():
+                assert math.isfinite(p)
+                assert floors[cid] <= p <= caps[cid], (i, cid, p)
