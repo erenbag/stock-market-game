@@ -69,6 +69,18 @@ flowchart LR
 | 6 | News and lessons: levels 1-3, level-ups, changing office | |
 | 7 | Accounts and release: Firebase sign-in, onboarding tour, closed test, Play Store | |
 
+## Development
+
+```sh
+python -m venv engine/.venv && engine/.venv/Scripts/python -m pip install -e "engine[dev]"
+engine/.venv/Scripts/python -m pytest engine/tests scripts/tests
+engine/.venv/Scripts/python -m ruff check engine scripts
+engine/.venv/Scripts/python scripts/sync_config.py --check   # app files match config/game.json
+cd app && flutter pub get && flutter analyze && flutter test  # Flutter 3.50.3
+```
+
+On Linux/macOS use `engine/.venv/bin/python`. CI runs the same checks on every push and pull request.
+
 ## Tech stack
 
 Python 3.12 · pytest · Flutter / Dart · GitHub Actions · GitHub Pages · Firebase Auth (phase 7)
