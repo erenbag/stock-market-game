@@ -1,0 +1,202 @@
+[
+  {
+    "id": "contract_win",
+    "kind": "fundamental",
+    "direction": "up",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} büyük bir sipariş aldı."
+  },
+  {
+    "id": "new_product",
+    "kind": "fundamental",
+    "direction": "up",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} yeni ürününü tanıttı, ilk günlerde satışlar iyi gidiyor."
+  },
+  {
+    "id": "cost_cut",
+    "kind": "fundamental",
+    "direction": "up",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} giderlerini azalttığını açıkladı."
+  },
+  {
+    "id": "export_deal",
+    "kind": "fundamental",
+    "direction": "up",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} yurt dışına yeni bir satış anlaşması imzaladı."
+  },
+  {
+    "id": "factory_fire",
+    "kind": "fundamental",
+    "direction": "down",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} fabrikasında yangın çıktı, üretim durdu."
+  },
+  {
+    "id": "lawsuit_lost",
+    "kind": "fundamental",
+    "direction": "down",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} açılan davayı kaybetti ve tazminat ödeyecek."
+  },
+  {
+    "id": "recall",
+    "kind": "fundamental",
+    "direction": "down",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} kusurlu ürünleri geri çağırdı."
+  },
+  {
+    "id": "supplier_problem",
+    "kind": "fundamental",
+    "direction": "down",
+    "strength": [
+      0.03,
+      0.1
+    ],
+    "text_tr": "{company} tedarikçisiyle yaşadığı sorun yüzünden teslimatları geciktirdi."
+  },
+  {
+    "id": "rumor_takeover",
+    "kind": "rumor",
+    "direction": "up",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "Kulislerde konuşuluyor: büyük bir firma {company} şirketini satın almak istiyor."
+  },
+  {
+    "id": "rumor_big_order",
+    "kind": "rumor",
+    "direction": "up",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "İddia edildi: {company} çok büyük bir sipariş almak üzere."
+  },
+  {
+    "id": "rumor_new_invention",
+    "kind": "rumor",
+    "direction": "up",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "Duyumlara göre {company} önemli bir buluş yaptı."
+  },
+  {
+    "id": "rumor_record_sales",
+    "kind": "rumor",
+    "direction": "up",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "İddiaya göre {company} rekor satış yaptı, açıklama bekleniyor."
+  },
+  {
+    "id": "rumor_ceo_leaving",
+    "kind": "rumor",
+    "direction": "down",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "Kulislerde konuşuluyor: {company} genel müdürü görevden ayrılıyor."
+  },
+  {
+    "id": "rumor_debt_trouble",
+    "kind": "rumor",
+    "direction": "down",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "İddia edildi: {company} borçlarını ödemekte zorlanıyor."
+  },
+  {
+    "id": "rumor_factory_stop",
+    "kind": "rumor",
+    "direction": "down",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "Duyumlara göre {company} bir fabrikasını kapatmayı düşünüyor."
+  },
+  {
+    "id": "rumor_lost_client",
+    "kind": "rumor",
+    "direction": "down",
+    "strength": [
+      0.04,
+      0.12
+    ],
+    "text_tr": "İddiaya göre {company} en büyük müşterisini kaybetti."
+  },
+  {
+    "id": "sector_boom",
+    "kind": "sector",
+    "direction": "up",
+    "strength": [
+      0.02,
+      0.06
+    ],
+    "text_tr": "{sector} sektöründe talep arttı, şirketler memnun."
+  },
+  {
+    "id": "sector_support",
+    "kind": "sector",
+    "direction": "up",
+    "strength": [
+      0.02,
+      0.06
+    ],
+    "text_tr": "{sector} sektörüne yeni destekler geldi."
+  },
+  {
+    "id": "sector_slump",
+    "kind": "sector",
+    "direction": "down",
+    "strength": [
+      0.02,
+      0.06
+    ],
+    "text_tr": "{sector} sektöründe satışlar yavaşladı."
+  },
+  {
+    "id": "sector_rule",
+    "kind": "sector",
+    "direction": "down",
+    "strength": [
+      0.02,
+      0.06
+    ],
+    "text_tr": "{sector} sektörü için yeni kurallar geldi, maliyetler artacak."
+  }
+]

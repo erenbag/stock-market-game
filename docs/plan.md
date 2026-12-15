@@ -4,7 +4,7 @@
 
 **Goal:** Tasarım dokümanındaki "İlk sürüm" satırlarını 7 fazda, her faz sonunda denenebilir bir çıktıyla teslim etmek.
 
-**Architecture:** Python motoru (`engine/`) tohumlu ve deterministik olarak fiyat, haber, fon ve temettü üretir ve bunları statik dosyalara yazar. Zamanlanmış GitHub Actions motoru 6 saatte bir çalıştırıp sonraki 12 saatin dosyalarını ücretsiz statik barındırmaya yükler. Flutter uygulaması (`app/`) dosyaları indirir, saate göre oynatır; al-sat ve portföy telefonda tutulur, hiçbir fiyat telefonda hesaplanmaz.
+**Architecture:** Python motoru (`engine/`) tohumlu ve deterministik olarak fiyat, haber, fon ve temettü üretir ve bunları statik dosyalara yazar. Zamanlanmış GitHub Actions motoru 6 saatte bir çalıştırıp sonraki ~12 saatin dosyalarını (6 saatlik pencereler hâlinde) ücretsiz statik barındırmaya yükler. Flutter uygulaması (`app/`) dosyaları indirir, saate göre oynatır; al-sat ve portföy telefonda tutulur, hiçbir fiyat telefonda hesaplanmaz.
 
 **Tech Stack:** Python 3.12, pytest, ruff, cryptography (durum şifreleme); Flutter (stable) + Dart, flutter_test; GitHub Actions; GitHub Pages; Faz 7'de Firebase Auth.
 
@@ -72,21 +72,37 @@ scripts/sync_config.py           # config/game.json -> app assets + Android labe
 docs/
 ```
 
-## Çıktı dosyaları (şema v1, öneri)
+## Çıktı dosyaları (şema v1, Faz 2'de kurulduğu hâliyle)
 
-Barındırma kökünde:
+Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar kuruş tamsayı, NAV'lar 10⁴ ile çarpılmış tamsayı (`nav_e4`).
 
 | Dosya | İçerik | Güncellenme |
 | --- | --- | --- |
-| `manifest.json` | `schema_version`, `generated_at`, pencere listesi (`start`, `end`, `path`) | her çalışma |
-| `universe.json` | şirketler, sektörler, fonlar, risk değerleri | nadiren |
-| `ticks/<start>.json.gz` | 12 saat, 10 sn adım, 20 şirket; fiyatlar kuruş tamsayı | her çalışma |
-| `candles/1m.json.gz` | son 24 saat 1 dk mumlar (1G) | her çalışma |
-| `candles/1h.json.gz` | son 31 gün 1 sa mumlar (1H, 1A) | her çalışma |
-| `candles/1d.json.gz` | açılıştan önceki 1 yıl + sonrası, günlük mumlar (Tümü) | her çalışma |
-| `news.json` | son 30 gün + penceredeki haberler (`time` ileri tarihli olabilir; uygulama `time ≤ now` olanı gösterir) | her çalışma |
-| `funds.json` | fon günlük fiyatları | her çalışma |
-| `corporate.json` | bilançolar ve temettü olayları (hak kullanım zamanı, hisse başı tutar) | her çalışma |
+| `manifest.json` | `schema_version` (1), `generated_at_ms`, `tick_seconds`, `windows`: `[{start_ms, end_ms, path}]` (başlangıca göre sıralı; bitişi son 2 günde olan pencereler) | her çalışma |
+| `universe.json` | `sectors`, `companies` (`id`, `name`, `sector_id`, `shares_outstanding`, `dividend_yield`), `funds` (`id`, `name`, `kind`, `sector_id`, `risk`) | nadiren |
+| `ticks/<start_ms>.json.gz` | 6 saatlik pencere (00/06/12/18 UTC), 10 sn adım: `{start_ms, step_ms, companies: [id], prices: {id: [2160 kuruş]}}`. İndeks anlamı: `prices[id][i]` = `start_ms + i·step_ms` anındaki fiyat; pencerenin bitiş anındaki fiyat bir sonraki pencerenin 0. indeksidir | her çalışma |
+| `candles/1m.json.gz` | son 24 saat, 1 dk mumlar: `{id: [[t_ms, o, h, l, c]]}` | her çalışma |
+| `candles/1h.json.gz` | son 31 gün, 1 sa mumlar (aynı biçim) | her çalışma |
+| `candles/1d.json.gz` | açılıştan önceki geçmiş + sonrası, günlük mumlar (aynı biçim) | her çalışma |
+| `news.json` | son 30 gün + yayınlanan pencerelerdeki ileri tarihli haberler: `[{id, time_ms, kind, template_id, company_id, sector_id, params}]` (etki değeri yok) | her çalışma |
+| `corporate.json` | `{earnings: [{company_id, time_ms, week_index, net_income_kurus, eps_kurus, book_value_per_share_kurus}], dividends: [{company_id, announce_ms, ex_ms, amount_per_share_kurus}]}` | her çalışma |
+| `funds.json` | `{fund_id: [[day_ms, nav_e4]]}` (`day_ms` = o günün 21:00 UTC NAV anı) | her çalışma |
+
+Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı; günlük mum 00:00 UTC'de başlar).
+
+**Uygulama için sözleşme (gelecek veri dosyada durur):** dosyalar "şimdi"den ~12 saat ilerisini içerir. `news.json`, `corporate.json` ve `funds.json` yayınlanan pencerelerin içindeki ileri tarihli kayıtları da taşır; mum dosyaları da pencerelerin sonuna kadar üretilmiş mumları içerir. Bu yüzden uygulama:
+
+- her şeyi (tick, mum, haber, bilanço, temettü, fon fiyatı) sunucu saatiyle düzeltilmiş cihaz saatine göre kırpar; `time_ms` / `announce_ms` / `day_ms` / mum `t_ms` "şimdi"den sonra olan kayıt gösterilmez,
+- "şimdi"yi içeren (ona taşan) mum kovasını dosyadan almaz; o kovayı tick'lerden, kovanın başından "şimdi"ye kadar yeniden kurar (aksi hâlde mumun `h`/`l`/`c` değeri geleceği gösterir).
+
+**Faz 3 için notlar:**
+
+- `genesis` ve `advance` aynı Linux runner türünde çalıştırılır (işletim sistemleri arası kayan nokta belirlenimi doğrulanmadı).
+- Motor `pip install -e engine` ile kurulur (haber şablonları paket verisi olarak okunur).
+- Durum dosyası yayınlanan klasörün (`--out`) dışında tutulur; CLI içerideyse reddeder.
+- `advance`, `--out` durum dosyasının gerisindeyse (son yayın gitmemiş, durum kaydedilmiş) çıkış kodu 3 ile durur; yayın önce geri yüklenmelidir. `--out`'un önde olması sorun değildir.
+- Durum dosyası tohumun parmak izini taşır; farklı `MARKET_SEED` ile `advance` çıkış kodu 3 verir.
+- `config/game.json`'daki `tick_seconds`, `window_hours` ve `signal_accuracy` piyasa yaşarken değiştirilmez (değişiklik yeni `genesis` demektir).
 
 ---
 
