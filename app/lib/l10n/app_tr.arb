@@ -1,0 +1,7 @@
+{
+  "@@locale": "tr",
+  "appTagline": "Kurgusal borsada oynayarak öğren",
+  "@appTagline": {
+    "description": "Short tagline shown under the game name on the home screen."
+  }
+}
