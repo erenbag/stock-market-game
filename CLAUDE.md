@@ -26,4 +26,5 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 
 ## Durum
 - 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar). Faz 1 onay bekliyor; Flutter SDK henüz kurulu değil.
+- Paket kimliği: `io.github.erenbag.stockgame` (oyun adı ayrıca belirlenecek).
 - Tek geliştirici; Figma bağlı (ekranlar Faz 4 kodundan önce Figma'da netleşir).

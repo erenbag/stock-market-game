@@ -25,7 +25,7 @@
 - Sinyaller 10'da 7 tutar (`signal_accuracy`).
 - Bütün zamanlar UTC epoch milisaniye; ekranda yerel saat.
 - Kod/yorum/commit İngilizce; ekran metinleri Türkçe.
-- Önce Android. Paket kimliği: `io.github.erenbag.borsa` (oyun adından bağımsız, mağazaya çıktıktan sonra değişmez).
+- Önce Android. Paket kimliği: `io.github.erenbag.stockgame` (oyun adından bağımsız, mağazaya çıktıktan sonra değişmez).
 - Play Console hedef yaş: 13+ (içerik herkese uygun; 13 altı için Aileler programına girilmez).
 - Tek geliştirici: motor ve uygulamayı aynı kişi yazar; fazlar sıralı.
 
@@ -128,7 +128,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 ### Task 1.2: Flutter iskeleti, dikey kilit, adın config'ten gelmesi
 
 **Files:**
-- Create: `app/` (`flutter create --org io.github.erenbag --project-name borsa --platforms android,ios app`), `scripts/sync_config.py`, `app/assets/config/game.json` (üretilir), `app/lib/config/game_config.dart`
+- Create: `app/` (`flutter create --org io.github.erenbag --project-name stockgame --platforms android,ios app`), `scripts/sync_config.py`, `app/assets/config/game.json` (üretilir), `app/lib/config/game_config.dart`
 - Modify: `app/lib/main.dart`, `app/pubspec.yaml`, `app/android/app/src/main/AndroidManifest.xml` (`android:label="@string/app_name"`), `app/android/app/src/main/res/values/strings.xml`
 - Test: `app/test/smoke_test.dart`, `engine/tests/test_sync_config.py`
 
@@ -244,7 +244,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 | 6 | Komisyon | Alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı |
 | 7 | Adet | Hisselerde tam adet, fonlarda kesirli pay (6 ondalık) |
 | 8 | Zarar kes | Gerçek hayattaki gibi: tetiklenince piyasa emri, o anki fiyattan çıkış (kayma olabilir); kapalıyken tetiklendiyse açılışta geriye dönük |
-| 9 | Paket kimliği | `io.github.erenbag.borsa` |
+| 9 | Paket kimliği | `io.github.erenbag.stockgame` |
 | 10 | Yaş | Play Console'da 13+; içerik herkese uygun |
 | 11 | Geliştirici | Tek kişi; motor ve uygulama sırayla |
 | 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur |
