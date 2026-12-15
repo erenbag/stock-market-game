@@ -50,13 +50,15 @@ def make_earnings(
     value_tl = math.exp(state.log_value)
     shares = company.shares_outstanding
     net_income = round(value_tl * 100 * shares * 0.08 / 52 * (1 + surprise))
+    # accounting noise: book value must not reveal the hidden fundamental value exactly
+    book_noise = math.exp(0.10 * rng.normal(f"book|{company.id}", t))
     report = EarningsReport(
         company_id=company.id,
         time_ms=t,
         week_index=week_index,
         net_income_kurus=net_income,
         eps_kurus=round(net_income / shares),
-        book_value_per_share_kurus=round(0.6 * value_tl * 100),
+        book_value_per_share_kurus=round(0.6 * value_tl * 100 * book_noise),
         surprise=surprise,
     )
     return report, 0.25 * surprise

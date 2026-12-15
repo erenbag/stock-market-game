@@ -58,7 +58,20 @@ def test_net_income_follows_fundamental_value():
         r, _ = make_earnings(c, STATE, RNG, w)
         v = math.exp(STATE.log_value)
         assert r.net_income_kurus == round(v * 100 * c.shares_outstanding * 0.08 / 52 * (1 + r.surprise))
-        assert r.book_value_per_share_kurus == round(0.6 * v * 100)
+        z = RNG.normal(f"book|{c.id}", earnings_time(c, w))
+        assert r.book_value_per_share_kurus == round(0.6 * v * 100 * math.exp(0.10 * z))
+
+
+def test_book_value_does_not_reveal_fundamental_value():
+    # bvps / 0.6 must not give back V exactly (accounting noise hides it)
+    c = U.company("AKMH")
+    v_kurus = math.exp(STATE.log_value) * 100
+    off = 0
+    for w in range(100):
+        r, _ = make_earnings(c, STATE, RNG, w)
+        if abs(r.book_value_per_share_kurus / 0.6 - v_kurus) > 1.0:
+            off += 1
+    assert off >= 90
 
 
 def test_eps_consistent():
