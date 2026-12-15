@@ -208,3 +208,22 @@ def test_read_previous_roundtrip(genesis_dir):
 
 def test_window_constant():
     assert WINDOW_MS == 6 * HOUR
+
+
+def test_window_seam_matches_uninterrupted_run(genesis_dir):
+    from market_engine.config import load_config
+    from market_engine.history import generate_genesis
+    from market_engine.model import price_kurus
+    from market_engine.rng import Rng
+    from market_engine.simulator import Simulator
+
+    sim = Simulator(U, Rng(SEED.encode()), load_config().signal_accuracy)
+    g = generate_genesis(sim, LAUNCH, days=2)
+    _, out = sim.advance(g.state, LAUNCH + 12 * HOUR, 10_000)
+    w0 = read_any(genesis_dir / f"ticks/{LAUNCH}.json.gz")
+    w1 = read_any(genesis_dir / f"ticks/{LAUNCH + 6 * HOUR}.json.gz")
+    for c in U.companies:
+        expected = [price_kurus(g.state.companies[c.id])] + [p[c.id] for _, p in out.prices[:-1]]
+        got = w0["prices"][c.id] + w1["prices"][c.id]
+        assert len(got) == 4320
+        assert got == expected, c.id

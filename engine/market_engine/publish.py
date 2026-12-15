@@ -239,6 +239,36 @@ def tick_path(start_ms: int) -> str:
     return f"ticks/{start_ms}.json.gz"
 
 
+def _tick_files(out_dir: Path) -> dict[int, Path]:
+    """Tick window files (``ticks/<digits>.json.gz``) by start time."""
+    ticks_dir = Path(out_dir) / "ticks"
+    found: dict[int, Path] = {}
+    if ticks_dir.is_dir():
+        for p in ticks_dir.iterdir():
+            start_s = p.name.removesuffix(".json.gz")
+            if p.is_file() and p.name.endswith(".json.gz") and start_s.isdigit():
+                found[int(start_s)] = p
+    return found
+
+
+def clear_ticks(out_dir: Path) -> None:
+    """Delete all tick window files (used by genesis so no foreign window survives)."""
+    for p in _tick_files(out_dir).values():
+        p.unlink()
+
+
+PUBLIC_FILES = (
+    "manifest.json",
+    "universe.json",
+    "candles/1m.json.gz",
+    "candles/1h.json.gz",
+    "candles/1d.json.gz",
+    "news.json",
+    "corporate.json",
+    "funds.json",
+)
+
+
 def write_outputs(
     out_dir: Path,
     universe: Universe,
@@ -246,8 +276,8 @@ def write_outputs(
     windows: list[TickWindow],
     now_ms: int,
     tick_seconds: int,
-) -> list[Path]:
-    """Write all public files; returns the files present afterwards (sorted)."""
+) -> list[str]:
+    """Write all public files; returns the published files (sorted relative paths)."""
     out_dir = Path(out_dir)
     data.trim(now_ms)
     for w in windows:
@@ -259,14 +289,9 @@ def write_outputs(
         }
         _write(out_dir / tick_path(w.start_ms), gzip_bytes(canonical_json(doc)))
 
-    ticks_dir = out_dir / "ticks"
-    ticks_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "ticks").mkdir(parents=True, exist_ok=True)
     listed: list[dict] = []
-    for p in ticks_dir.iterdir():
-        start_s = p.name.removesuffix(".json.gz")
-        if not p.is_file() or not p.name.endswith(".json.gz") or not start_s.isdigit():
-            continue
-        start = int(start_s)
+    for start, p in _tick_files(out_dir).items():
         if start + WINDOW_MS > now_ms - MANIFEST_KEEP_MS:
             listed.append({"start_ms": start, "end_ms": start + WINDOW_MS, "path": tick_path(start)})
         else:
@@ -293,7 +318,7 @@ def write_outputs(
     _write(out_dir / "funds.json", canonical_json(data.funds))
     # manifest last: a reader that sees it can trust the files it lists
     _write(out_dir / "manifest.json", canonical_json(manifest))
-    return sorted(p for p in out_dir.rglob("*") if p.is_file())
+    return sorted([*PUBLIC_FILES, *(w["path"] for w in listed)])
 
 
 @dataclass(frozen=True)

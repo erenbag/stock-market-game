@@ -200,9 +200,59 @@ def test_bad_iso_time_exits_2(tmp_path):
 def test_module_entry_point_missing_seed(tmp_path):
     env = {"PATH": "", "SYSTEMROOT": __import__("os").environ.get("SYSTEMROOT", "")}
     r = subprocess.run(
-        [sys.executable, "-m", "market_engine", "advance", "--out", str(tmp_path),
+        [sys.executable, "-m", "market_engine", "advance", "--out", str(tmp_path / "out"),
          "--state", str(tmp_path / "s"), "--now", "2027-01-01T00:00:00Z"],
         env=env, capture_output=True, text=True, check=False,
     )
     assert r.returncode == 2
     assert "MARKET_SEED" in r.stderr
+
+
+def test_state_inside_out_exits_2(tmp_path, capsys):
+    out = tmp_path / "out"
+    for cmd, time_arg in (("genesis", "--launch"), ("advance", "--now")):
+        rc = main(
+            [cmd, "--out", str(out), "--state", str(out / "sub" / "state.json"),
+             time_arg, LAUNCH_ISO, "--dev", "--no-encrypt"],
+            env={"MARKET_SEED": SEED},
+        )
+        assert rc == 2
+        assert "--state" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_forced_genesis_clears_foreign_windows(tmp_path, gen_base):
+    import shutil
+
+    shutil.copytree(gen_base, tmp_path, dirs_exist_ok=True)
+    rc = main(
+        [
+            "genesis", "--out", str(tmp_path / "out"), "--state", str(tmp_path / "state.bin"),
+            "--launch", "2027-01-02T00:00:00Z", "--history-days", "2", "--force",
+        ],
+        env=ENV,
+    )
+    assert rc == 0
+    launch2 = LAUNCH + DAY
+    manifest = json.loads((tmp_path / "out" / "manifest.json").read_text("utf-8"))
+    assert [w["start_ms"] for w in manifest["windows"]] == [launch2, launch2 + 6 * HOUR]
+    on_disk = sorted(p.name for p in (tmp_path / "out" / "ticks").iterdir())
+    assert on_disk == [f"{launch2}.json.gz", f"{launch2 + 6 * HOUR}.json.gz"]
+
+
+def test_report_lists_only_published_files(tmp_path, gen_base, capsys):
+    import shutil
+
+    shutil.copytree(gen_base, tmp_path, dirs_exist_ok=True)
+    (tmp_path / "out" / "notes.tmp").write_text("x")
+    (tmp_path / "out" / "ticks" / "README.txt").write_text("x")
+    capsys.readouterr()
+    assert advance(tmp_path, "2027-01-01T01:00:00Z") == 0
+    listed = [line.split("\t")[0] for line in capsys.readouterr().out.splitlines()[:-1]]
+    assert listed == sorted(
+        [
+            "manifest.json", "universe.json", "news.json", "corporate.json", "funds.json",
+            "candles/1m.json.gz", "candles/1h.json.gz", "candles/1d.json.gz",
+            *(f"ticks/{LAUNCH + h * HOUR}.json.gz" for h in (0, 6, 12)),
+        ]
+    )

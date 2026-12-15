@@ -22,6 +22,7 @@ from market_engine.publish import (
     PublicData,
     PublishError,
     ceil_window,
+    clear_ticks,
     generate_windows,
     read_previous,
     write_outputs,
@@ -94,14 +95,23 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
-def _report(files: list[Path], out: Path, started: float) -> None:
+def _report(files: list[str], out: Path, started: float) -> None:
     for f in files:
-        print(f"{f.relative_to(out).as_posix()}\t{f.stat().st_size}")
+        print(f"{f}\t{(out / f).stat().st_size}")
     print(f"{len(files)} files in {time.monotonic() - started:.1f} s")
+
+
+def _check_paths(args: argparse.Namespace) -> None:
+    if args.state.resolve().is_relative_to(args.out.resolve()):
+        raise UsageError(
+            f"--state {args.state} is inside --out {args.out}; the output directory is "
+            "published, keep the state file outside it (e.g. engine/state/state.json)"
+        )
 
 
 def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     started = time.monotonic()
+    _check_paths(args)
     launch_ms = parse_iso_ms(args.launch, "--launch")
     if launch_ms % WINDOW_MS != 0:
         raise UsageError("--launch must be aligned to 00/06/12/18 UTC")
@@ -118,6 +128,7 @@ def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     data = PublicData.from_genesis(genesis)
     until = ceil_window(launch_ms + cfg.window_hours * HOUR_MS)
     state, windows = generate_windows(sim, genesis.state, until, cfg.tick_seconds * 1000, data)
+    clear_ticks(args.out)  # a forced genesis must not keep windows of another market
     files = write_outputs(args.out, universe, data, windows, launch_ms, cfg.tick_seconds)
     save_state(args.state, state, key)
     _report(files, args.out, started)
@@ -126,6 +137,7 @@ def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 
 def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     started = time.monotonic()
+    _check_paths(args)
     if args.now is None:
         now_ms = time.time_ns() // 1_000_000
     else:
