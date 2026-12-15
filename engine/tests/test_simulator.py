@@ -6,6 +6,7 @@ import pytest
 
 from market_engine.corporate import EPOCH_MONDAY_MS, earnings_time
 from market_engine.impact import NoImpact
+from market_engine.model import price_kurus
 from market_engine.news import news_for_hour
 from market_engine.rng import Rng
 from market_engine.simulator import Simulator, initial_market_state
@@ -86,18 +87,40 @@ def test_events_applied_once():
     assert len({e.id for e in out.news}) == len(out.news)
 
 
-def test_dividend_paid_and_price_drops():
+def _first_akmh_dividend():
     sim = _sim()
+    state, out = sim.advance(initial_market_state(U, START), START + 40 * DAY, HOUR)
+    d = next(d for d in out.dividends if d.company_id == "AKMH")
+    return sim, d
+
+
+def test_dividend_paid_and_price_drops():
+    sim, d = _first_akmh_dividend()
+    pre, _ = sim.advance(initial_market_state(U, START), d.ex_ms - HOUR, HOUR)
+    assert d in pre.pending_dividends
+    without = replace(
+        pre, pending_dividends=tuple(x for x in pre.pending_dividends if x != d)
+    )
+    price_before = price_kurus(pre.companies["AKMH"])
+    s_with, o_with = sim.advance(pre, d.ex_ms, HOUR)
+    _, o_without = sim.advance(without, d.ex_ms, HOUR)
+    assert [x for x in o_with.dividends if x == d] == [d]
+    assert [x for x in o_with.dividends if x.company_id == "AKMH"] == [d]
+    assert d not in o_without.dividends
+    assert d not in s_with.pending_dividends
+    after_with = o_with.prices[-1][1]["AKMH"]
+    after_without = o_without.prices[-1][1]["AKMH"]
+    expected = after_without * (1 - d.amount_per_share_kurus / price_before)
+    assert abs(after_with - expected) <= 1
+    assert after_with < after_without
+
+
+def test_until_not_after_state_rejected():
     state = initial_market_state(U, START)
-    state, out = sim.advance(state, START + 40 * DAY, HOUR)
-    divs = [d for d in out.dividends if d.company_id == "AKMH"]
-    assert divs
-    d = divs[0]
-    assert d.ex_ms % HOUR == 0
-    series = dict(out.prices)
-    before = series[d.ex_ms - HOUR]["AKMH"]
-    after = series[d.ex_ms]["AKMH"]
-    assert abs(after - (before - d.amount_per_share_kurus)) <= 0.02 * before
+    with pytest.raises(ValueError):
+        _sim().advance(state, START, HOUR)
+    with pytest.raises(ValueError):
+        _sim().advance(state, START - HOUR, HOUR)
 
 
 def test_until_off_grid_rejected():
@@ -123,16 +146,30 @@ def test_earnings_and_navs_emitted():
     assert all(n.day_ms % DAY == 21 * HOUR for n in out.fund_navs)
 
 
-def test_split_advance_equals_single():
+def _split_points():
+    _, d = _first_akmh_dividend()
+    earn = earnings_time(U.company("AKMH"), (START + 9 * DAY - EPOCH_MONDAY_MS) // (7 * DAY))
+    return {
+        "arbitrary": START + 5 * DAY + 7 * HOUR,
+        "before_ex": d.ex_ms - HOUR,
+        "at_ex": d.ex_ms,
+        "at_earnings": earn,
+    }
+
+
+@pytest.mark.parametrize("name", ["arbitrary", "before_ex", "at_ex", "at_earnings"])
+def test_split_advance_equals_single(name):
     sim = _sim()
     a = initial_market_state(U, START)
-    # split at an arbitrary hour, mid-day and before NAV/earnings times
-    mid = START + 5 * DAY + 7 * HOUR
-    end = START + 12 * DAY
+    mid = _split_points()[name]
+    _, d = _first_akmh_dividend()
+    end = max(START + 12 * DAY, d.ex_ms + 2 * DAY)
+    assert START < mid < end
     full_state, full = sim.advance(a, end, HOUR)
     s1, o1 = sim.advance(a, mid, HOUR)
     s2, o2 = sim.advance(s1, end, HOUR)
     assert s2 == full_state
+    assert d not in s2.pending_dividends
     assert o1.prices + o2.prices == full.prices
     assert o1.news + o2.news == full.news
     assert o1.earnings + o2.earnings == full.earnings

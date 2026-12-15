@@ -85,6 +85,8 @@ class Simulator:
     ) -> tuple[MarketState, StepOutput]:
         if step_ms <= 0 or until_ms % step_ms != 0:
             raise ValueError("until_ms must be a multiple of a positive step_ms")
+        if until_ms <= state.t_ms:
+            raise ValueError("until_ms must be after the state time")
         u = self.universe
         companies = dict(state.companies)
         fund_navs_now = dict(state.fund_nav_e4)
