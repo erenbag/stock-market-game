@@ -7,6 +7,7 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 
 ## Kurallar
 - Konuşma Türkçe; kod, yorum ve commit mesajları İngilizce.
+- İki dile hazır: ekran metni koda gömülmez (ARB dosyaları); motor görünen metin üretmez, haberleri `template_id` + `params` olarak yazar; dersler dil başına ayrı dosyada. İlk sürüm Türkçe.
 - Gerçek şirket adı, gerçek veri, yatırım tavsiyesi ve şans kutusu yok; mümkün olduğunca az kişisel veri.
 - Fiyat hesabı yalnızca Python motorunda (`engine/`) yapılır; uygulama (`app/`) sadece hazır dosyaları okuyup gösterir.
 - Motor tohumlu ve deterministik olmalı; her değişiklikte test yazılır ve çalıştırılır (TDD).
@@ -25,6 +26,7 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 (Faz 1'de doldurulacak: motor testleri, uygulama testleri, motoru yerelde çalıştırma.)
 
 ## Durum
-- 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar). Faz 1 onay bekliyor; Flutter SDK henüz kurulu değil.
-- Paket kimliği: `io.github.erenbag.stockgame` (oyun adı ayrıca belirlenecek).
+- 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar). Faz 1 onay bekliyor.
+- Repo: https://github.com/erenbag/stock-market-game (public, MIT). Paket kimliği: `io.github.erenbag.stockgame`. Oyun adı ayrıca belirlenecek.
+- Flutter SDK: `C:\dev\flutter` (3.50.3 stable). Android Studio/SDK henüz kurulmadı.
 - Tek geliştirici; Figma bağlı (ekranlar Faz 4 kodundan önce Figma'da netleşir).

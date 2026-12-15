@@ -1,6 +1,6 @@
-# borsa-oyunu
+# Stock Market Game (working title)
 
-> Working title. The final name will be chosen later and lives in one place: [`config/game.json`](config/game.json).
+> The final game name will be chosen later and lives in one place: [`config/game.json`](config/game.json).
 
 **Learn how the stock market works by playing in a fully fictional one.**
 A portrait mobile game (Android first) where everyone trades in the same shared, simulated market:
@@ -28,6 +28,8 @@ A portrait mobile game (Android first) where everyone trades in the same shared,
 | 📰 News | Template-based news; fundamental news moves a company's value, rumors move only its price |
 | 🎓 Lessons | Short lessons with a mini task each, including common traps; levels 1-3 |
 | 🏢 Office | Your office grows with your level, from a home desk to a big office |
+
+Turkish first, built for localization from day one; English is planned.
 
 Later: short selling, leverage, futures, IPOs, options, market impact and "whale" players, a prediction puzzle and friend leagues.
 

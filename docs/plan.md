@@ -25,6 +25,7 @@
 - Sinyaller 10'da 7 tutar (`signal_accuracy`).
 - Bütün zamanlar UTC epoch milisaniye; ekranda yerel saat.
 - Kod/yorum/commit İngilizce; ekran metinleri Türkçe.
+- İki dile hazır (i18n): ilk sürüm Türkçe çıkar, İngilizce sonra eklenir. Ekran metni koda gömülmez (Flutter ARB, `app/lib/l10n/app_tr.arb`); motor görünen metin üretmez, yalnızca şablon kimliği + değerler yazar; dersler dil başına ayrı dosyada. Şirket ve fon adları dilden bağımsız özel addır.
 - Önce Android. Paket kimliği: `io.github.erenbag.stockgame` (oyun adından bağımsız, mağazaya çıktıktan sonra değişmez).
 - Play Console hedef yaş: 13+ (içerik herkese uygun; 13 altı için Aileler programına girilmez).
 - Tek geliştirici: motor ve uygulamayı aynı kişi yazar; fazlar sıralı.
@@ -125,7 +126,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 - [ ] **Step 4:** `python -m pytest -v` → 2 passed; `ruff check .` → temiz
 - [ ] **Step 5:** Commit `chore(engine): scaffold package and config loader`
 
-### Task 1.2: Flutter iskeleti, dikey kilit, adın config'ten gelmesi
+### Task 1.2: Flutter iskeleti, dikey kilit, çeviri altyapısı, adın config'ten gelmesi
 
 **Files:**
 - Create: `app/` (`flutter create --org io.github.erenbag --project-name stockgame --platforms android,ios app`), `scripts/sync_config.py`, `app/assets/config/game.json` (üretilir), `app/lib/config/game_config.dart`
@@ -133,6 +134,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 - Test: `app/test/smoke_test.dart`, `engine/tests/test_sync_config.py`
 
 **Interfaces:**
+- Also: `flutter_localizations` + `intl`, `l10n.yaml`, `app/lib/l10n/app_tr.arb` (şablon dil), `app_en.arb` (boş iskelet; eksik anahtar Türkçeye düşer). Test: `smoke_test` içinde `Localizations.localeOf` varsayılanı `tr`.
 - Produces: `GameConfig.load() -> Future<GameConfig>` (Dart; asset'ten okur, alanlar Python ile aynı adlar camelCase); `scripts/sync_config.py` → `app/assets/config/game.json` kopyası ve `strings.xml` içinde `app_name`.
 
 - [ ] **Step 1:** Failing testler: Python `test_sync_config_writes_label` (geçici klasörde `strings.xml`'de `<string name="app_name">borsa-oyunu</string>`); Dart `smoke_test`: uygulama açılınca `find.text('borsa-oyunu')` bulunur.
@@ -164,7 +166,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 | 2.2 Evren | 20 kurgusal şirket, 5 sektör, başlangıç gerçek değeri, oynaklık, temettü politikası; 2 bağımsız fon + sektör fonları; risk 1-7 | `Company`, `Fund`, `build_universe() -> Universe` | 20 şirket, 5 sektör × 4; adlar benzersiz; yasak gerçek ad listesiyle çakışma yok |
 | 2.3 Fiyat modeli | Gerçek değer: yavaş log-rastgele yürüyüş + temelli haber sıçraması (kalıcı). Fiyat: gerçek değere log-ortalamaya dönüş + gürültü + söylenti şoku (geçici, sönümlenir). Taban: başlangıç fiyatının %2'si. `dt`'ye duyarlı (10 sn ve 1 dk adımda aynı dağılım) | `step(state: CompanyState, dt: float, shocks: Shocks, draws: Draws) -> CompanyState` (saf) | taban; uzun vadede fiyat/değer oranı 1 çevresinde; kalıcı ve geçici şokun farkı |
 | 2.4 Fiyat etkisi kancası | `PriceImpact` protokolü; v1'de `NoImpact` sıfır döner; simülatör her adımda çağırır | `PriceImpact.shock(company_id, t) -> float` | `NoImpact` ile sonuç kancasız sonuçla aynı |
-| 2.5 Haberler | Şablonlar: olay türü (temelli/söylenti/abartı), etki gücü, süre, şirket/sektör; Türkçe metin; sinyal içeren haberlerde yön `signal_accuracy` olasılıkla doğru | `NewsEvent(id, time, company_id, kind, headline, body, strength, duration)`, `generate_news(...)` | 1000 sinyalde isabet 0,65-0,75; temelli haber gerçek değeri kalıcı değiştirir, söylenti değiştirmez |
+| 2.5 Haberler | Şablonlar: olay türü (temelli/söylenti/abartı), etki gücü, süre, şirket/sektör; metin üretilmez, `template_id` + `params` yazılır (uygulama dile göre metni kurar); her şablonun TR metni `engine/market_engine/news_templates.json`'da referans ve test için durur ve Faz 4'te ARB'ye aktarılır; sinyal içeren haberlerde yön `signal_accuracy` olasılıkla doğru | `NewsEvent(id, time, company_id, kind, template_id, params: dict[str, str | int | float], strength, duration)`, `generate_news(...)` | 1000 sinyalde isabet 0,65-0,75; her `template_id`'nin TR metni var ve `params` yer tutucularıyla birebir eşleşiyor; temelli haber gerçek değeri kalıcı değiştirir, söylenti değiştirmez |
 | 2.6 Bilanço ve temettü | Haftada bir bilanço (haber + gerçek değer etkisi); temettü olayları (hak kullanım zamanı, hisse başı TL) | `EarningsReport`, `DividendEvent(company_id, ex_time, amount_per_share)` | her şirket haftada tam 1 bilanço; temettü fiyatı tutar kadar düşürür |
 | 2.7 Fonlar | Sektör fonu: bileşen hisselerden günlük NAV; para piyasası fonu (düşük oynak, yavaş artan), ikinci bağımsız fon (daha oynak); günde bir fiyat | `fund_navs(day) -> dict[str, int]` | sektör fonu bileşenleri izler; para piyasası günlük düşüş oranı çok düşük |
 | 2.8 Simülatör + durum | Zaman aralığını adımlar; durum kaydet/yükle (JSON, isteğe bağlı şifreli); `run(a→c)` = `run(a→b)` + kaydet + yükle + `run(b→c)` | `Simulator.run(start_ms, end_ms, step_s) -> Iterator[Tick]`, `save_state(path, key?)`, `load_state(path, key?)` | bölünmüş çalışma = kesintisiz çalışma (bayt eşit) |
@@ -214,8 +216,8 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
 **Test yaklaşımı:** seviye kuralları için saf birim testleri (`LevelRules.evaluate(portfolioHistory) -> Level`), ders içeriği için içerik doğrulama testi (her dersin anlatım/örnek/mini görevi var, "Unutma: gerçek hayatta" notu gereken derslerde var), widget testleri.
 
-- 6.1 Haber ekranı ve hisse ekranındaki Haber düğmesi (okunmamış noktası).
-- 6.2 Ders içeriği (Türkçe, `app/assets/lessons/*.json`): 1-3. seviye konuları dokümandaki tabloya göre; ilk karşılaşmada geçilebilir pop-up; Eğitim sekmesinde tamamlanma oranı.
+- 6.1 Haber ekranı ve hisse ekranındaki Haber düğmesi (okunmamış noktası); haber metni `template_id` + `params`'tan ARB ile kurulur. Test: bilinmeyen `template_id` gelirse uygulama çökmez, genel bir metin gösterir.
+- 6.2 Ders içeriği (`app/assets/lessons/tr/*.json`; İngilizce sonra `en/`): 1-3. seviye konuları dokümandaki tabloya göre; ilk karşılaşmada geçilebilir pop-up; Eğitim sekmesinde tamamlanma oranı.
 - 6.3 Seviye: atlama şartı (portföy hedefi + süre + tek hisseye yığmama), unvan geri alınmaz; rakamlar `config/game.json`'a eklenir (geçici).
 - 6.4 Ofis değişimi: Ev masası → Küçük ofis → Büyük ofis görselleri; seviye kilitleri (zarar kes 2. seviyede, göstergeler 3. seviyede).
 - 6.5 Göstergeler (3. seviye): ortalama ve RSI uygulamada mumlardan hesaplanır (gösterge fiyat üretmez, kuralı bozmaz); şirket değer tablosu (F/K, PD/DD) motorun bilanço dosyasından.
@@ -248,6 +250,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 | 10 | Yaş | Play Console'da 13+; içerik herkese uygun |
 | 11 | Geliştirici | Tek kişi; motor ve uygulama sırayla |
 | 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur |
+| 13 | Dil | İlk sürüm Türkçe, baştan iki dile hazır; İngilizce sonraki sürümde. Repo adı `stock-market-game` |
 
 ## Açık sorular
 
