@@ -1,3 +1,4 @@
+import itertools
 import time
 
 import pytest
@@ -76,10 +77,10 @@ def test_genesis_shapes(full_genesis):
     g, _ = full_genesis
     assert g.state.t_ms == LAUNCH
     for c in U.companies:
-        assert abs(len(g.candles_1d[c.id]) - 365) <= 1
-        assert len(g.candles_1h[c.id]) == 31 * 24
-        assert len(g.candles_1m[c.id]) == 1440
-        assert g.candles_1m[c.id][0].t_ms >= LAUNCH - DAY
+        assert len(g.candles_1d[c.id]) == 366
+        assert len(g.candles_1h[c.id]) == 31 * 24 + 1
+        assert len(g.candles_1m[c.id]) == 1441
+        assert g.candles_1m[c.id][0].t_ms == LAUNCH - DAY
     assert all(e.time_ms > LAUNCH - 30 * DAY for e in g.news)
     assert all(e.time_ms > LAUNCH - 30 * DAY for e in g.earnings)
     assert all(d.announce_ms > LAUNCH - 30 * DAY for d in g.dividends)
@@ -91,3 +92,18 @@ def test_genesis_shapes(full_genesis):
 def test_genesis_runtime(full_genesis):
     _, seconds = full_genesis
     assert seconds < 90
+
+
+def test_genesis_seams():
+    from market_engine.model import price_kurus
+
+    g = generate_genesis(_sim(), LAUNCH, days=33)
+    for c in U.companies:
+        for series, step in ((g.candles_1m, MIN), (g.candles_1h, HOUR), (g.candles_1d, DAY)):
+            ts = [k.t_ms for k in series[c.id]]
+            assert ts == sorted(set(ts))
+            assert ts[-1] == LAUNCH
+            assert series[c.id][-1].c == price_kurus(g.state.companies[c.id])
+            if step != DAY:
+                assert all(b - a == step for a, b in itertools.pairwise(ts))
+        assert g.candles_1h[c.id][0].t_ms == LAUNCH - 31 * DAY

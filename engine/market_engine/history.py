@@ -99,8 +99,5 @@ def generate_genesis(sim: Simulator, launch_ms: int, days: int = 365) -> Genesis
             dividends += [d for d in out.dividends if d.announce_ms > from_events]
             navs += out.fund_navs
             t = t_next
-    # The bucket starting at launch holds only the launch price; the live run owns it.
-    for series in (c1m, c1h, c1d):
-        for i in ids:
-            series[i] = [k for k in series[i] if k.t_ms < launch_ms]
+    # The bucket starting at launch holds only the launch price; the live run merges into it.
     return Genesis(state, c1m, c1h, c1d, news, earnings, dividends, navs)
