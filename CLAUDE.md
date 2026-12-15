@@ -23,7 +23,13 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 - Faz sonunda: kod incelemesi, doğrulama (testlerin çıktısıyla), dalı bitirme.
 
 ## Komutlar
-(Faz 1'de doldurulacak: motor testleri, uygulama testleri, motoru yerelde çalıştırma.)
+Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanılır; Flutter PATH'te değildir, tam yolla çağrılır.
+- Motor testleri: `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests`
+- Lint: `engine/.venv/Scripts/python -m ruff check engine scripts`
+- Config'ten uygulamayı üret: `engine/.venv/Scripts/python scripts/sync_config.py` (CI'daki denetim: `--check`)
+- Uygulama (`app/` içinde): `/c/dev/flutter/bin/flutter pub get`, `/c/dev/flutter/bin/flutter analyze`, `/c/dev/flutter/bin/flutter test`
+- CI (`.github/workflows/ci.yml`) aynı komutları push ve pull request'te çalıştırır.
+- Motoru yerelde çalıştırma: Faz 2'de eklenecek.
 
 ## Durum
 - 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar). Faz 1 onay bekliyor.
