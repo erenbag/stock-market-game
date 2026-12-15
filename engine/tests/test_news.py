@@ -17,6 +17,7 @@ def test_templates_valid():
             n = sum(1 for t in ts if t.kind == kind and t.direction == d)
             assert n >= minimum // 2, (kind, d)
     for t in ts:
+        assert t.kind in RANGES and t.direction in ("up", "down")
         names = set(re.findall(r"\{(\w+)\}", t.text_tr))
         assert names == ({"sector"} if t.kind == "sector" else {"company"}), t.id
         assert "{" not in re.sub(r"\{\w+\}", "", t.text_tr)
@@ -24,9 +25,12 @@ def test_templates_valid():
 
 
 def test_news_is_pure():
-    u, r = build_universe(), Rng(SEED)
-    for h in range(0, 200 * HOUR_MS, HOUR_MS):
-        assert news_for_hour(u, r, h, 0.7) == news_for_hour(u, r, h, 0.7)
+    u = build_universe()
+    hours = list(range(0, 200 * HOUR_MS, HOUR_MS))
+    first = {h: news_for_hour(u, Rng(SEED), h, 0.7) for h in hours}
+    r2 = Rng(SEED)
+    for h in reversed(hours):
+        assert news_for_hour(u, r2, h, 0.7) == first[h]
 
 
 def _all(days, acc=0.7):
@@ -37,11 +41,17 @@ def _all(days, acc=0.7):
     return out
 
 
-def test_rate_roughly_half_per_day():
+def test_rates_and_mix():
     evs = _all(60)
-    for c in build_universe().companies:
-        n = sum(1 for e in evs if e.company_id == c.id)
-        assert abs(n - 30) <= 12, (c.id, n)
+    company = [e for e in evs if e.company_id]
+    sector = [e for e in evs if not e.company_id]
+    assert abs(len(company) - 600) <= 60
+    assert abs(len(sector) - 5 * 0.2 * 60) <= 0.25 * 60
+    fund = sum(1 for e in company if e.kind == "fundamental")
+    assert abs(fund / len(company) - 0.4) <= 0.06
+    assert len({e.time_ms % HOUR_MS for e in evs}) > 150
+    used = {e.template_id for e in evs}
+    assert used == {t.id for t in load_templates()}
 
 
 def test_signal_accuracy():

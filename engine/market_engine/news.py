@@ -3,6 +3,7 @@
 import json
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib import resources
 
 from market_engine.rng import Rng
@@ -37,6 +38,7 @@ class NewsEvent:
     effect: float  # signed log change; internal, never published
 
 
+@lru_cache(maxsize=1)
 def load_templates() -> tuple[Template, ...]:
     raw = (resources.files("market_engine") / "news_templates.json").read_text(encoding="utf-8")
     return tuple(
@@ -51,6 +53,15 @@ def load_templates() -> tuple[Template, ...]:
     )
 
 
+@lru_cache(maxsize=1)
+def _by_kind() -> dict[str, tuple[Template, ...]]:
+    templates = load_templates()
+    return {
+        kind: tuple(t for t in templates if t.kind == kind)
+        for kind in ("fundamental", "rumor", "sector")
+    }
+
+
 def _sign(direction: str) -> float:
     return 1.0 if direction == "up" else -1.0
 
@@ -59,11 +70,7 @@ def news_for_hour(
     universe: Universe, rng: Rng, hour_start_ms: int, signal_accuracy: float
 ) -> list[NewsEvent]:
     h = hour_start_ms
-    templates = load_templates()
-    by_kind = {
-        kind: [t for t in templates if t.kind == kind]
-        for kind in ("fundamental", "rumor", "sector")
-    }
+    by_kind = _by_kind()
     events: list[NewsEvent] = []
 
     def pick(kind: str, stream: str) -> tuple[Template, float, int]:
