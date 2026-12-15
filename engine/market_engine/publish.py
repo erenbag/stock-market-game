@@ -1,0 +1,333 @@
+"""Public schema-v1 files: canonical JSON/gzip writers, readers and tick windows."""
+
+from __future__ import annotations
+
+import gzip
+import io
+import json
+import os
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from market_engine.corporate import DAY_MS, DividendEvent, EarningsReport
+from market_engine.funds import FundNav
+from market_engine.history import Candle, Genesis, aggregate, merge_candles, trim
+from market_engine.model import price_kurus
+from market_engine.news import HOUR_MS, NewsEvent
+from market_engine.simulator import MarketState, Simulator
+from market_engine.universe import Universe
+
+SCHEMA_VERSION = 1
+WINDOW_MS = 6 * HOUR_MS
+MINUTE_MS = 60_000
+MANIFEST_KEEP_MS = 2 * DAY_MS
+CANDLES_1M_KEEP_MS = DAY_MS
+CANDLES_1H_KEEP_MS = 31 * DAY_MS
+EVENTS_KEEP_MS = 30 * DAY_MS
+_INTERVALS = (("1m", MINUTE_MS), ("1h", HOUR_MS), ("1d", DAY_MS))
+
+
+class PublishError(ValueError):
+    """Previous output files are missing or unreadable."""
+
+
+def canonical_json(obj: object) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
+
+
+def gzip_bytes(data: bytes) -> bytes:
+    buf = io.BytesIO()
+    with gzip.GzipFile(filename="", mode="wb", fileobj=buf, mtime=0) as gz:
+        gz.write(data)
+    return buf.getvalue()
+
+
+def ceil_window(t_ms: int) -> int:
+    return -(-t_ms // WINDOW_MS) * WINDOW_MS
+
+
+# --- public record conversion (drops internal fields) ---------------------------------
+
+
+def news_public(e: NewsEvent) -> dict:
+    return {
+        "id": e.id,
+        "time_ms": e.time_ms,
+        "kind": e.kind,
+        "template_id": e.template_id,
+        "company_id": e.company_id,
+        "sector_id": e.sector_id,
+        "params": dict(e.params),
+    }
+
+
+def earnings_public(r: EarningsReport) -> dict:
+    return {
+        "company_id": r.company_id,
+        "time_ms": r.time_ms,
+        "week_index": r.week_index,
+        "net_income_kurus": r.net_income_kurus,
+        "eps_kurus": r.eps_kurus,
+        "book_value_per_share_kurus": r.book_value_per_share_kurus,
+    }
+
+
+def dividend_public(d: DividendEvent) -> dict:
+    return {
+        "company_id": d.company_id,
+        "announce_ms": d.announce_ms,
+        "ex_ms": d.ex_ms,
+        "amount_per_share_kurus": d.amount_per_share_kurus,
+    }
+
+
+@dataclass
+class PublicData:
+    """Everything published besides ticks, in public (leak-free) form."""
+
+    candles_1m: dict[str, list[Candle]] = field(default_factory=dict)
+    candles_1h: dict[str, list[Candle]] = field(default_factory=dict)
+    candles_1d: dict[str, list[Candle]] = field(default_factory=dict)
+    news: list[dict] = field(default_factory=list)
+    earnings: list[dict] = field(default_factory=list)
+    dividends: list[dict] = field(default_factory=list)
+    funds: dict[str, list[list[int]]] = field(default_factory=dict)
+
+    def candles(self, name: str) -> dict[str, list[Candle]]:
+        return {"1m": self.candles_1m, "1h": self.candles_1h, "1d": self.candles_1d}[name]
+
+    def add_events(
+        self,
+        news: list[NewsEvent],
+        earnings: list[EarningsReport],
+        dividends: list[DividendEvent],
+        navs: list[FundNav],
+    ) -> None:
+        """Merge new events; re-adding a known event (same key) replaces it."""
+        self.news = _merge_records(self.news, map(news_public, news), ("time_ms", "id"))
+        self.earnings = _merge_records(
+            self.earnings, map(earnings_public, earnings), ("time_ms", "company_id")
+        )
+        self.dividends = _merge_records(
+            self.dividends, map(dividend_public, dividends), ("ex_ms", "company_id")
+        )
+        changed: dict[str, dict[int, int]] = {}
+        for n in navs:
+            if n.fund_id not in changed:
+                changed[n.fund_id] = {d: v for d, v in self.funds.get(n.fund_id, [])}
+            changed[n.fund_id][n.day_ms] = n.nav_e4
+        for fid, series in changed.items():
+            self.funds[fid] = [[d, series[d]] for d in sorted(series)]
+
+    def add_prices(self, series: dict[str, list[tuple[int, int]]]) -> None:
+        for name, interval in _INTERVALS:
+            target = self.candles(name)
+            for cid, pts in series.items():
+                target[cid] = merge_candles(target.get(cid, []), aggregate(pts, interval))
+
+    def trim(self, now_ms: int) -> None:
+        for cid in self.candles_1m:
+            self.candles_1m[cid] = trim(self.candles_1m[cid], now_ms - CANDLES_1M_KEEP_MS)
+        for cid in self.candles_1h:
+            self.candles_1h[cid] = trim(self.candles_1h[cid], now_ms - CANDLES_1H_KEEP_MS)
+        cut = now_ms - EVENTS_KEEP_MS
+        self.news = [n for n in self.news if n["time_ms"] > cut]
+        self.earnings = [e for e in self.earnings if e["time_ms"] > cut]
+        self.dividends = [d for d in self.dividends if d["announce_ms"] > cut]
+
+    @classmethod
+    def from_genesis(cls, g: Genesis) -> PublicData:
+        data = cls(
+            candles_1m={k: list(v) for k, v in g.candles_1m.items()},
+            candles_1h={k: list(v) for k, v in g.candles_1h.items()},
+            candles_1d={k: list(v) for k, v in g.candles_1d.items()},
+        )
+        # announced but not yet paid dividends are public information
+        data.add_events(
+            g.news, g.earnings, g.dividends + list(g.state.pending_dividends), g.fund_navs
+        )
+        return data
+
+
+def _merge_records(old: list[dict], new: Iterable[dict], key: tuple[str, ...]) -> list[dict]:
+    """Union of records by ``key`` (new wins), sorted by ``key``."""
+    by_key = {tuple(r[k] for k in key): r for r in old}
+    for r in new:
+        by_key[tuple(r[k] for k in key)] = r
+    return [by_key[k] for k in sorted(by_key)]
+
+
+# --- tick windows ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class TickWindow:
+    start_ms: int
+    step_ms: int
+    prices: dict[str, list[int]]  # universe order
+
+
+def generate_windows(
+    sim: Simulator, state: MarketState, until_ms: int, step_ms: int, data: PublicData
+) -> tuple[MarketState, list[TickWindow]]:
+    """Advance ``state`` one 6-hour window at a time up to ``until_ms``.
+
+    Index 0 of a window is the price at its start; the price at its end belongs to the
+    next window. Generated prices and events are merged into ``data``.
+    """
+    if state.t_ms % WINDOW_MS != 0:
+        raise ValueError("state time is not aligned to a 6-hour window")
+    if WINDOW_MS % step_ms != 0:
+        raise ValueError("step_ms must divide the 6-hour window")
+    ids = [c.id for c in sim.universe.companies]
+    windows: list[TickWindow] = []
+    while state.t_ms < until_ms:
+        start = state.t_ms
+        prices = {cid: [price_kurus(state.companies[cid])] for cid in ids}
+        state, out = sim.advance(state, start + WINDOW_MS, step_ms)
+        for _, p in out.prices[:-1]:
+            for cid in ids:
+                prices[cid].append(p[cid])
+        windows.append(TickWindow(start, step_ms, prices))
+        times = [start] + [t for t, _ in out.prices[:-1]]
+        data.add_prices({cid: list(zip(times, prices[cid], strict=True)) for cid in ids})
+        announced = list(state.pending_dividends)  # public once announced
+        data.add_events(out.news, out.earnings, out.dividends + announced, out.fund_navs)
+    return state, windows
+
+
+# --- files ----------------------------------------------------------------------------
+
+
+def _write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and path.read_bytes() == data:
+        return
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def _candles_doc(candles: dict[str, list[Candle]]) -> dict:
+    return {cid: [[k.t_ms, k.o, k.h, k.l, k.c] for k in ks] for cid, ks in candles.items()}
+
+
+def universe_doc(u: Universe) -> dict:
+    return {
+        "sectors": [{"id": s.id, "name_key": s.name_key, "risk": s.risk} for s in u.sectors],
+        "companies": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "sector_id": c.sector_id,
+                "shares_outstanding": c.shares_outstanding,
+                "dividend_yield": c.dividend_yield,
+            }
+            for c in u.companies
+        ],
+        "funds": [
+            {"id": f.id, "name": f.name, "kind": f.kind, "sector_id": f.sector_id, "risk": f.risk}
+            for f in u.funds
+        ],
+    }
+
+
+def tick_path(start_ms: int) -> str:
+    return f"ticks/{start_ms}.json.gz"
+
+
+def write_outputs(
+    out_dir: Path,
+    universe: Universe,
+    data: PublicData,
+    windows: list[TickWindow],
+    now_ms: int,
+    tick_seconds: int,
+) -> list[Path]:
+    """Write all public files; returns the files present afterwards (sorted)."""
+    out_dir = Path(out_dir)
+    data.trim(now_ms)
+    for w in windows:
+        doc = {
+            "start_ms": w.start_ms,
+            "step_ms": w.step_ms,
+            "companies": [c.id for c in universe.companies],
+            "prices": w.prices,
+        }
+        _write(out_dir / tick_path(w.start_ms), gzip_bytes(canonical_json(doc)))
+
+    ticks_dir = out_dir / "ticks"
+    ticks_dir.mkdir(parents=True, exist_ok=True)
+    listed: list[dict] = []
+    for p in ticks_dir.iterdir():
+        start_s = p.name.removesuffix(".json.gz")
+        if not p.is_file() or not p.name.endswith(".json.gz") or not start_s.isdigit():
+            continue
+        start = int(start_s)
+        if start + WINDOW_MS > now_ms - MANIFEST_KEEP_MS:
+            listed.append({"start_ms": start, "end_ms": start + WINDOW_MS, "path": tick_path(start)})
+        else:
+            p.unlink()
+    listed.sort(key=lambda w: w["start_ms"])
+
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at_ms": now_ms,
+        "tick_seconds": tick_seconds,
+        "windows": listed,
+    }
+    _write(out_dir / "universe.json", canonical_json(universe_doc(universe)))
+    for name, _ in _INTERVALS:
+        _write(
+            out_dir / "candles" / f"{name}.json.gz",
+            gzip_bytes(canonical_json(_candles_doc(data.candles(name)))),
+        )
+    _write(out_dir / "news.json", canonical_json(data.news))
+    _write(
+        out_dir / "corporate.json",
+        canonical_json({"earnings": data.earnings, "dividends": data.dividends}),
+    )
+    _write(out_dir / "funds.json", canonical_json(data.funds))
+    # manifest last: a reader that sees it can trust the files it lists
+    _write(out_dir / "manifest.json", canonical_json(manifest))
+    return sorted(p for p in out_dir.rglob("*") if p.is_file())
+
+
+@dataclass(frozen=True)
+class Previous:
+    data: PublicData
+    manifest: dict
+
+
+def _read_json(path: Path) -> object:
+    raw = path.read_bytes()
+    if path.suffix == ".gz":
+        raw = gzip.decompress(raw)
+    return json.loads(raw.decode("utf-8"))
+
+
+def read_previous(out_dir: Path) -> Previous:
+    out_dir = Path(out_dir)
+    try:
+        manifest = _read_json(out_dir / "manifest.json")
+        if manifest.get("schema_version") != SCHEMA_VERSION:  # type: ignore[union-attr]
+            raise PublishError(f"unsupported schema_version in {out_dir / 'manifest.json'}")
+        data = PublicData()
+        for name, _ in _INTERVALS:
+            doc = _read_json(out_dir / "candles" / f"{name}.json.gz")
+            data.candles(name).update(
+                {cid: [Candle(*k) for k in ks] for cid, ks in doc.items()}  # type: ignore[union-attr]
+            )
+        data.news = list(_read_json(out_dir / "news.json"))  # type: ignore[arg-type]
+        corp = _read_json(out_dir / "corporate.json")
+        data.earnings = list(corp["earnings"])  # type: ignore[index]
+        data.dividends = list(corp["dividends"])  # type: ignore[index]
+        data.funds = dict(_read_json(out_dir / "funds.json"))  # type: ignore[arg-type]
+    except PublishError:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise PublishError(f"previous output in {out_dir} is missing or unreadable: {exc}") from exc
+    return Previous(data, manifest)  # type: ignore[arg-type]

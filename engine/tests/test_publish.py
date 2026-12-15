@@ -1,0 +1,210 @@
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from market_engine.history import Candle
+from market_engine.news import load_templates
+from market_engine.publish import (
+    WINDOW_MS,
+    PublicData,
+    canonical_json,
+    gzip_bytes,
+    read_previous,
+)
+from market_engine.universe import build_universe
+
+U = build_universe()
+SEED = "test-seed-0123456789"
+KEY = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="  # throwaway test key (32 x 0x01)
+HOUR = 3_600_000
+DAY = 86_400_000
+LAUNCH = 1_798_761_600_000  # 2027-01-01T00:00Z
+LAUNCH_ISO = "2027-01-01T00:00:00Z"
+ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY}
+
+
+def run_genesis(out: Path, state: Path) -> None:
+    from market_engine.cli import main
+
+    rc = main(
+        [
+            "genesis",
+            "--out", str(out),
+            "--state", str(state),
+            "--launch", LAUNCH_ISO,
+            "--history-days", "2",
+        ],
+        env=ENV,
+    )
+    assert rc == 0
+
+
+@pytest.fixture(scope="module")
+def genesis_dir(tmp_path_factory):
+    base = tmp_path_factory.mktemp("gen")
+    run_genesis(base / "out", base / "state.bin")
+    return base / "out"
+
+
+def read_any(path: Path) -> object:
+    data = path.read_bytes()
+    if path.suffix == ".gz":
+        data = gzip.decompress(data)
+    return json.loads(data.decode("utf-8"))
+
+
+def all_files(out: Path) -> list[Path]:
+    return sorted(p for p in out.rglob("*") if p.is_file())
+
+
+def test_expected_files_exist(genesis_dir):
+    names = {p.relative_to(genesis_dir).as_posix() for p in all_files(genesis_dir)}
+    assert names == {
+        "manifest.json",
+        "universe.json",
+        "news.json",
+        "corporate.json",
+        "funds.json",
+        "candles/1m.json.gz",
+        "candles/1h.json.gz",
+        "candles/1d.json.gz",
+        f"ticks/{LAUNCH}.json.gz",
+        f"ticks/{LAUNCH + 6 * HOUR}.json.gz",
+    }
+
+
+def test_publish_bytes_deterministic(tmp_path, genesis_dir):
+    run_genesis(tmp_path / "out", tmp_path / "state.bin")
+    a = {p.relative_to(genesis_dir).as_posix(): p for p in all_files(genesis_dir)}
+    b = {p.relative_to(tmp_path / "out").as_posix(): p for p in all_files(tmp_path / "out")}
+    assert a.keys() == b.keys()
+    for name, path in a.items():
+        ha = hashlib.sha256(path.read_bytes()).hexdigest()
+        hb = hashlib.sha256(b[name].read_bytes()).hexdigest()
+        assert ha == hb, name
+
+
+def _keys(obj: object) -> set[str]:
+    if isinstance(obj, dict):
+        out = set(obj)
+        for v in obj.values():
+            out |= _keys(v)
+        return out
+    if isinstance(obj, list):
+        out: set[str] = set()
+        for v in obj:
+            out |= _keys(v)
+        return out
+    return set()
+
+
+def test_published_files_hide_internal_values(genesis_dir):
+    for p in all_files(genesis_dir):
+        data = p.read_bytes()
+        text = (gzip.decompress(data) if p.suffix == ".gz" else data).decode("utf-8")
+        for word in ("log_value", "log_price", "effect", "surprise", "truth"):
+            assert word not in text, (p, word)
+        # "rumor" is a public news kind (and template id prefix); the hidden rumor
+        # state must never appear as a field.
+        keys = _keys(json.loads(text))
+        assert not keys & {"rumor", "value", "effect", "surprise", "truth", "strength"}, p
+
+
+def test_tick_window_shape(genesis_dir):
+    manifest = read_any(genesis_dir / "manifest.json")
+    assert manifest["schema_version"] == 1
+    assert manifest["tick_seconds"] == 10
+    assert manifest["generated_at_ms"] == LAUNCH
+    assert manifest["windows"] == [
+        {"start_ms": LAUNCH, "end_ms": LAUNCH + 6 * HOUR, "path": f"ticks/{LAUNCH}.json.gz"},
+        {
+            "start_ms": LAUNCH + 6 * HOUR,
+            "end_ms": LAUNCH + 12 * HOUR,
+            "path": f"ticks/{LAUNCH + 6 * HOUR}.json.gz",
+        },
+    ]
+    for w in manifest["windows"]:
+        tick = read_any(genesis_dir / w["path"])
+        assert tick["start_ms"] == w["start_ms"]
+        assert tick["start_ms"] % (6 * HOUR) == 0
+        assert tick["step_ms"] == 10_000
+        assert tick["companies"] == [c.id for c in U.companies]
+        assert set(tick["prices"]) == set(tick["companies"])
+        for prices in tick["prices"].values():
+            assert len(prices) == 2160
+            assert all(isinstance(x, int) and x > 0 for x in prices)
+
+
+def test_tick_windows_are_continuous_with_candles(genesis_dir):
+    t0 = read_any(genesis_dir / f"ticks/{LAUNCH}.json.gz")
+    c1m = read_any(genesis_dir / "candles/1m.json.gz")
+    for cid, prices in t0["prices"].items():
+        by_t = {k[0]: k for k in c1m[cid]}
+        # minute candles cover the live window and agree with tick prices
+        first = by_t[LAUNCH + 60_000]
+        assert first[1] == prices[6] and first[4] == prices[11]
+        # launch bucket: opened by the last history price, then window prices
+        launch_bucket = by_t[LAUNCH]
+        assert launch_bucket[4] == prices[5]
+
+
+def test_universe_file(genesis_dir):
+    u = read_any(genesis_dir / "universe.json")
+    assert [s["id"] for s in u["sectors"]] == [s.id for s in U.sectors]
+    assert set(u["companies"][0]) == {
+        "id", "name", "sector_id", "shares_outstanding", "dividend_yield",
+    }
+    assert set(u["funds"][0]) == {"id", "name", "kind", "sector_id", "risk"}
+    assert set(u["sectors"][0]) == {"id", "name_key", "risk"}
+
+
+def test_news_has_template_ids_only(genesis_dir):
+    ids = {t.id for t in load_templates()}
+    news = read_any(genesis_dir / "news.json")
+    assert news, "two days should contain some news"
+    for n in news:
+        assert set(n) == {
+            "id", "time_ms", "kind", "template_id", "company_id", "sector_id", "params",
+        }
+        assert n["template_id"] in ids
+    assert [n["time_ms"] for n in news] == sorted(n["time_ms"] for n in news)
+
+
+def test_corporate_and_funds_shape(genesis_dir):
+    corp = read_any(genesis_dir / "corporate.json")
+    assert set(corp) == {"earnings", "dividends"}
+    assert corp["earnings"], "two days should contain some earnings"
+    for e in corp["earnings"]:
+        assert set(e) == {
+            "company_id", "time_ms", "week_index", "net_income_kurus", "eps_kurus",
+            "book_value_per_share_kurus",
+        }
+    for d in corp["dividends"]:
+        assert set(d) == {"company_id", "announce_ms", "ex_ms", "amount_per_share_kurus"}
+    funds = read_any(genesis_dir / "funds.json")
+    assert set(funds) == {f.id for f in U.funds}
+    for series in funds.values():
+        days = [d for d, _ in series]
+        assert days == sorted(set(days))
+
+
+def test_canonical_json_and_gzip_are_stable():
+    doc = {"b": 1, "a": "Çaybahçe"}
+    assert canonical_json(doc) == '{"a":"Çaybahçe","b":1}'.encode()
+    assert gzip_bytes(b"x") == gzip_bytes(b"x")
+    assert gzip_bytes(b"x")[4:8] == b"\x00\x00\x00\x00"  # mtime
+
+
+def test_read_previous_roundtrip(genesis_dir):
+    prev = read_previous(genesis_dir)
+    assert isinstance(prev.data, PublicData)
+    assert prev.manifest["windows"][0]["start_ms"] == LAUNCH
+    assert all(isinstance(k, Candle) for k in prev.data.candles_1d["BLKS"])
+    assert prev.data.news and prev.data.earnings
+
+
+def test_window_constant():
+    assert WINDOW_MS == 6 * HOUR

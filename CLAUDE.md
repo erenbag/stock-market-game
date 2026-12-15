@@ -29,7 +29,12 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Config'ten uygulamayı üret: `engine/.venv/Scripts/python scripts/sync_config.py` (CI'daki denetim: `--check`)
 - Uygulama (`app/` içinde): `/c/dev/flutter/bin/flutter pub get`, `/c/dev/flutter/bin/flutter analyze`, `/c/dev/flutter/bin/flutter test`
 - CI (`.github/workflows/ci.yml`) aynı komutları push ve pull request'te çalıştırır.
-- Motoru yerelde çalıştırma: Faz 2'de eklenecek.
+- Motoru yerelde çalıştırma (deneme tohumu, şifresiz durum; `engine/out` git'e girmez):
+  `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine genesis --dev --no-encrypt --out engine/out --state engine/out/state.json --launch 2027-01-01T00:00:00Z`
+  ardından `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine advance --dev --no-encrypt --out engine/out --state engine/out/state.json --now 2027-01-01T06:30:00Z`
+  (`--now` verilmezse şu anki UTC saati). Gerçekte `--dev --no-encrypt` yerine `STATE_KEY` (32 baytın base64'ü) verilir.
+  `genesis` mevcut durum dosyasının üzerine yazmaz (`--force`); `--history-days N` geçmişi kısaltır (varsayılan 365).
+  Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor.
 
 ## Durum
 - 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar).
