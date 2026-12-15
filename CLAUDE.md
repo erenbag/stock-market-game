@@ -32,7 +32,9 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Motoru yerelde çalıştırma: Faz 2'de eklenecek.
 
 ## Durum
-- 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar). Faz 1 onay bekliyor.
+- 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar).
+- 2026-12-16: Faz 1 (kurulum) `worktree-phase-1-setup` dalında tamamlandı: yerelde 18 Python testi, ruff, sync --check, flutter analyze/test ve debug APK temiz. Kalan: GitHub'da CI yeşil ve telefonda dikey açılışın elle denenmesi.
 - Repo: https://github.com/erenbag/stock-market-game (public, MIT). Paket kimliği: `io.github.erenbag.stockgame`. Oyun adı ayrıca belirlenecek.
-- Flutter SDK: `C:\dev\flutter` (3.50.3 stable). Android Studio/SDK henüz kurulmadı.
+- Flutter SDK: `C:\dev\flutter` (3.50.3 stable). Android SDK `%LOCALAPPDATA%\Android\sdk` (NDK 28.2, platform 36).
 - Tek geliştirici; Figma bağlı (ekranlar Faz 4 kodundan önce Figma'da netleşir).
+- Faz 2'de ele alınacak küçükler: `config.py` `_TYPES` dataclass'tan türetilsin, float alanlarda int→float dönüşümü, `sync_config` anahtar doğrulaması, CI'da l10n dosyalarının güncelliği, `en` yerel ayarı için widget testi, CI'da çift çalışma ve önbellek.
