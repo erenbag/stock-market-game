@@ -39,6 +39,8 @@ def _valid(value: object, expected: type) -> bool:
 
 def load_config(path: Path | None = None) -> GameConfig:
     raw = json.loads((path or DEFAULT_PATH).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("config must be a JSON object")  # noqa: TRY004
     data = {k: v for k, v in raw.items() if not k.startswith("_")}
     unknown = sorted(set(data) - set(_TYPES))
     if unknown:

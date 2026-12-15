@@ -1,5 +1,5 @@
 name: stockgame
-description: "A new Flutter project."
+description: "Learn how the stock market works by playing in a fully fictional one."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

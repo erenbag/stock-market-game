@@ -31,7 +31,11 @@ def _xml_text(value: str) -> str:
 
 
 def _android_str(value: str) -> str:
-    return _xml_text(value).replace("'", "\\'").replace('"', '\\"')
+    escaped = _xml_text(value.replace("\\", "\\\\"))
+    escaped = escaped.replace("'", "\\'").replace('"', '\\"')
+    if escaped[:1] in ("@", "?"):
+        escaped = "\\" + escaped
+    return escaped
 
 
 def _render_dart(config: dict) -> str:

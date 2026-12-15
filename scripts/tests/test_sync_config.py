@@ -102,3 +102,22 @@ def test_check_fails_and_names_stale_file(tmp_path, capsys):
 
 def test_repo_is_in_sync():
     assert sync_config.main(["--check"], REAL_ROOT) == 0
+
+
+def test_android_escapes_backslash(tmp_path):
+    root = make_root(tmp_path, "a\\b")
+    sync_config.main([], root)
+    assert '>a\\\\b<' in read(root, STRINGS)
+    assert "'a\\\\b'" in read(root, DART)
+
+
+def test_android_escapes_leading_at(tmp_path):
+    root = make_root(tmp_path, "@home")
+    sync_config.main([], root)
+    assert '>\\@home<' in read(root, STRINGS)
+
+
+def test_android_escapes_leading_question_mark(tmp_path):
+    root = make_root(tmp_path, "?x")
+    sync_config.main([], root)
+    assert '>\\?x<' in read(root, STRINGS)

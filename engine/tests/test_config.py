@@ -63,3 +63,10 @@ def test_config_is_frozen():
     cfg = load_config()
     with pytest.raises(dataclasses.FrozenInstanceError):
         cfg.starting_cash = 1
+
+
+def test_load_config_rejects_non_object(tmp_path):
+    path = tmp_path / "game.json"
+    path.write_text("[1, 2]", encoding="utf-8")
+    with pytest.raises(ValueError, match="object"):
+        load_config(path)
