@@ -9,7 +9,8 @@ from market_engine.model import CompanyState, price_kurus
 from market_engine.rng import Rng
 from market_engine.universe import Company
 
-DAY_MS = 86_400_000
+HOUR_MS = 3_600_000
+DAY_MS = 24 * HOUR_MS
 EPOCH_MONDAY_MS = 345_600_000  # 1970-01-05 00:00 UTC, a Monday
 
 
@@ -37,7 +38,7 @@ def earnings_time(company: Company, week_index: int) -> int:
         EPOCH_MONDAY_MS
         + week_index * 7 * DAY_MS
         + company.earnings_weekday * DAY_MS
-        + 6 * 3_600_000
+        + 6 * HOUR_MS
     )
 
 
