@@ -7,10 +7,19 @@ MIN_SEED_BYTES = 16
 
 
 def seed_from_text(text: str) -> bytes:
-    seed = text.encode("utf-8")
+    """Seed bytes from the secret text; surrounding whitespace (e.g. a newline) is ignored."""
+    seed = text.strip().encode("utf-8")
     if len(seed) < MIN_SEED_BYTES:
         raise ValueError(f"seed must be at least {MIN_SEED_BYTES} bytes")
     return seed
+
+
+def seed_fingerprint(seed: bytes) -> str:
+    """One-way fingerprint that ties a saved state to its seed without revealing it.
+
+    Only the first 64 bytes are used, the same bytes the Rng uses.
+    """
+    return hashlib.blake2b(b"smg-seed-fingerprint-v1", key=seed[:64], digest_size=16).hexdigest()
 
 
 class Rng:

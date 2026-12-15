@@ -27,7 +27,7 @@ from market_engine.publish import (
     read_previous,
     write_outputs,
 )
-from market_engine.rng import Rng, seed_from_text
+from market_engine.rng import Rng, seed_fingerprint, seed_from_text
 from market_engine.simulator import Simulator
 from market_engine.state import StateError, key_from_text, load_state, save_state
 from market_engine.universe import build_universe
@@ -130,7 +130,7 @@ def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     state, windows = generate_windows(sim, genesis.state, until, cfg.tick_seconds * 1000, data)
     clear_ticks(args.out)  # a forced genesis must not keep windows of another market
     files = write_outputs(args.out, universe, data, windows, launch_ms, cfg.tick_seconds)
-    save_state(args.state, state, key)
+    save_state(args.state, state, key, seed_fingerprint(seed))
     _report(files, args.out, started)
     return EXIT_OK
 
@@ -162,9 +162,15 @@ def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     key = _key(env, args)
     cfg = load_config()
     try:
-        state = load_state(args.state, key)
+        saved = load_state(args.state, key)
     except FileNotFoundError as exc:
         raise StateError(f"state file {args.state} not found") from exc
+    if saved.seed_fingerprint != seed_fingerprint(seed):
+        raise StateError(
+            f"MARKET_SEED does not match the seed the state file {args.state} was created "
+            "with; use the original MARKET_SEED (or run genesis again)"
+        )
+    state = saved.state
     if state.t_ms % WINDOW_MS != 0:
         raise StateError("state time is not aligned to a 6-hour window")
     prev = read_previous(args.out)
@@ -176,7 +182,7 @@ def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     state, windows = generate_windows(sim, state, until, cfg.tick_seconds * 1000, data)
     files = write_outputs(args.out, universe, data, windows, now_ms, cfg.tick_seconds)
     if windows:
-        save_state(args.state, state, key)
+        save_state(args.state, state, key, saved.seed_fingerprint)
     _report(files, args.out, started)
     return EXIT_OK
 

@@ -59,7 +59,7 @@ def gen_base(tmp_path_factory):
 
 
 def test_genesis_saves_encrypted_state_at_window_end(gen_base):
-    state = load_state(gen_base / "state.bin", key_from_text(KEY))
+    state = load_state(gen_base / "state.bin", key_from_text(KEY)).state
     assert state.t_ms == LAUNCH + 12 * HOUR
 
 
@@ -80,7 +80,7 @@ def test_cli_genesis_then_advance(tmp_path, gen_base):
     assert [w["start_ms"] for w in manifest["windows"]] == [
         LAUNCH + h * HOUR for h in (0, 6, 12, 18, 24)
     ]
-    state = load_state(tmp_path / "state.bin", key_from_text(KEY))
+    state = load_state(tmp_path / "state.bin", key_from_text(KEY)).state
     assert state.t_ms == LAUNCH + 30 * HOUR
     # window boundary is continuous: last 10 s of window 2 leads into window 3
     w1 = json.loads(gzip.decompress(after[f"ticks/{LAUNCH + 6 * HOUR}.json.gz"]))
@@ -172,7 +172,7 @@ def test_no_encrypt_requires_dev(tmp_path):
 def test_dev_no_encrypt_skips_key(tmp_path, capsys):
     assert genesis(tmp_path, {"MARKET_SEED": SEED}, "--dev", "--no-encrypt") == 0
     assert "warning" in capsys.readouterr().err.lower()
-    assert load_state(tmp_path / "state.bin", None).t_ms == LAUNCH + 12 * HOUR
+    assert load_state(tmp_path / "state.bin", None).state.t_ms == LAUNCH + 12 * HOUR
 
 
 def test_launch_must_be_aligned(tmp_path):
@@ -291,4 +291,29 @@ def test_advance_accepts_output_ahead_of_state(tmp_path, gen_base):
     assert advance(a, "2027-01-01T19:00:00Z") == 0
     assert advance(b, "2027-01-01T19:00:00Z") == 0
     assert snapshot(a / "out") == snapshot(b / "out")
-    assert load_state(a / "state.bin", key_from_text(KEY)).t_ms == LAUNCH + 36 * HOUR
+    assert load_state(a / "state.bin", key_from_text(KEY)).state.t_ms == LAUNCH + 36 * HOUR
+
+
+def test_advance_with_other_seed_exits_3(tmp_path, gen_base, capsys):
+    import shutil
+
+    shutil.copytree(gen_base, tmp_path, dirs_exist_ok=True)
+    before = snapshot(tmp_path / "out")
+    other = "another-throwaway-seed-42"
+    capsys.readouterr()
+    assert advance(tmp_path, "2027-01-01T13:00:00Z", {"MARKET_SEED": other, "STATE_KEY": KEY}) == 3
+    err = capsys.readouterr().err
+    assert "MARKET_SEED" in err
+    assert other not in err and SEED not in err
+    assert snapshot(tmp_path / "out") == before
+
+
+def test_seed_trailing_newline_is_the_same_seed(tmp_path, gen_base):
+    import shutil
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    shutil.copytree(gen_base, a)
+    shutil.copytree(gen_base, b)
+    assert advance(a, "2027-01-01T13:00:00Z", {"MARKET_SEED": SEED + "\n", "STATE_KEY": KEY}) == 0
+    assert advance(b, "2027-01-01T13:00:00Z") == 0
+    assert snapshot(a / "out") == snapshot(b / "out")

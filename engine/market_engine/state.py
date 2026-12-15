@@ -6,6 +6,7 @@ import base64
 import binascii
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
@@ -17,16 +18,24 @@ from market_engine.simulator import MarketState
 
 MAGIC = b"SMG1"
 _NONCE_LEN = 12
-_VERSION = 1
+# version 2 added seed_fingerprint; version 1 files are rejected (none were ever deployed)
+_VERSION = 2
 
 
 class StateError(ValueError):
     """The saved state or its key is unusable."""
 
 
-def state_to_bytes(state: MarketState) -> bytes:
+@dataclass(frozen=True)
+class SavedState:
+    state: MarketState
+    seed_fingerprint: str  # see rng.seed_fingerprint; never the seed itself
+
+
+def state_to_bytes(state: MarketState, seed_fingerprint: str) -> bytes:
     doc = {
         "version": _VERSION,
+        "seed_fingerprint": seed_fingerprint,
         "t_ms": state.t_ms,
         "companies": {
             cid: {"log_value": c.log_value, "log_price": c.log_price, "rumor": c.rumor}
@@ -46,12 +55,18 @@ def state_to_bytes(state: MarketState) -> bytes:
     return json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
-def state_from_bytes(data: bytes) -> MarketState:
+def state_from_bytes(data: bytes) -> SavedState:
     try:
         doc = json.loads(data.decode("utf-8"))
         if doc["version"] != _VERSION:
-            raise StateError(f"unsupported state version: {doc['version']!r}")
-        return MarketState(
+            raise StateError(
+                f"unsupported state version: {doc['version']!r} (expected {_VERSION}; "
+                "run genesis again)"
+            )
+        fingerprint = doc["seed_fingerprint"]
+        if not isinstance(fingerprint, str) or not fingerprint:
+            raise StateError("state file has no seed fingerprint")
+        state = MarketState(
             t_ms=int(doc["t_ms"]),
             companies={
                 cid: CompanyState(
@@ -70,6 +85,7 @@ def state_from_bytes(data: bytes) -> MarketState:
                 for d in doc["pending_dividends"]
             ),
         )
+        return SavedState(state, fingerprint)
     except StateError:
         raise
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -101,8 +117,10 @@ def decrypt(blob: bytes, key: bytes) -> bytes:
         raise StateError("wrong state key or tampered state file") from exc
 
 
-def save_state(path: str | Path, state: MarketState, key: bytes | None) -> None:
-    data = state_to_bytes(state)
+def save_state(
+    path: str | Path, state: MarketState, key: bytes | None, seed_fingerprint: str
+) -> None:
+    data = state_to_bytes(state, seed_fingerprint)
     blob = data if key is None else encrypt(data, key)
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -111,7 +129,7 @@ def save_state(path: str | Path, state: MarketState, key: bytes | None) -> None:
     os.replace(tmp, p)
 
 
-def load_state(path: str | Path, key: bytes | None) -> MarketState:
+def load_state(path: str | Path, key: bytes | None) -> SavedState:
     blob = Path(path).read_bytes()
     encrypted = blob.startswith(MAGIC)
     if key is None:
