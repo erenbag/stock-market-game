@@ -89,7 +89,7 @@ def test_events_applied_once():
 
 def _first_akmh_dividend():
     sim = _sim()
-    state, out = sim.advance(initial_market_state(U, START), START + 40 * DAY, HOUR)
+    _, out = sim.advance(initial_market_state(U, START), START + 40 * DAY, HOUR)
     d = next(d for d in out.dividends if d.company_id == "AKMH")
     return sim, d
 
