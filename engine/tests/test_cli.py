@@ -256,3 +256,39 @@ def test_report_lists_only_published_files(tmp_path, gen_base, capsys):
             *(f"ticks/{LAUNCH + h * HOUR}.json.gz" for h in (0, 6, 12)),
         ]
     )
+
+
+def test_advance_refuses_output_behind_state(tmp_path, gen_base, capsys):
+    # state was saved but the new output was lost (e.g. the deploy failed)
+    import shutil
+
+    shutil.copytree(gen_base, tmp_path, dirs_exist_ok=True)
+    old_out = tmp_path / "old_out"
+    shutil.copytree(tmp_path / "out", old_out)
+    assert advance(tmp_path, "2027-01-01T13:00:00Z") == 0
+    shutil.rmtree(tmp_path / "out")
+    old_out.rename(tmp_path / "out")
+    before = snapshot(tmp_path / "out")
+    state_before = (tmp_path / "state.bin").read_bytes()
+    capsys.readouterr()
+    assert advance(tmp_path, "2027-01-01T19:00:00Z") == 3
+    err = capsys.readouterr().err
+    assert "behind" in err and "--out" in err
+    assert snapshot(tmp_path / "out") == before
+    assert (tmp_path / "state.bin").read_bytes() == state_before
+
+
+def test_advance_accepts_output_ahead_of_state(tmp_path, gen_base):
+    # output was published but the state was not saved: regenerate deterministically
+    import shutil
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    shutil.copytree(gen_base, a)
+    shutil.copytree(gen_base, b)
+    old_state = (a / "state.bin").read_bytes()
+    assert advance(a, "2027-01-01T13:00:00Z") == 0
+    (a / "state.bin").write_bytes(old_state)
+    assert advance(a, "2027-01-01T19:00:00Z") == 0
+    assert advance(b, "2027-01-01T19:00:00Z") == 0
+    assert snapshot(a / "out") == snapshot(b / "out")
+    assert load_state(a / "state.bin", key_from_text(KEY)).t_ms == LAUNCH + 36 * HOUR

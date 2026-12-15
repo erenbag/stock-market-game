@@ -135,6 +135,22 @@ def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     return EXIT_OK
 
 
+def _check_in_step(manifest: dict, state_t_ms: int, out: Path) -> None:
+    """The output must reach at least the state time.
+
+    Output ahead of the state is fine (the windows are regenerated identically), but
+    output behind it would leave a gap the state can no longer fill.
+    """
+    ends = [w.get("end_ms") for w in manifest.get("windows", [])]
+    last_end = max((e for e in ends if isinstance(e, int)), default=None)
+    if last_end is None or last_end < state_t_ms:
+        raise StateError(
+            f"--out {out} is behind the state file (output ends at {last_end}, state is at "
+            f"{state_t_ms}); the last output was probably not published. Restore the "
+            "published output or the matching state before running advance again"
+        )
+
+
 def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     started = time.monotonic()
     _check_paths(args)
@@ -152,6 +168,7 @@ def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     if state.t_ms % WINDOW_MS != 0:
         raise StateError("state time is not aligned to a 6-hour window")
     prev = read_previous(args.out)
+    _check_in_step(prev.manifest, state.t_ms, args.out)
     universe = build_universe()
     sim = Simulator(universe, Rng(seed), cfg.signal_accuracy)
     until = ceil_window(now_ms + cfg.window_hours * HOUR_MS)
