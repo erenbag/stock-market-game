@@ -41,7 +41,8 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Lint: `engine/.venv/Scripts/python -m ruff check engine scripts`
 - Config'ten uygulamayı üret: `engine/.venv/Scripts/python scripts/sync_config.py` (CI'daki denetim: `--check`)
 - Uygulama (`app/` içinde): `/c/dev/flutter/bin/flutter pub get`, `/c/dev/flutter/bin/flutter analyze`, `/c/dev/flutter/bin/flutter test`
-- CI (`.github/workflows/ci.yml`) aynı komutları push ve pull request'te çalıştırır.
+- l10n denetimi (`app/` içinde): `/c/dev/flutter/bin/flutter gen-l10n` sonra `git add -N lib/l10n && git diff --exit-code` (üretilen dosyalar commit'li ve güncel olmalı)
+- CI (`.github/workflows/ci.yml`) aynı komutları `main`'e push'ta ve her pull request'te çalıştırır.
 - Motoru yerelde çalıştırma (deneme tohumu, şifresiz durum; `engine/out` ve `engine/state` git'e girmez; durum dosyası yayımlanan `--out` klasörünün içinde olamaz):
   `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine genesis --dev --no-encrypt --out engine/out --state engine/state/state.json --launch 2027-01-01T00:00:00Z`
   ardından `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine advance --dev --no-encrypt --out engine/out --state engine/state/state.json --now 2027-01-01T06:30:00Z`

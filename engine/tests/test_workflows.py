@@ -15,6 +15,7 @@ PUBLISH = WORKFLOWS_DIR / "publish.yml"
 GENESIS = WORKFLOWS_DIR / "genesis.yml"
 HEALTH = WORKFLOWS_DIR / "health.yml"
 DRILL = WORKFLOWS_DIR / "restore-drill.yml"
+CI = WORKFLOWS_DIR / "ci.yml"
 REPO = WORKFLOWS_DIR.parents[1]
 INCIDENT_SH = REPO / "scripts" / "incident.sh"
 PIPELINE = [PUBLISH, GENESIS, HEALTH, DRILL]  # ci.yml is the build check, outside these rules
@@ -193,8 +194,9 @@ def test_genesis_is_dispatch_only_with_inputs():
     assert str(inputs["history_days"]["default"]) == "365"
 
 
-@pytest.mark.parametrize("path", PIPELINE, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
 def test_every_checkout_drops_credentials(path):
+    assert any(str(s.get("uses", "")).startswith("actions/checkout@") for s in steps(load(path)))
     for s in steps(load(path)):
         if str(s.get("uses", "")).startswith("actions/checkout@"):
             assert s.get("with", {}).get("persist-credentials") is False, s
@@ -279,14 +281,15 @@ def test_publish_header_documents_order_and_concurrency():
 @pytest.mark.parametrize(
     ("path", "job", "minutes"),
     [(PUBLISH, "publish", 30), (PUBLISH, "incident", 10), (GENESIS, "genesis", 90),
-     (HEALTH, "health", 10), (DRILL, "drill", 30)],
+     (HEALTH, "health", 10), (DRILL, "drill", 30),
+     (CI, "engine", 30), (CI, "app", 20), (CI, "engine-windows", 20)],
 )
 def test_every_job_has_a_timeout(path, job, minutes):
     # fetch has only per-socket timeouts; a slow-drip server must not hold a run for 6 h
     assert load(path)["jobs"][job].get("timeout-minutes") == minutes
 
 
-@pytest.mark.parametrize("path", PIPELINE, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
 def test_no_job_without_timeout(path):
     for name, job in load(path)["jobs"].items():
         assert isinstance(job.get("timeout-minutes"), int), f"{path.name}: {name}"

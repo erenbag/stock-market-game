@@ -19,7 +19,7 @@ Alttan üste: çok, hızlı ve saf testler; üstte az, yavaş ve geniş testler.
 Kural ve RED kanıtı (mutasyon dahil): [`surec.md`](surec.md).
 
 ## CI'da ne, ne zaman
-- Her push ve pull request: `ruff`, motor + betik testlerinin tamamı (`slow` dahil), uygulama için `analyze` ve `test`.
+- `main`'e her push ve her pull request: `ruff`, motor + betik testlerinin tamamı (`slow` dahil), uygulama için `gen-l10n` çıktısının güncel olduğu denetimi, `analyze` ve `test`.
 - `slow` işareti yalnızca yerel hızlı döngü içindir: `pytest -m "not slow"`. CI hepsini çalıştırır.
 - Kapsama: motor satır kapsaması her CI çalışmasında ölçülür; `--cov-fail-under=96` altına düşen PR kırmızı olur (ölçüm %98; eşik ölçümün 2 puan altı, hedef >= %90 sağlanıyor). Eşik yalnızca yukarı taşınır. Dart alan katmanı için Faz 5'te aynı kural.
 - Kapsama tek başına kalite değildir: kritik kurallar (komisyon, zarar kes, temettü) için mutasyon denemesi her fazın incelemesinde elle yapılır.

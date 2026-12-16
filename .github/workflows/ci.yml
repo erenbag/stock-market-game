@@ -15,6 +15,7 @@ concurrency:
 jobs:
   engine:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -31,6 +32,7 @@ jobs:
   # Not a required check: catches platform-dependent float/IO drift in the golden output.
   engine-windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -45,6 +47,7 @@ jobs:
 
   app:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -63,7 +66,8 @@ jobs:
       - run: flutter gen-l10n
         working-directory: app
       - name: Check generated l10n files are committed and current
-        run: git diff --exit-code
+        run: git add -N lib/l10n && git diff --exit-code
+        working-directory: app
       - run: flutter analyze
         working-directory: app
       - run: flutter test
