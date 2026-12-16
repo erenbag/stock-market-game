@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from market_engine.config import load_config
 from market_engine.errors import UsageError
+from market_engine.fetch import fetch_site
 from market_engine.history import generate_genesis
 from market_engine.news import HOUR_MS
 from market_engine.publish import (
@@ -110,6 +111,11 @@ def _parser() -> argparse.ArgumentParser:
     v = sub.add_parser("verify", help="check signature and hashes of a published directory")
     v.add_argument("--out", required=True, type=Path, help="published directory")
     v.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
+    f = sub.add_parser("fetch", help="download and verify the previously published site")
+    f.add_argument("--base-url", required=True, help="published site address (https)")
+    f.add_argument("--out", required=True, type=Path, help="empty or missing target directory")
+    f.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
+    f.add_argument("--dev", action="store_true", help="allow http://127.0.0.1")
     return p
 
 
@@ -214,6 +220,13 @@ def _verify(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _fetch(args: argparse.Namespace) -> int:
+    public = args.public_key or load_config().data_public_key
+    manifest = fetch_site(args.base_url, args.out, public, allow_http=args.dev)
+    print(f"ok: {len(manifest['files'])} files fetched and verified")
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     env = os.environ if env is None else env
     try:
@@ -225,6 +238,8 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             return _genesis(args, env)
         if args.command == "verify":
             return _verify(args)
+        if args.command == "fetch":
+            return _fetch(args)
         return _advance(args, env)
     except UsageError as exc:
         print(f"error: {exc}", file=sys.stderr)

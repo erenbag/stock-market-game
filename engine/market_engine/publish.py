@@ -383,7 +383,7 @@ def read_previous(out_dir: Path) -> Previous:
     return Previous(data, manifest)  # type: ignore[arg-type]
 
 
-_TICK_RE = re.compile(r"ticks/\d+\.json\.gz")
+_TICK_RE = re.compile(r"ticks/[0-9]+\.json\.gz")
 _ALLOWED_FIXED = frozenset(f for f in PUBLIC_FILES if f != MANIFEST)
 
 
@@ -429,7 +429,11 @@ def verify_site(out_dir: Path, public_text: str) -> dict:
         if actual != digest:
             raise IntegrityError(f"file {rel} does not match its hash")
     missing = _ALLOWED_FIXED - set(files)
-    missing |= {w["path"] for w in manifest.get("windows", [])} - set(files)
+    try:
+        listed = {w["path"] for w in manifest.get("windows", [])}
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise IntegrityError("manifest has a malformed windows table") from exc
+    missing |= listed - set(files)
     if missing:
         raise IntegrityError(f"manifest does not list required files: {sorted(missing)}")
     present = {p.relative_to(out_dir).as_posix() for p in out_dir.rglob("*") if p.is_file()}
