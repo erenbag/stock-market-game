@@ -26,6 +26,14 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 - Test-önce kanıtı: her iş başarısız testle başlar; görev raporuna RED çıktısı (başarısız test) konur.
 - Bir iş "Bitti" sayılmadan önce `docs/surec.md` > Bitti tanımı maddeleri tek tek doğrulanır.
 
+## Güvenlik
+Ayrıntı ve tehdit modeli: `docs/guvenlik.md`; bildirim yolu: `SECURITY.md`.
+- `main` korumalıdır: PR ve yeşil `engine`/`app` kontrolleri şart; doğrudan push yok.
+- Workflow'larda her `uses:` tam commit SHA'sına sabit (yorumda sürüm); `permissions` en az, `pull_request`'te secrets yok. Güncellemeyi Dependabot önerir.
+- Uygulamada yalnız `anon` anahtarı; `service_role`, tohum, `STATE_KEY` ve imza anahtarı asla commit edilmez.
+- Faz planına o fazın MASVS-L1 maddeleri (`docs/guvenlik.md`) kontrol listesi olarak girer.
+- Bilinen açık: yayın dosyalarında imza yok (Faz 3 işi).
+
 ## Komutlar
 Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanılır; Flutter PATH'te değildir, tam yolla çağrılır.
 - Motor testleri: `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests`
