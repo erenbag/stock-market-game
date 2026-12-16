@@ -204,7 +204,7 @@ Her doküman bir sayfayı geçmemeye çalışır. Amaç şişirmek değil, karar
   - Eşitleme: son yazan kazanır, sürüm numarası çakışma denetimi yapar.
   - RLS testleri: yerel Supabase CLI ile başka kullanıcının satırının okunamadığı test edilir.
   - Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR ile ele alınır.
-- **Mevcut kodla bağ:** motor dosyalarında fiyat kuruş ve NAV `nav_e4` cinsinden. Fon alım hesabı: pay = tutar × 10⁴ × 10⁶ / nav_e4, aşağı yuvarlama. Yuvarlama kuralı ADR-0005'te yazılı.
+- **Mevcut kodla bağ:** motor dosyalarında fiyat kuruş ve NAV `nav_e4` cinsinden. Fon alım hesabı: mikro-pay = floor(amount_kurus × 10⁸ / nav_e4). Yuvarlama kuralı ADR-0005'te yazılı.
 
 - [ ] **Step 1:** `docs/veri-modeli.md` yaz: ER diyagramı (Mermaid), tablo tanımları (SQL DDL taslağı), işlem sınırları, değişmezler (invariant) listesi. Değişmezler Faz 5'te özellik tabanlı testlere dönüşür. Örnek: "nakit = ledger toplamı", "pozisyon adedi = alımlar − satımlar".
 - [ ] **Step 2:** Kullanıcıya özetini sun. Faz 5'ten önce onay gerekir. Bu fazda yalnızca taslak olarak işaretlenir.

@@ -8,7 +8,7 @@ Para kayan noktayla tutulursa yuvarlama hataları birikir; ödenen ve beklenen t
 
 ## Karar
 - Para tam sayı kuruştur, en çok 2 ondalık. Kuruş altı sonuçlar yarım yukarı yuvarlanır. Komisyon = tutar × 1/1000 (0,421 TL → 0,42; 0,425 → 0,43).
-- Fon payı tam sayı mikro-paydır (10⁻⁶). Alınan pay = `tutar_kuruş × 10⁴ × 10⁶ / nav_e4`, aşağı yuvarlanır (NAV 4 ondalıklı tam sayı).
+- Fon payı tam sayı mikro-paydır (10⁻⁶). Alınan mikro-pay = `floor(amount_kurus × 10⁸ / nav_e4)` (NAV 4 ondalıklı tam sayı; 10⁸ = 10⁴ NAV ölçeği × 10⁶ mikro-pay ÷ 10² kuruş). Örnek: 100,00 TL, NAV 1,0000 → 10⁸ mikro-pay = 1 pay.
 - Aynı kurallar Python motorunda ve Dart uygulamasında, aynı test vektörleriyle uygulanır.
 
 ## Sonuçlar
