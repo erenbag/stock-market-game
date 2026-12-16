@@ -47,8 +47,13 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
   ardından `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine advance --dev --no-encrypt --out engine/out --state engine/state/state.json --now 2027-01-01T06:30:00Z`
   (`--now` verilmezse şu anki UTC saati). Gerçekte `--dev --no-encrypt` yerine `STATE_KEY` (32 baytın base64'ü) verilir.
   `genesis` mevcut durum dosyasının üzerine yazmaz (`--force`); `--history-days N` geçmişi kısaltır (varsayılan 365).
-  Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor, `MARKET_SEED` durumun tohumuyla uyuşmuyor ya da `--out` durumun gerisinde.
+  Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor, `MARKET_SEED` durumun tohumuyla uyuşmuyor, `--out` durumun gerisinde, site erişilemez ya da imza/özet bozuk; 4 yayın bayat (`check`).
   Durum dosyası sürüm 2'dir (tohum parmak izi taşır); eski yerel durum için `genesis --force` yeniden çalıştırılır.
+- Yayın hattı komutları (imza anahtarı yalnız `advance`/`genesis` için; diğerleri açık anahtarı `config/game.json`'dan ya da `--public-key`'den alır, yerel `http://127.0.0.1` için `--dev`):
+  - `verify --out DIR`: yayın klasörünün imzası, dosya özetleri ve dosya kümesi.
+  - `fetch [--base-url URL] --out DIR`: canlı siteyi indirir, doğrular, boş klasöre yerleştirir.
+  - `check [--base-url URL] [--max-age-hours 8] [--now ISO]`: yalnız manifest + imza; 8 saatten eskiyse 4.
+  - `incident --healthy true|false --open-issues FILE`: `incident` issue'su için karar (`open`/`comment N`/`close N...`/`none`); `scripts/incident.sh` uygular.
 
 ## Durum
 - 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar).

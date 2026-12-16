@@ -13,6 +13,10 @@ WORKFLOWS_DIR = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 FILES = sorted(WORKFLOWS_DIR.glob("*.yml"))
 PUBLISH = WORKFLOWS_DIR / "publish.yml"
 GENESIS = WORKFLOWS_DIR / "genesis.yml"
+HEALTH = WORKFLOWS_DIR / "health.yml"
+REPO = WORKFLOWS_DIR.parents[1]
+INCIDENT_SH = REPO / "scripts" / "incident.sh"
+PIPELINE = [PUBLISH, GENESIS, HEALTH]  # ci.yml is the build check, outside these rules
 SHA_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 
 
@@ -54,7 +58,7 @@ def is_state_commit(s: dict) -> bool:
 
 
 def test_workflow_files_exist():
-    assert PUBLISH.exists() and GENESIS.exists()
+    assert PUBLISH.exists() and GENESIS.exists() and HEALTH.exists()
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
@@ -103,7 +107,7 @@ def test_secrets_only_in_step_env(path):
 
 ARRAY_EXPANSION_RE = re.compile(r'"?\$\{\w+\[@\]\}"?')
 VAR_EXPANSION_RE = re.compile(r"\$\{\w+\}|\$\w+")
-STOP_TOKENS = {";", "&&", "||", "|"}
+STOP_TOKENS = {";", "&&", "||", "|", ">", ">>"}
 
 
 def engine_commands(run: str) -> list[list[str]]:
@@ -116,7 +120,7 @@ def engine_commands(run: str) -> list[list[str]]:
             continue
         cmd = ARRAY_EXPANSION_RE.sub("", line[idx:])  # optional flags such as --force
         cmd = VAR_EXPANSION_RE.sub("1", cmd)  # shell variables become a plain value
-        lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|")
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|>")
         lex.whitespace_split = True
         tokens = list(lex)
         for i, tok in enumerate(tokens):
@@ -130,11 +134,15 @@ def engine_commands(run: str) -> list[list[str]]:
 def test_engine_commands_extraction():
     run = 'set -e\npython -m market_engine genesis --out site \\\n  --launch "$LAUNCH" "${extra[@]}"\n'
     assert engine_commands(run) == [["genesis", "--out", "site", "--launch", "1"]]
+    assert engine_commands('python -m market_engine check > "$f"') == [["check"]]
 
 
-@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS, HEALTH, INCIDENT_SH], ids=lambda p: p.name)
 def test_engine_commands_parse_with_the_real_cli(path):
-    cmds = [c for s in steps(load(path)) for c in engine_commands(s.get("run", ""))]
+    if path.suffix == ".sh":
+        cmds = engine_commands(path.read_text(encoding="utf-8"))
+    else:
+        cmds = [c for s in steps(load(path)) for c in engine_commands(s.get("run", ""))]
     assert cmds, "no market_engine command found"
     for argv in cmds:
         try:
@@ -158,10 +166,10 @@ def test_concurrency_group_publish_without_cancel(path):
     assert c["cancel-in-progress"] is False
 
 
-@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
-def test_job_runs_only_on_main_with_least_permissions(path):
+@pytest.mark.parametrize(("path", "name"), [(PUBLISH, "publish"), (GENESIS, "genesis")])
+def test_job_runs_only_on_main_with_least_permissions(path, name):
     wf = load(path)
-    for job in wf["jobs"].values():
+    for job in [wf["jobs"][name]]:
         assert "refs/heads/main" in job["if"]
         assert job["permissions"] == {"contents": "write", "pages": "write", "id-token": "write"}
         assert job["environment"]["name"] == "github-pages"
@@ -184,7 +192,7 @@ def test_genesis_is_dispatch_only_with_inputs():
     assert str(inputs["history_days"]["default"]) == "365"
 
 
-@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", PIPELINE, ids=lambda p: p.name)
 def test_every_checkout_drops_credentials(path):
     for s in steps(load(path)):
         if str(s.get("uses", "")).startswith("actions/checkout@"):
@@ -268,9 +276,88 @@ def test_publish_header_documents_order_and_concurrency():
 
 
 @pytest.mark.parametrize(
-    ("path", "minutes"), [(PUBLISH, 30), (GENESIS, 90)], ids=["publish.yml", "genesis.yml"]
+    ("path", "job", "minutes"),
+    [(PUBLISH, "publish", 30), (PUBLISH, "incident", 10), (GENESIS, "genesis", 90),
+     (HEALTH, "health", 10)],
 )
-def test_every_job_has_a_timeout(path, minutes):
+def test_every_job_has_a_timeout(path, job, minutes):
     # fetch has only per-socket timeouts; a slow-drip server must not hold a run for 6 h
-    for job in load(path)["jobs"].values():
-        assert job.get("timeout-minutes") == minutes
+    assert load(path)["jobs"][job].get("timeout-minutes") == minutes
+
+
+@pytest.mark.parametrize("path", PIPELINE, ids=lambda p: p.name)
+def test_no_job_without_timeout(path):
+    for name, job in load(path)["jobs"].items():
+        assert isinstance(job.get("timeout-minutes"), int), f"{path.name}: {name}"
+
+
+# --- health and incidents -------------------------------------------------------------
+
+INCIDENT_PERMS = {"contents": "read", "issues": "write"}
+
+
+def incident_steps(wf: dict, healthy: str) -> list[dict]:
+    return [s for s in steps(wf) if f"scripts/incident.sh {healthy}" in s.get("run", "")]
+
+
+def test_health_triggers_and_cron():
+    t = triggers(load(HEALTH))
+    assert set(t) == {"schedule", "workflow_dispatch"}
+    assert t["schedule"] == [{"cron": "47 */2 * * *"}]
+
+
+def test_health_uses_no_secrets_and_least_permissions():
+    assert not SECRETS_RE.search(HEALTH.read_text(encoding="utf-8"))
+    wf = load(HEALTH)
+    assert list(wf["jobs"]) == ["health"]
+    job = wf["jobs"]["health"]
+    assert job["permissions"] == INCIDENT_PERMS
+    assert "refs/heads/main" in job["if"]
+    assert "environment" not in job
+
+
+def test_health_runs_check_then_incident_steps():
+    wf = load(HEALTH)
+    check = step_index(wf, lambda s: "market_engine check" in s.get("run", ""))
+    assert "--max-age-hours" not in steps(wf)[check]["run"]  # the 8 h default applies
+    (opened,) = incident_steps(wf, "false")
+    (closed,) = incident_steps(wf, "true")
+    assert opened["if"] == "failure()"
+    assert closed["if"] == "success()"
+    for s in (opened, closed):
+        assert steps(wf).index(s) > check
+        assert s["env"]["GH_TOKEN"] == "${{ github.token }}"
+        assert s["env"]["GH_REPO"] == "${{ github.repository }}"
+
+
+def test_publish_failure_opens_incident_in_a_separate_least_privilege_job():
+    wf = load(PUBLISH)
+    assert set(wf["jobs"]) == {"publish", "incident"}
+    job = wf["jobs"]["incident"]
+    assert job["needs"] == "publish"
+    assert "failure()" in job["if"] and "refs/heads/main" in job["if"]
+    assert job["permissions"] == INCIDENT_PERMS
+    assert "environment" not in job
+    assert not SECRETS_RE.search(yaml.safe_dump(job))
+    (opened,) = [s for s in job["steps"] if "scripts/incident.sh false" in s.get("run", "")]
+    assert opened["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert incident_steps(wf, "true") == []  # only the freshness check closes incidents
+
+
+def test_incident_script_keeps_one_issue_and_creates_label_only_if_absent():
+    text = INCIDENT_SH.read_text(encoding="utf-8")
+    assert text.startswith("#!/usr/bin/env bash")
+    assert "set -euo pipefail" in text
+    assert "gh issue list --label incident --state open --json number" in text
+    assert "market_engine incident --healthy" in text
+    for cmd in ("gh issue create", "gh issue comment", "gh issue close"):
+        assert cmd in text
+    assert "gh label list" in text and "gh label create incident" in text
+    assert "--force" not in text
+    assert "${{" not in text and "set -x" not in text
+
+
+def test_readme_has_health_badge():
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    badge = "actions/workflows/health.yml/badge.svg"
+    assert f"![health](https://github.com/erenbag/stock-market-game/{badge})" in readme

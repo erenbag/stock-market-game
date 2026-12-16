@@ -1,5 +1,7 @@
 # Stock Market Game (working title)
 
+![health](https://github.com/erenbag/stock-market-game/actions/workflows/health.yml/badge.svg)
+
 > The final game name will be chosen later and lives in one place: [`config/game.json`](config/game.json).
 
 **Learn how the stock market works by playing in a fully fictional one.**

@@ -1,4 +1,4 @@
-"""Command line: ``python -m market_engine genesis|advance``.
+"""Command line: ``python -m market_engine genesis|advance|verify|fetch|check|incident``.
 
 This is the only module that reads the wall clock (default for ``advance --now``)
 and the environment (``MARKET_SEED``, ``STATE_KEY``).
@@ -7,6 +7,7 @@ and the environment (``MARKET_SEED``, ``STATE_KEY``).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -19,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from market_engine.config import load_config
 from market_engine.errors import UsageError
 from market_engine.fetch import fetch_site
+from market_engine.health import incident_action, issue_numbers, manifest_age_ms
 from market_engine.history import generate_genesis
 from market_engine.news import HOUR_MS
 from market_engine.publish import (
@@ -42,6 +44,7 @@ from market_engine.universe import build_universe
 EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_STATE = 3
+EXIT_STALE = 4
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -116,6 +119,15 @@ def _parser() -> argparse.ArgumentParser:
     f.add_argument("--out", required=True, type=Path, help="empty or missing target directory")
     f.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
     f.add_argument("--dev", action="store_true", help="allow http://127.0.0.1")
+    c = sub.add_parser("check", help="exit 4 if the published manifest is too old")
+    c.add_argument("--base-url", help="published site address (default: config)")
+    c.add_argument("--max-age-hours", type=float, default=8.0)
+    c.add_argument("--now", help="current time, ISO 8601 (default: UTC clock)")
+    c.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
+    c.add_argument("--dev", action="store_true", help="allow http://127.0.0.1")
+    i = sub.add_parser("incident", help="decide what to do with the open incident issue")
+    i.add_argument("--healthy", required=True, help="true or false")
+    i.add_argument("--open-issues", required=True, type=Path, help="gh issue list --json number")
     return p
 
 
@@ -179,10 +191,7 @@ def _check_in_step(manifest: dict, state_t_ms: int, out: Path) -> None:
 def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     started = time.monotonic()
     _check_paths(args)
-    if args.now is None:
-        now_ms = time.time_ns() // 1_000_000
-    else:
-        now_ms = parse_iso_ms(args.now, "--now")
+    now_ms = _now_ms(args.now)
     seed = _seed(env)
     key = _key(env, args)
     signing_key = _signing_key(env, args)
@@ -227,6 +236,46 @@ def _fetch(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _now_ms(text: str | None) -> int:
+    return time.time_ns() // 1_000_000 if text is None else parse_iso_ms(text, "--now")
+
+
+def _check(args: argparse.Namespace) -> int:
+    if not args.max_age_hours > 0:
+        raise UsageError("--max-age-hours must be positive")
+    now_ms = _now_ms(args.now)
+    cfg = load_config()
+    age_ms = manifest_age_ms(
+        args.base_url or cfg.data_base_url,
+        args.public_key or cfg.data_public_key,
+        now_ms,
+        allow_http=args.dev,
+    )
+    age_h = age_ms / HOUR_MS
+    if age_ms > args.max_age_hours * HOUR_MS:
+        print(
+            f"error: stale: manifest is {age_h:.2f} h old (limit {args.max_age_hours:g} h)",
+            file=sys.stderr,
+        )
+        return EXIT_STALE
+    print(f"ok: fresh: manifest is {age_h:.2f} h old (limit {args.max_age_hours:g} h)")
+    return EXIT_OK
+
+
+def _incident(args: argparse.Namespace) -> int:
+    if args.healthy not in ("true", "false"):
+        raise UsageError("--healthy must be true or false")
+    try:
+        raw = json.loads(args.open_issues.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise UsageError(f"--open-issues {args.open_issues} is missing or not JSON") from exc
+    numbers = issue_numbers(raw)
+    action = incident_action([{"number": n} for n in numbers], args.healthy == "true")
+    targets = {"open": [], "none": [], "comment": numbers[:1], "close": numbers}[action]
+    print(" ".join([action, *map(str, targets)]))
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     env = os.environ if env is None else env
     try:
@@ -240,6 +289,10 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             return _verify(args)
         if args.command == "fetch":
             return _fetch(args)
+        if args.command == "check":
+            return _check(args)
+        if args.command == "incident":
+            return _incident(args)
         return _advance(args, env)
     except UsageError as exc:
         print(f"error: {exc}", file=sys.stderr)
