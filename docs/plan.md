@@ -200,6 +200,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 - 3.2 Barındırmaya yükleme (GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
 - 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş.
 - 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
+- 3.5 Yayınlanan dosyaları imzala, uygulamada doğrula ([#48](https://github.com/erenbag/stock-market-game/issues/48)).
 
 ---
 

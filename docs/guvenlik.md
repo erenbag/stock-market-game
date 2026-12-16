@@ -10,7 +10,7 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 | Motor (GitHub Actions) | Spoofing/Elevation: ele geçirilmiş action ya da PR'dan secrets sızması | Action'lar commit SHA'sına sabit; `permissions` en az; `pull_request`'te secrets yok; Dependabot | 2b, 3 |
 | Şifreli durum (repoda) | Information disclosure: tohum/durum okunur | AES-GCM şifreli durum, anahtar yalnız `STATE_KEY` secret'ında, durum dosyası yayınlanmaz ([ADR-0003](adr/0003-encrypted-state-in-repo.md)) | 2, 3 |
 | Şifreli durum | Tampering: durum bozulur/geri sarılır | Sürüm ve tohum parmak izi denetimi; `--out` durumun gerisindeyse motor durur | 2 |
-| Yayın dosyaları (Pages) | Tampering: dosya değiştirilir. **Bilinen açık: imza yok** | Faz 3 işi: dosya imzası/bütünlük denetimi. O zamana dek istemci şema doğrular, bozuk dosyada çökmez | 3, 4 |
+| Yayın dosyaları (Pages) | Tampering: dosya değiştirilir. **Bilinen açık: imza yok** | Faz 3 işi: dosya imzası/bütünlük denetimi. Takip: [#48](https://github.com/erenbag/stock-market-game/issues/48). O zamana dek istemci şema doğrular, bozuk dosyada çökmez | 3, 4 |
 | Yayın dosyaları | Repudiation/Info: gelecek fiyat sızması | Gelecek veri dosyada değil, motorda; istemci kırpar ([ADR-0006](adr/0006-future-data-in-files-client-clips.md)) | 2, 3 |
 | Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; yerel hile rekabeti etkilemez (sıralama sunucuda doğrulanır) | 5, 7 |
 | Uygulama ağı | Man-in-the-middle | Yalnızca HTTPS, sertifika denetimi kapatılmaz | 4 |
@@ -19,11 +19,15 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 
 ## OWASP MASVS-L1 kontrol listesi (Dart için CodeQL yok, elle denetlenir)
 
-- [ ] **Faz 3:** iş bazında en az `permissions`; secrets yalnızca gereken adımda; deploy yalnızca `main`'den; durum dosyası yayınlanmaz.
 - [ ] **Faz 4 (ağ):** yalnızca HTTPS; sertifika/hostname denetimi açık; indirilen dosya şema sürümüyle doğrulanır, bozuksa çökmeden önceki veriye dönülür.
 - [ ] **Faz 4 (platform):** gereksiz izin yok; hata/günlük çıktısında gizli bilgi yok; derlemede hata ayıklama kapalı.
 - [ ] **Faz 5 (depolama):** yerel veritabanı kişisel veri tutmaz; yedekleme kuralı yazılı.
 - [ ] **Faz 7:** RLS testleri geçer; `service_role` uygulamada yok; Play App Signing; gizlilik politikası, KVKK/GDPR veri silme isteği, yaş 13+.
+
+## Depo ve CI
+
+- [ ] **Faz 3:** iş bazında en az `permissions`; secrets yalnızca gereken adımda; deploy yalnızca `main`'den; durum dosyası yayınlanmaz.
+- Sabitlenen action'lar eski ana sürümlerde; Dependabot ana sürüm yükseltmelerini önerir, tek tek incelenir.
 
 ## Gizli bilgiler
 
@@ -38,4 +42,4 @@ Gizli bilgi taraması ve push koruması GitHub'da açıktır; dokümanlardaki ö
 
 ## Depo sertleştirme
 
-`main` dal koruması (PR zorunlu, `engine` ve `app` yeşil, zorla push/silme kapalı, onay 0; yönetici muaf olduğu için tek geliştirici kilitlenmez), Dependabot sürüm ve güvenlik güncellemeleri, bağımlılık uyarıları, Python ve Actions için CodeQL.
+`main` dal koruması (PR zorunlu, `engine` ve `app` yeşil, zorla push/silme kapalı, onay 0; yönetici muaf olduğu için tek geliştirici kilitlenmez), Dependabot sürüm ve güvenlik güncellemeleri, bağımlılık uyarıları, CodeQL varsayılan kurulumu açık (diller ilk taramadan sonra doğrulanır).
