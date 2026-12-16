@@ -33,6 +33,7 @@ jobs:
   genesis:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write # create/push engine-state only
       pages: write
@@ -45,8 +46,13 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
           FORCE: ${{ inputs.force }}
+          HISTORY_DAYS: ${{ inputs.history_days }}
         run: |
           set -euo pipefail
+          if ! [[ "$HISTORY_DAYS" =~ ^[1-9][0-9]{0,3}$ ]] || [ "$HISTORY_DAYS" -gt 3650 ]; then
+            echo "::error::history_days must be an integer from 1 to 3650."
+            exit 1
+          fi
           if [ "$FORCE" = "true" ]; then want="GENESIS-FORCE"; else want="GENESIS"; fi
           if [ "$CONFIRM" != "$want" ]; then
             echo "::error::confirm must be exactly $want for this run."
@@ -76,12 +82,15 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "state: initialise engine-state branch [skip ci]"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/engine-state
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" \
+              push "https://github.com/${REPO}.git" HEAD:refs/heads/engine-state
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: engine-state
           path: state-repo
-          persist-credentials: true
+          persist-credentials: false
       - name: Refuse to overwrite existing state
         env:
           FORCE: ${{ inputs.force }}
@@ -121,6 +130,7 @@ jobs:
         if: success()
         env:
           LAUNCH: ${{ inputs.launch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd state-repo
@@ -132,4 +142,7 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "state: genesis at $LAUNCH [skip ci]"
-          git push origin HEAD:engine-state
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" \
+              push origin HEAD:engine-state

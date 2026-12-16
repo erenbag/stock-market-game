@@ -1,10 +1,13 @@
 """Policy tests for the GitHub Actions workflows (pinning, secrets, ordering)."""
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
 import yaml
+
+from market_engine.cli import _parser
 
 WORKFLOWS_DIR = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 FILES = sorted(WORKFLOWS_DIR.glob("*.yml"))
@@ -65,8 +68,8 @@ def test_every_uses_pinned_to_sha_with_version_comment(path):
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
-def test_top_level_permissions_present(path):
-    assert "permissions" in load(path)
+def test_top_level_permissions_read_only(path):
+    assert load(path)["permissions"] == {"contents": "read"}
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
@@ -75,20 +78,69 @@ def test_no_secrets_on_pull_request(path):
         assert "secrets." not in path.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
-def test_secrets_and_inputs_never_in_run(path):
+SECRETS_RE = re.compile(r"secrets\s*[.\[]")
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_no_expressions_inside_run(path):
+    # secrets, inputs and github.* reach shell code only through env variables
     for s in steps(load(path)):
-        run = s.get("run", "")
-        assert "${{ secrets." not in run and "${{secrets." not in run
-        assert "${{ inputs." not in run and "${{inputs." not in run
-        assert "github.event.inputs" not in run
+        assert "${{" not in s.get("run", ""), f"{path.name}: expression in run: {s.get('name')}"
 
 
-@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
 def test_secrets_only_in_step_env(path):
-    for s in steps(load(path)):
-        dumped = yaml.safe_dump({k: v for k, v in s.items() if k != "env"})
-        assert "secrets." not in dumped
+    wf = load(path)
+    assert not SECRETS_RE.search(yaml.safe_dump(wf.get("env", {}))), "workflow-level env"
+    for job in wf["jobs"].values():
+        assert not SECRETS_RE.search(yaml.safe_dump(job.get("env", {}))), "job-level env"
+        rest = {k: v for k, v in job.items() if k not in ("steps", "env")}
+        assert not SECRETS_RE.search(yaml.safe_dump(rest))
+        for s in job.get("steps", []):
+            outside_env = {k: v for k, v in s.items() if k != "env"}
+            assert not SECRETS_RE.search(yaml.safe_dump(outside_env)), s.get("name")
+
+
+ARRAY_EXPANSION_RE = re.compile(r'"?\$\{\w+\[@\]\}"?')
+VAR_EXPANSION_RE = re.compile(r"\$\{\w+\}|\$\w+")
+STOP_TOKENS = {";", "&&", "||", "|"}
+
+
+def engine_commands(run: str) -> list[list[str]]:
+    """Every `python -m market_engine ...` invocation in a run block, as argv."""
+    text = re.sub(r"\\\r?\n", " ", run)
+    out = []
+    for line in text.splitlines():
+        idx = line.find("python -m market_engine")
+        if idx < 0:
+            continue
+        cmd = ARRAY_EXPANSION_RE.sub("", line[idx:])  # optional flags such as --force
+        cmd = VAR_EXPANSION_RE.sub("1", cmd)  # shell variables become a plain value
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|")
+        lex.whitespace_split = True
+        tokens = list(lex)
+        for i, tok in enumerate(tokens):
+            if tok in STOP_TOKENS:
+                tokens = tokens[:i]
+                break
+        out.append(tokens[3:])
+    return out
+
+
+def test_engine_commands_extraction():
+    run = 'set -e\npython -m market_engine genesis --out site \\\n  --launch "$LAUNCH" "${extra[@]}"\n'
+    assert engine_commands(run) == [["genesis", "--out", "site", "--launch", "1"]]
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_engine_commands_parse_with_the_real_cli(path):
+    cmds = [c for s in steps(load(path)) for c in engine_commands(s.get("run", ""))]
+    assert cmds, "no market_engine command found"
+    for argv in cmds:
+        try:
+            _parser().parse_args(argv)
+        except SystemExit as exc:
+            pytest.fail(f"{path.name}: CLI rejects {argv} (exit {exc.code})")
 
 
 @pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
@@ -132,16 +184,32 @@ def test_genesis_is_dispatch_only_with_inputs():
     assert str(inputs["history_days"]["default"]) == "365"
 
 
-def test_checkout_credentials_policy():
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_every_checkout_drops_credentials(path):
+    for s in steps(load(path)):
+        if str(s.get("uses", "")).startswith("actions/checkout@"):
+            assert s.get("with", {}).get("persist-credentials") is False, s
+
+
+def test_state_checkout_path():
     for path in (PUBLISH, GENESIS):
-        for s in steps(load(path)):
-            if str(s.get("uses", "")).startswith("actions/checkout@"):
-                w = s.get("with", {})
-                if w.get("ref") == "engine-state":
-                    assert w["path"] == "state-repo"
-                    assert w["persist-credentials"] is True
-                else:
-                    assert w["persist-credentials"] is False
+        state = [s for s in steps(load(path)) if s.get("with", {}).get("ref") == "engine-state"]
+        assert [s["with"]["path"] for s in state] == ["state-repo"]
+
+
+PUSH_RE = re.compile(r"^\s*(git .*)?push ", re.MULTILINE)
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_push_uses_header_token_from_step_env(path):
+    pushes = [s for s in steps(load(path)) if PUSH_RE.search(s.get("run", ""))]
+    assert pushes
+    for s in pushes:
+        assert s["env"]["GH_TOKEN"] == "${{ github.token }}"
+        assert "http.https://github.com/.extraheader" in s["run"]
+        assert "x-access-token:%s" in s["run"]
+        assert "@github.com" not in s["run"]  # no token in remote URLs
+        assert "set -x" not in s["run"]
 
 
 def test_publish_command_order_and_state_path():
@@ -162,6 +230,8 @@ def test_publish_commit_message_and_bot_author():
     commit = next(s for s in steps(load(PUBLISH)) if is_state_commit(s))
     run = commit["run"]
     assert "state: advance to" in run and "[skip ci]" in run
+    assert "date -u" not in run  # the time comes from the published manifest
+    assert "site/manifest.json" in run and "end_ms" in run
     assert "github-actions[bot]" in run
     assert "git diff" in run  # skips the commit when nothing changed
 
@@ -180,3 +250,27 @@ def test_genesis_guards():
 def test_advance_step_has_secrets_env():
     adv = next(s for s in steps(load(PUBLISH)) if "market_engine advance" in s.get("run", ""))
     assert {"MARKET_SEED", "STATE_KEY", "SIGNING_KEY"} <= set(adv["env"])
+
+
+def test_genesis_validates_history_days_before_secrets():
+    wf = load(GENESIS)
+    check = steps(wf)[0]
+    assert check["env"]["HISTORY_DAYS"] == "${{ inputs.history_days }}"
+    assert "HISTORY_DAYS" in check["run"] and "3650" in check["run"]
+    first_secret = step_index(wf, lambda s: SECRETS_RE.search(yaml.safe_dump(s.get("env", {}))))
+    assert first_secret > 0
+
+
+def test_publish_header_documents_order_and_concurrency():
+    head = PUBLISH.read_text(encoding="utf-8").split("name:", 1)[0]
+    assert "fetch" in head and "advance" in head and "verify" in head and "deploy" in head
+    assert "genesis" in head and "pending" in head
+
+
+@pytest.mark.parametrize(
+    ("path", "minutes"), [(PUBLISH, 30), (GENESIS, 90)], ids=["publish.yml", "genesis.yml"]
+)
+def test_every_job_has_a_timeout(path, minutes):
+    # fetch has only per-socket timeouts; a slow-drip server must not hold a run for 6 h
+    for job in load(path)["jobs"].values():
+        assert job.get("timeout-minutes") == minutes
