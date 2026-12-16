@@ -58,7 +58,7 @@ Kaynak: Sürümler (haberler), Piyasa ve fiyat. Faz 2 (üretim), 6 (gösterim).
 
 ### FR-10 Sinyaller 10'da 7
 Kaynak: İlke (sinyaller her zaman tutmaz). Faz 2 (oran), 6 (gösterim).
-- Verilen: uzun bir haber akışı. Olduğunda: sinyallerin sonucu ölçülür. O zaman: ≥ 1000 sinyalde doğru oranı 0,65-0,75 aralığındadır (`signal_accuracy` = 0,7; plan 2.5; `test_news.py::test_signal_accuracy`).
+- Verilen: uzun bir haber akışı. Olduğunda: sinyallerin sonucu ölçülür. O zaman: plan hedefi ≥ 1000 sinyal; test en az 500 sinyalde doğru oranının 0,65-0,75 aralığında olduğunu doğrular (`signal_accuracy` = 0,7; plan 2.5; `test_news.py::test_signal_accuracy`).
 
 ### FR-11 Dersler ve tuzaklar
 Kaynak: Dersler, seviye ve ofis. Faz 6.

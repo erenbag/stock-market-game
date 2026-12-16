@@ -17,7 +17,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -e "engine[dev]"
       - run: ruff check engine scripts
-      - run: pytest engine/tests scripts/tests
+      - run: pytest engine/tests scripts/tests --cov=market_engine --cov-report=term-missing --cov-fail-under=96
 
   app:
     runs-on: ubuntu-latest
