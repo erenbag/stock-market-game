@@ -13,7 +13,8 @@ from market_engine.state import key_from_text, load_state
 SEED = "test-seed-0123456789"
 KEY = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="  # throwaway test key (32 x 0x01)
 OTHER_KEY = base64.b64encode(b"\x02" * 32).decode()
-ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY}
+SIGN_KEY = base64.b64encode(bytes(range(32))).decode()  # throwaway TEST signing key
+ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}
 HOUR = 3_600_000
 DAY = 86_400_000
 LAUNCH = 1_798_761_600_000  # 2027-01-01T00:00Z
@@ -125,9 +126,9 @@ def test_manifest_drops_old_windows(tmp_path, gen_base):
 
 
 def test_cli_missing_seed_exits_2(tmp_path, capsys):
-    assert genesis(tmp_path, {"STATE_KEY": KEY}) == 2
+    assert genesis(tmp_path, {"STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}) == 2
     assert "MARKET_SEED" in capsys.readouterr().err
-    assert genesis(tmp_path, {"MARKET_SEED": "", "STATE_KEY": KEY}) == 2
+    assert genesis(tmp_path, {"MARKET_SEED": "", "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}) == 2
 
 
 def test_cli_missing_key_exits_2(tmp_path, capsys):
@@ -137,7 +138,7 @@ def test_cli_missing_key_exits_2(tmp_path, capsys):
 
 
 def test_cli_short_seed_or_bad_key_exits_2(tmp_path, capsys):
-    assert genesis(tmp_path, {"MARKET_SEED": "short", "STATE_KEY": KEY}) == 2
+    assert genesis(tmp_path, {"MARKET_SEED": "short", "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}) == 2
     assert "MARKET_SEED" in capsys.readouterr().err
     assert genesis(tmp_path, {"MARKET_SEED": SEED, "STATE_KEY": "not-base64!"}) == 2
     err = capsys.readouterr().err
@@ -148,7 +149,7 @@ def test_cli_wrong_key_exits_3(tmp_path, gen_base, capsys):
     import shutil
 
     shutil.copytree(gen_base, tmp_path, dirs_exist_ok=True)
-    env = {"MARKET_SEED": SEED, "STATE_KEY": OTHER_KEY}
+    env = {"MARKET_SEED": SEED, "STATE_KEY": OTHER_KEY, "SIGNING_KEY": SIGN_KEY}
     assert advance(tmp_path, "2027-01-01T13:00:00Z", env) == 3
     assert "state" in capsys.readouterr().err.lower()
 
@@ -251,7 +252,7 @@ def test_report_lists_only_published_files(tmp_path, gen_base, capsys):
     listed = [line.split("\t")[0] for line in capsys.readouterr().out.splitlines()[:-1]]
     assert listed == sorted(
         [
-            "manifest.json", "universe.json", "news.json", "corporate.json", "funds.json",
+            "manifest.json", "manifest.sig", "universe.json", "news.json", "corporate.json", "funds.json",
             "candles/1m.json.gz", "candles/1h.json.gz", "candles/1d.json.gz",
             *(f"ticks/{LAUNCH + h * HOUR}.json.gz" for h in (0, 6, 12)),
         ]
@@ -301,7 +302,7 @@ def test_advance_with_other_seed_exits_3(tmp_path, gen_base, capsys):
     before = snapshot(tmp_path / "out")
     other = "another-throwaway-seed-42"
     capsys.readouterr()
-    assert advance(tmp_path, "2027-01-01T13:00:00Z", {"MARKET_SEED": other, "STATE_KEY": KEY}) == 3
+    assert advance(tmp_path, "2027-01-01T13:00:00Z", {"MARKET_SEED": other, "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}) == 3
     err = capsys.readouterr().err
     assert "MARKET_SEED" in err
     assert other not in err and SEED not in err
@@ -314,6 +315,70 @@ def test_seed_trailing_newline_is_the_same_seed(tmp_path, gen_base):
     a, b = tmp_path / "a", tmp_path / "b"
     shutil.copytree(gen_base, a)
     shutil.copytree(gen_base, b)
-    assert advance(a, "2027-01-01T13:00:00Z", {"MARKET_SEED": SEED + "\n", "STATE_KEY": KEY}) == 0
+    assert advance(a, "2027-01-01T13:00:00Z", {"MARKET_SEED": SEED + "\n", "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}) == 0
     assert advance(b, "2027-01-01T13:00:00Z") == 0
     assert snapshot(a / "out") == snapshot(b / "out")
+
+
+# --- signing (Task 2) -----------------------------------------------------------------
+
+
+def test_cli_missing_signing_key_exits_2_without_leaking(tmp_path, capsys):
+    env = {"MARKET_SEED": SEED, "STATE_KEY": KEY}
+    assert genesis(tmp_path, env) == 2
+    err = capsys.readouterr().err
+    assert "SIGNING_KEY" in err and KEY not in err and SEED not in err
+
+
+def test_cli_bad_signing_key_exits_2_without_leaking(tmp_path, capsys):
+    env = {"MARKET_SEED": SEED, "STATE_KEY": KEY, "SIGNING_KEY": "not-base64!"}
+    assert genesis(tmp_path, env) == 2
+    err = capsys.readouterr().err
+    assert "SIGNING_KEY" in err and "not-base64" not in err
+
+
+def test_cli_dev_without_signing_key_writes_unsigned_with_warning(tmp_path, capsys):
+    env = {"MARKET_SEED": SEED, "STATE_KEY": KEY}
+    assert genesis(tmp_path, env, "--dev") == 0
+    err = capsys.readouterr().err
+    assert "unsigned" in err.lower() and KEY not in err and SEED not in err
+    assert not (tmp_path / "out" / "manifest.sig").exists()
+    assert "files" in json.loads((tmp_path / "out" / "manifest.json").read_text("utf-8"))
+
+
+def test_cli_genesis_and_advance_sign_and_verify_passes(tmp_path, capsys):
+    from market_engine.signing import key_from_text as sk
+    from market_engine.signing import public_key_text
+
+    pub = public_key_text(sk(SIGN_KEY))
+    assert genesis(tmp_path) == 0
+    assert main(["verify", "--out", str(tmp_path / "out"), "--public-key", pub]) == 0
+    assert advance(tmp_path, "2027-01-01T13:00:00Z") == 0
+    assert main(["verify", "--out", str(tmp_path / "out"), "--public-key", pub]) == 0
+    capsys.readouterr()
+    other = public_key_text(sk(base64.b64encode(b"\x07" * 32).decode()))
+    assert main(["verify", "--out", str(tmp_path / "out"), "--public-key", other]) == 3
+    assert "error" in capsys.readouterr().err
+
+
+def test_cli_verify_detects_tampering(tmp_path):
+    from market_engine.signing import key_from_text as sk
+    from market_engine.signing import public_key_text
+
+    pub = public_key_text(sk(SIGN_KEY))
+    assert genesis(tmp_path) == 0
+    (tmp_path / "out" / "news.json").write_bytes(b"[]")
+    assert main(["verify", "--out", str(tmp_path / "out"), "--public-key", pub]) == 3
+
+
+def test_cli_verify_defaults_to_configured_public_key(tmp_path):
+    # the configured key is a placeholder, so a test-signed site must not verify with it
+    assert genesis(tmp_path) == 0
+    assert main(["verify", "--out", str(tmp_path / "out")]) == 3
+
+
+def test_cli_signing_is_deterministic(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    assert genesis(a) == 0 and genesis(b) == 0
+    assert (a / "out" / "manifest.sig").read_bytes() == (b / "out" / "manifest.sig").read_bytes()

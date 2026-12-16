@@ -14,7 +14,10 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from market_engine.config import load_config
+from market_engine.errors import UsageError
 from market_engine.history import generate_genesis
 from market_engine.news import HOUR_MS
 from market_engine.publish import (
@@ -25,9 +28,12 @@ from market_engine.publish import (
     clear_ticks,
     generate_windows,
     read_previous,
+    verify_site,
     write_outputs,
 )
 from market_engine.rng import Rng, seed_fingerprint, seed_from_text
+from market_engine.signing import IntegrityError
+from market_engine.signing import key_from_text as signing_key_from_text
 from market_engine.simulator import Simulator
 from market_engine.state import StateError, key_from_text, load_state, save_state
 from market_engine.universe import build_universe
@@ -36,10 +42,6 @@ EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_STATE = 3
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
-
-
-class UsageError(Exception):
-    """Bad arguments or environment (exit 2)."""
 
 
 def parse_iso_ms(text: str, name: str) -> int:
@@ -77,6 +79,19 @@ def _key(env: Mapping[str, str], args: argparse.Namespace) -> bytes | None:
         raise UsageError(f"environment variable STATE_KEY is invalid: {exc}") from exc
 
 
+def _signing_key(env: Mapping[str, str], args: argparse.Namespace) -> Ed25519PrivateKey | None:
+    text = env.get("SIGNING_KEY", "")
+    if not text:
+        if not args.dev:
+            raise UsageError("environment variable SIGNING_KEY is missing or empty")
+        print("warning: SIGNING_KEY not set: output is written unsigned (dev only)", file=sys.stderr)
+        return None
+    try:
+        return signing_key_from_text(text)
+    except UsageError as exc:
+        raise UsageError(f"environment variable SIGNING_KEY is invalid: {exc}") from exc
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m market_engine")
     sub = p.add_subparsers(dest="command", required=True)
@@ -92,6 +107,9 @@ def _parser() -> argparse.ArgumentParser:
             s.add_argument("--force", action="store_true", help="overwrite an existing state")
         else:
             s.add_argument("--now", help="current time, ISO 8601 (default: UTC clock)")
+    v = sub.add_parser("verify", help="check signature and hashes of a published directory")
+    v.add_argument("--out", required=True, type=Path, help="published directory")
+    v.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
     return p
 
 
@@ -119,6 +137,7 @@ def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         raise UsageError("--history-days must be at least 1")
     seed = _seed(env)
     key = _key(env, args)
+    signing_key = _signing_key(env, args)
     if args.state.exists() and not args.force:
         raise UsageError(f"state file {args.state} already exists (use --force to replace it)")
     cfg = load_config()
@@ -129,7 +148,7 @@ def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     until = ceil_window(launch_ms + cfg.window_hours * HOUR_MS)
     state, windows = generate_windows(sim, genesis.state, until, cfg.tick_seconds * 1000, data)
     clear_ticks(args.out)  # a forced genesis must not keep windows of another market
-    files = write_outputs(args.out, universe, data, windows, launch_ms, cfg.tick_seconds)
+    files = write_outputs(args.out, universe, data, windows, launch_ms, cfg.tick_seconds, signing_key)
     save_state(args.state, state, key, seed_fingerprint(seed))
     _report(files, args.out, started)
     return EXIT_OK
@@ -160,6 +179,7 @@ def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
         now_ms = parse_iso_ms(args.now, "--now")
     seed = _seed(env)
     key = _key(env, args)
+    signing_key = _signing_key(env, args)
     cfg = load_config()
     try:
         saved = load_state(args.state, key)
@@ -180,10 +200,17 @@ def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     until = ceil_window(now_ms + cfg.window_hours * HOUR_MS)
     data = prev.data
     state, windows = generate_windows(sim, state, until, cfg.tick_seconds * 1000, data)
-    files = write_outputs(args.out, universe, data, windows, now_ms, cfg.tick_seconds)
+    files = write_outputs(args.out, universe, data, windows, now_ms, cfg.tick_seconds, signing_key)
     if windows:
         save_state(args.state, state, key, saved.seed_fingerprint)
     _report(files, args.out, started)
+    return EXIT_OK
+
+
+def _verify(args: argparse.Namespace) -> int:
+    public = args.public_key or load_config().data_public_key
+    manifest = verify_site(args.out, public)
+    print(f"ok: {len(manifest['files'])} files verified")
     return EXIT_OK
 
 
@@ -196,10 +223,12 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     try:
         if args.command == "genesis":
             return _genesis(args, env)
+        if args.command == "verify":
+            return _verify(args)
         return _advance(args, env)
     except UsageError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
-    except (StateError, PublishError) as exc:
+    except (StateError, PublishError, IntegrityError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_STATE

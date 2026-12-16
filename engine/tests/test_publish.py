@@ -1,3 +1,4 @@
+import base64
 import gzip
 import hashlib
 import json
@@ -23,7 +24,8 @@ HOUR = 3_600_000
 DAY = 86_400_000
 LAUNCH = 1_798_761_600_000  # 2027-01-01T00:00Z
 LAUNCH_ISO = "2027-01-01T00:00:00Z"
-ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY}
+SIGN_KEY = base64.b64encode(bytes(range(32))).decode()  # throwaway TEST signing key
+ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}
 
 
 def run_genesis(out: Path, state: Path) -> None:
@@ -64,6 +66,7 @@ def test_expected_files_exist(genesis_dir):
     names = {p.relative_to(genesis_dir).as_posix() for p in all_files(genesis_dir)}
     assert names == {
         "manifest.json",
+        "manifest.sig",
         "universe.json",
         "news.json",
         "corporate.json",
@@ -103,6 +106,8 @@ def _keys(obj: object) -> set[str]:
 
 def test_published_files_hide_internal_values(genesis_dir):
     for p in all_files(genesis_dir):
+        if p.name == "manifest.sig":  # base64 text, not JSON
+            continue
         data = p.read_bytes()
         text = (gzip.decompress(data) if p.suffix == ".gz" else data).decode("utf-8")
         for word in ("log_value", "log_price", "effect", "surprise", "truth"):
@@ -227,3 +232,113 @@ def test_window_seam_matches_uninterrupted_run(genesis_dir):
         got = w0["prices"][c.id] + w1["prices"][c.id]
         assert len(got) == 4320
         assert got == expected, c.id
+
+
+# --- hashes and signature (Task 2) ----------------------------------------------------
+
+import base64 as _b64
+import shutil
+
+from market_engine.publish import tick_path, verify_site, write_outputs
+from market_engine.signing import IntegrityError, key_from_text, public_key_text
+
+TEST_PUBLIC = public_key_text(key_from_text(SIGN_KEY))
+
+
+@pytest.fixture
+def signed_dir(tmp_path, genesis_dir):
+    out = tmp_path / "site"
+    shutil.copytree(genesis_dir, out)
+    return out
+
+
+def test_manifest_lists_hashes_of_all_files_sorted(genesis_dir):
+    manifest = read_any(genesis_dir / "manifest.json")
+    files = manifest["files"]
+    expected = {
+        p.relative_to(genesis_dir).as_posix()
+        for p in all_files(genesis_dir)
+        if p.name not in ("manifest.json", "manifest.sig")
+    }
+    assert set(files) == expected
+    assert "manifest.json" not in files
+    assert list(files) == sorted(files)
+    for rel, digest in files.items():
+        assert digest == hashlib.sha256((genesis_dir / rel).read_bytes()).hexdigest()
+    assert manifest["schema_version"] == 1
+
+
+def test_manifest_sig_is_base64_of_64_bytes_without_newline(genesis_dir):
+    raw = (genesis_dir / "manifest.sig").read_bytes()
+    assert raw == raw.strip() and raw.isascii()
+    assert len(_b64.b64decode(raw, validate=True)) == 64
+
+
+def test_verify_site_accepts_signed_output(genesis_dir):
+    manifest = verify_site(genesis_dir, TEST_PUBLIC)
+    assert manifest["windows"][0]["start_ms"] == LAUNCH
+
+
+def test_verify_site_rejects_changed_file(signed_dir):
+    p = signed_dir / "news.json"
+    p.write_bytes(p.read_bytes() + b" ")
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_rejects_deleted_file(signed_dir):
+    (signed_dir / "funds.json").unlink()
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_rejects_unlisted_tick_file(signed_dir):
+    extra = signed_dir / tick_path(LAUNCH - 6 * HOUR)
+    extra.write_bytes(b"x")
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_rejects_changed_manifest(signed_dir):
+    p = signed_dir / "manifest.json"
+    p.write_bytes(p.read_bytes().replace(b'"tick_seconds":10', b'"tick_seconds":11'))
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_rejects_missing_or_bad_signature(signed_dir):
+    sig = signed_dir / "manifest.sig"
+    sig.write_bytes(b"not base64!")
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+    sig.unlink()
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_rejects_wrong_public_key(genesis_dir):
+    other = public_key_text(key_from_text(_b64.b64encode(bytes(range(1, 33))).decode()))
+    with pytest.raises(IntegrityError):
+        verify_site(genesis_dir, other)
+
+
+def test_verify_site_rejects_path_traversal_in_files(signed_dir):
+    import market_engine.publish as pub
+    from market_engine.signing import sign
+
+    manifest = read_any(signed_dir / "manifest.json")
+    manifest["files"]["../evil"] = "0" * 64
+    raw = pub.canonical_json(manifest)
+    (signed_dir / "manifest.json").write_bytes(raw)
+    sig = _b64.b64encode(sign(raw, key_from_text(SIGN_KEY)))
+    (signed_dir / "manifest.sig").write_bytes(sig)
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_rewrite_is_idempotent_and_unsigned_write_removes_stale_sig(signed_dir):
+    # unsigned rewrite (dev) must not leave a signature that no longer matches
+    prev = read_previous(signed_dir)
+    write_outputs(signed_dir, U, prev.data, [], LAUNCH, 10)
+    assert not (signed_dir / "manifest.sig").exists()
+    assert "files" in read_any(signed_dir / "manifest.json")
