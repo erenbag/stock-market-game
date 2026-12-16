@@ -184,6 +184,18 @@ Her doküman bir sayfayı geçmemeye çalışır. Amaç şişirmek değil, karar
   - hata olursa hepsi geri alınır.
 
   Kısıtlar veritabanında da durur: `CHECK (quantity > 0)`, nakit eksiye düşemez (uygulama katmanında ve tetikleyiciyle iki kat).
+- **Kuruş kuralı ve yuvarlama:**
+  - Fiyatlar her zaman 2 ondalık basamaktır ve tam sayı kuruş olarak saklanır (42,10 TL = `4210`). Ekranda 100'e bölünerek gösterilir.
+  - Ara hesaplar tam sayıyla yapılır. Örnek: komisyon = tutar × 1 / 1000; sonuç kuruşun altına düşerse yarım ve üstü yukarı yuvarlanır (42,1 → 42; 42,5 → 43).
+  - Yuvarlama yönü ADR-0005'te tek yerde tanımlanır ve sınır testleri yazılır: 1 kuruşluk işlem, 0,5 kuruş komisyon.
+- **Çökme güvencesi:**
+  - Alımda iki adım vardır: nakit düşer, pozisyon artar. Bu ikisi tek bir SQLite işleminin (transaction) içindedir. Uygulama ya da telefon ikisinin arasında kapanırsa SQLite açılışta yarım kalan işlemi geri alır. Sonuçta ya ikisi de yazılmıştır ya hiçbiri.
+  - Elektrik kesintisinde de son onaylanan işlemin kaybolmaması için WAL günlüğü kullanılır ve `synchronous=FULL` ayarlanır.
+  - Çift dokunmaya karşı her emrin istemcide üretilen tekil bir kimliği vardır (`client_order_id UNIQUE`). Aynı emir iki kez yazılamaz.
+  - **Testler (Faz 5):**
+    - İşlemin ortasında hata fırlatılır: veritabanında hiçbir değişiklik kalmamalıdır.
+    - Ayrı bir süreç işlem ortasında öldürülüp veritabanı yeniden açılır: değişmezler (nakit = defter toplamı, adet = alımlar − satımlar) bozulmamalıdır.
+    - Aynı `client_order_id` ikinci kez gönderilir: tek işlem kalmalıdır.
 - **Geriye dönük olaylar:** uygulama kapalıyken tetiklenen zarar kes ve temettüler açılışta zaman sırasıyla, tek işlem içinde uygulanır. `UNIQUE` kısıtları sayesinde iki kez uygulanmaları mümkün değildir (idempotent).
 - **Şema göçleri:** `meta.schema_version` ve drift göç adımları kullanılır. Her göç için "eski veritabanı → yeni" testi yazılır; göç asla veri silmez.
 - **Supabase (Faz 7, taslak):**
