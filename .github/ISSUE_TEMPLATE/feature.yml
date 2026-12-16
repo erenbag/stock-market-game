@@ -1,0 +1,54 @@
+name: Feature
+description: Yeni özellik ya da iş kalemi (kabul ölçütüyle)
+title: "feat: "
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Ne yapılacak ve neden? (Türkçe olabilir)
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: "Verilen / Olduğunda / O zaman biçiminde. (Hazır tanımı: docs/surec.md)"
+      placeholder: |
+        - Verilen ..., olduğunda ..., o zaman ...
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: Test approach
+      description: Önce hangi test yazılacak?
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options: ["S", "M", "L"]
+    validations:
+      required: true
+  - type: textarea
+    id: deps
+    attributes:
+      label: Dependencies and decisions
+      description: Bağımlı issue ve karar yoksa "yok" yaz.
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Hazır tanımı (docs/surec.md)
+      description: İş başlamadan önce hepsi işaretli olmalı.
+      options:
+        - label: Kabul ölçütü yazılı.
+          required: true
+        - label: Bağımlı karar verilmiş.
+          required: true
+        - label: Test yaklaşımı yazılı.
+          required: true
+        - label: Boyut tahmini var (S / M / L).
+          required: true

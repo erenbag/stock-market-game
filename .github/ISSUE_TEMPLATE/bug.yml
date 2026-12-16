@@ -1,0 +1,24 @@
+name: Bug
+description: Hata bildirimi
+title: "fix: "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Beklenen ve gerçekleşen davranış.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Motor için tohum/zaman ve komut; uygulama için ekran ve adımlar. Gerçek sır paylaşma.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: İşletim sistemi, sürüm (engine-vX.Y.Z / app-vX.Y.Z), dev ya da prod.

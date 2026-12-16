@@ -1,0 +1,22 @@
+name: Decision
+description: Kullanıcının vermesi gereken açık karar
+title: "decision: "
+labels: ["type:decision"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options and trade-offs
+    validations:
+      required: true
+  - type: input
+    id: needed
+    attributes:
+      label: Needed by
+      description: Hangi faz ya da iş başlamadan önce karar gerekli?
