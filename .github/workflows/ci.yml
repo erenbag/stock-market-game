@@ -45,6 +45,10 @@ jobs:
           cache: true
       - run: flutter pub get
         working-directory: app
+      - run: flutter gen-l10n
+        working-directory: app
+      - name: Check generated l10n files are committed and current
+        run: git diff --exit-code
       - run: flutter analyze
         working-directory: app
       - run: flutter test

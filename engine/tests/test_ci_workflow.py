@@ -54,3 +54,11 @@ def test_checkouts_do_not_persist_credentials():
         if str(s.get("uses", "")).startswith("actions/checkout@")
     ]
     assert checkouts and all(s.get("with", {}).get("persist-credentials") is False for s in checkouts)
+
+
+def test_generated_l10n_checked_after_pub_get():
+    runs = [s.get("run", "") for s in _steps("app")]
+    pub_get = runs.index("flutter pub get")
+    gen = runs.index("flutter gen-l10n")
+    diff = next(i for i, r in enumerate(runs) if "git diff --exit-code" in r)
+    assert pub_get < gen < diff < runs.index("flutter analyze")
