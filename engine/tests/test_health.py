@@ -15,7 +15,7 @@ from test_fetch import ENV, LAUNCH_ISO, PUB, _Quiet, _Site, run
 
 from market_engine.cli import main
 from market_engine.fetch import FetchError
-from market_engine.health import incident_action, manifest_age_ms
+from market_engine.health import incident_action, manifest_generated_at_ms
 from market_engine.signing import key_from_text, sign
 
 GENERATED = datetime.fromisoformat(LAUNCH_ISO)  # genesis stamps generated_at at launch
@@ -105,7 +105,9 @@ def test_unreachable_raises_fetch_error_after_retries():
         raise urllib.error.URLError("connection refused")
 
     with pytest.raises(FetchError):
-        manifest_age_ms("https://example.invalid/", PUB, 0, opener=refuse, sleep=lambda _s: None)
+        manifest_generated_at_ms(
+            "https://example.invalid/", PUB, opener=refuse, sleep=lambda _s: None
+        )
     assert calls == ["https://example.invalid/manifest.json"] * 3
 
 
@@ -137,43 +139,67 @@ def test_check_does_not_need_secrets(site):
     assert code == 0
 
 
+
+# Issue times as gh prints them; updatedAt moves with every "still failing" comment.
+T10 = "2027-01-01T10:00:00Z"
+T12 = "2027-01-01T12:00:00Z"
+MS = {T10: int(datetime(2027, 1, 1, 10, tzinfo=UTC).timestamp() * 1000)}
+MS[T12] = MS[T10] + 2 * 3_600_000
+
+
+def issue(number: int, created: str = T10, updated: str = T12) -> dict:
+    return {"number": number, "createdAt": created, "updatedAt": updated}
+
+
 @pytest.mark.parametrize(
-    ("open_issues", "healthy", "expected"),
+    ("open_issues", "healthy", "generated_at_ms", "expected"),
     [
-        ([], False, "open"),
-        ([{"number": 7}], False, "comment"),
-        ([{"number": 9}, {"number": 7}], False, "comment"),
-        ([{"number": 7}], True, "close"),
-        ([{"number": 9}, {"number": 7}], True, "close"),
-        ([], True, "none"),
+        ([], False, None, "open"),
+        ([], False, MS[T12] + 1, "open"),
+        ([issue(7)], False, None, "comment"),
+        ([issue(9), issue(7)], False, MS[T12] + 1, "comment"),  # never a second issue
+        ([], True, MS[T12], "none"),
+        ([issue(7)], True, MS[T10] + 1, "none"),  # fresh but older than the last failure
+        ([issue(7)], True, MS[T12], "none"),  # not later than the last failure
+        ([issue(7)], True, MS[T12] + 1, "close"),  # newer data after the incident
+        ([issue(7, T10, T10)], True, MS[T10] + 1, "close"),
+        ([issue(9), issue(7, T10, T10)], True, MS[T10] + 1, "none"),  # 9 failed later
+        ([issue(9), issue(7)], True, MS[T12] + 1, "close"),
+        ([issue(7)], True, None, "none"),  # unknown data time: never close
     ],
 )
-def test_incident_action_table(open_issues, healthy, expected):
-    assert incident_action(open_issues, healthy) == expected
+def test_incident_action_table(open_issues, healthy, generated_at_ms, expected):
+    assert incident_action(open_issues, healthy, generated_at_ms) == expected
 
 
-def _incident(tmp_path, issues, healthy: str) -> int:
+def _incident(tmp_path, issues, healthy: str, *extra: str) -> int:
     f = tmp_path / "open.json"
     f.write_text(json.dumps(issues), encoding="utf-8")
-    return main(["incident", "--healthy", healthy, "--open-issues", str(f)], env={})
+    return main(["incident", "--healthy", healthy, "--open-issues", str(f), *extra], env={})
 
 
 @pytest.mark.parametrize(
-    ("issues", "healthy", "line"),
+    ("issues", "healthy", "extra", "line"),
     [
-        ([], "false", "open"),
-        ([{"number": 9}, {"number": 7}], "false", "comment 7"),
-        ([{"number": 9}, {"number": 7}], "true", "close 7 9"),
-        ([], "true", "none"),
+        ([], "false", (), "open"),
+        ([issue(9), issue(7)], "false", (), "comment 7"),
+        ([issue(9), issue(7)], "true", ("--generated-at-ms", str(MS[T12] + 1)), "close 7 9"),
+        ([issue(9), issue(7)], "true", ("--generated-at-ms", str(MS[T12])), "none"),
+        ([issue(9), issue(7)], "true", (), "none"),
+        ([], "true", ("--generated-at-ms", "1"), "none"),
     ],
 )
-def test_incident_cli_prints_action_and_targets(tmp_path, capsys, issues, healthy, line):
-    assert _incident(tmp_path, issues, healthy) == 0
+def test_incident_cli_prints_action_and_targets(tmp_path, capsys, issues, healthy, extra, line):
+    assert _incident(tmp_path, issues, healthy, *extra) == 0
     assert capsys.readouterr().out.strip() == line
 
 
 @pytest.mark.parametrize(
-    "content", ["not json", '{"number": 1}', '[{"id": 1}]', '[{"number": "7"}]', "[true]"]
+    "content",
+    ["not json", '{"number": 1}', '[{"id": 1}]', '[{"number": "7"}]', "[true]",
+     '[{"number": 7}]', '[{"number": 7, "createdAt": "x", "updatedAt": "y"}]',
+     '[{"number": 7, "createdAt": "2027-01-01T10:00:00", "updatedAt": "2027-01-01T10:00:00"}]',
+     '[{"number": 7, "createdAt": 1, "updatedAt": 2}]'],
 )
 def test_incident_cli_rejects_malformed_issue_list(tmp_path, content):
     f = tmp_path / "open.json"
@@ -190,56 +216,117 @@ def test_incident_cli_healthy_must_be_true_or_false(tmp_path):
     assert _incident(tmp_path, [], "yes") == 2
 
 
+@pytest.mark.parametrize("fresh", [True, False])
+def test_check_writes_generated_at_to_github_output(site, tmp_path, fresh):
+    out = tmp_path / "gh_output"
+    out.write_text("earlier=1\n", encoding="utf-8")
+    now = iso(timedelta(hours=1 if fresh else 9))
+    with _Site(site) as s:
+        code = do_check(s.url, now, "--github-output", str(out))
+    assert code == (0 if fresh else 4)
+    generated = int(GENERATED.timestamp() * 1000)
+    assert out.read_text(encoding="utf-8") == f"earlier=1\ngenerated_at_ms={generated}\n"
+
+
+def test_check_prints_generated_at(site, capsys):
+    with _Site(site) as s:
+        assert do_check(s.url, iso(timedelta(hours=1))) == 0
+    assert f"generated_at_ms={int(GENERATED.timestamp() * 1000)}" in capsys.readouterr().out
+
+
 # --- scripts/incident.sh with a stub `gh` ---------------------------------------------
 
 REPO = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 _WSL = BASH is not None and "system32" in BASH.lower()
+I7 = json.dumps([issue(7)])
+I97 = json.dumps([issue(9), issue(7)])
+NEWER = str(MS[T12] + 1)
 
 
 def _sh(text: str) -> str:
     return text.replace("\\", "/")
 
 
-@pytest.mark.skipif(BASH is None or _WSL, reason="needs a POSIX bash (Git Bash or Linux)")
-@pytest.mark.parametrize(
-    ("issues", "healthy", "labels", "expected"),
-    [
-        ("[]", "false", "", ["label list --limit", "label create incident", "issue create --label"]),
-        ("[]", "false", "incident\n", ["label list --limit", "issue create --label"]),
-        ('[{"number":7}]', "false", "", ["issue comment 7"]),
-        ('[{"number":9},{"number":7}]', "true", "", ["issue close 7", "issue close 9"]),
-        ("[]", "true", "", []),
-    ],
-)
-def test_incident_script_runs_the_decision_with_gh(tmp_path, issues, healthy, labels, expected):
+def _run_script(tmp_path, issues, healthy, labels, generated="", create="ok"):
+    """create: ok | fail (label stays absent) | race (fails, label exists afterwards)."""
     stub = tmp_path / "bin"
     stub.mkdir()
     log = tmp_path / "gh.log"
+    labels_file = tmp_path / "labels.txt"
     (tmp_path / "issues.json").write_text(issues, encoding="utf-8")
-    (tmp_path / "labels.txt").write_text(labels, encoding="utf-8")
+    labels_file.write_text(labels, encoding="utf-8")
+    on_create = {
+        "ok": "exit 0",
+        "fail": "exit 1",
+        "race": f'echo incident > "{_sh(str(labels_file))}"; exit 1',
+    }[create]
     gh = f"""#!/usr/bin/env bash
 echo "$1 $2 $3" >> "{_sh(str(log))}"
 case "$1 $2" in
   "issue list") cat "{_sh(str(tmp_path / "issues.json"))}" ;;
-  "label list") cat "{_sh(str(tmp_path / "labels.txt"))}" ;;
+  "label list") cat "{_sh(str(labels_file))}" ;;
+  "label create") {on_create} ;;
 esac
 """
     py = f'#!/usr/bin/env bash\nexec "{_sh(sys.executable)}" "$@"\n'
     for name, text in (("gh", gh), ("python", py)):
         (stub / name).write_text(text, encoding="utf-8", newline="\n")
         (stub / name).chmod(0o755)
-    env = {**os.environ, "RUN_URL": "https://example.invalid/run/1", "STUB": str(stub)}
+    env = {**os.environ, "RUN_URL": "https://example.invalid/run/1", "STUB": str(stub),
+           "GENERATED_AT_MS": generated}
     prepend = 'export PATH="$(cygpath -u "$STUB" 2>/dev/null || echo "$STUB"):$PATH"; '
     res = subprocess.run(
         [BASH, "-c", prepend + 'bash scripts/incident.sh "$0" "$1"',
          healthy, "something happened"],
         cwd=REPO, env=env, capture_output=True, text=True, check=False,
     )
-    assert res.returncode == 0, res.stderr
     calls = log.read_text(encoding="utf-8").splitlines()
+    return res, calls
+
+
+needs_bash = pytest.mark.skipif(BASH is None or _WSL, reason="needs a POSIX bash")
+
+
+@needs_bash
+@pytest.mark.parametrize(
+    ("issues", "healthy", "labels", "generated", "expected"),
+    [
+        ("[]", "false", "", "", ["label list --limit", "label create incident",
+                                 "issue create --label"]),
+        ("[]", "false", "bug\nincident\n", "", ["label list --limit", "issue create --label"]),
+        (I7, "false", "", "", ["issue comment 7"]),
+        (I97, "true", "", NEWER, ["issue close 7", "issue close 9"]),
+        (I97, "true", "", str(MS[T10]), []),  # data older than the incident: keep it open
+        (I97, "true", "", "", []),
+        ("[]", "true", "", NEWER, []),
+    ],
+)
+def test_incident_script_runs_the_decision_with_gh(
+    tmp_path, issues, healthy, labels, generated, expected
+):
+    res, calls = _run_script(tmp_path, issues, healthy, labels, generated)
+    assert res.returncode == 0, res.stderr
     assert calls[0] == "issue list --label"
     assert [c.strip() for c in calls[1:]] == expected
+
+
+@needs_bash
+def test_incident_script_tolerates_label_create_race(tmp_path):
+    res, calls = _run_script(tmp_path, "[]", "false", "", create="race")
+    assert res.returncode == 0, res.stderr
+    assert [c.strip() for c in calls[1:]] == [
+        "label list --limit", "label create incident", "label list --limit",
+        "issue create --label",
+    ]
+
+
+@needs_bash
+def test_incident_script_fails_when_label_cannot_be_created(tmp_path):
+    res, calls = _run_script(tmp_path, "[]", "false", "", create="fail")
+    assert res.returncode != 0
+    assert "issue create --label" not in [c.strip() for c in calls]
+
 
 
 def _resign(site, manifest_bytes: bytes) -> None:

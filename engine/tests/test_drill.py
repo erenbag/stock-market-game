@@ -1,5 +1,6 @@
 """Restore drill: an old state must regenerate the live tick windows byte for byte."""
 
+import argparse
 import base64
 import gzip
 import hashlib
@@ -10,7 +11,14 @@ from datetime import datetime, timedelta
 import pytest
 from test_fetch import ENV, KEY, LAUNCH_ISO, SEED, run
 
-from market_engine.cli import main
+from market_engine.cli import _key, main
+from market_engine.state import (
+    key_from_text,
+    load_state,
+    save_state,
+    state_from_bytes,
+    state_to_bytes,
+)
 
 DRILL_ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY}  # no SIGNING_KEY: the drill never signs
 LAUNCH = datetime.fromisoformat(LAUNCH_ISO)
@@ -132,3 +140,59 @@ def test_missing_secrets_exit_2(market, site):
 def test_malformed_live_window_exits_3(market, site):
     (site / "manifest.json").write_text('{"windows": [{"start_ms": "0"}]}', encoding="utf-8")
     assert drill(market[1][NEWEST_OLD], site) == 3
+
+
+# --- HEAD state check -----------------------------------------------------------------
+
+
+def drill_head(state, head, site, env=DRILL_ENV) -> int:
+    argv = ["drill", "--state", str(state), "--head-state", str(head), "--site", str(site)]
+    return main(argv, env=env)
+
+
+def test_old_state_regenerates_the_head_state(market, site, capsys):
+    states = market[1]
+    assert drill_head(states[0], states[ADVANCES], site) == 0
+    assert "head state identical" in capsys.readouterr().out
+
+
+def test_head_state_check_from_the_newest_old_state(market, site):
+    assert drill_head(market[1][NEWEST_OLD], market[1][ADVANCES], site) == 0
+
+
+def test_changed_head_state_exits_5(market, site, tmp_path, capsys):
+    key = key_from_text(KEY)
+    saved = load_state(market[1][ADVANCES], key)
+    doc = json.loads(state_to_bytes(saved.state, saved.seed_fingerprint))
+    first = min(doc["companies"])
+    doc["companies"][first]["log_price"] += 1e-9
+    changed = state_from_bytes(json.dumps(doc).encode())
+    head = tmp_path / "head.bin"
+    save_state(head, changed.state, key, changed.seed_fingerprint)
+    assert drill_head(market[1][NEWEST_OLD], head, site) == 5
+    assert "head state" in capsys.readouterr().err.lower()
+
+
+def test_head_older_than_old_state_exits_3(market, site):
+    assert drill_head(market[1][NEWEST_OLD], market[1][1], site) == 3
+
+
+def test_head_with_another_seed_exits_3(market, site, tmp_path):
+    key = key_from_text(KEY)
+    saved = load_state(market[1][ADVANCES], key)
+    head = tmp_path / "head.bin"
+    save_state(head, saved.state, key, "0" * len(saved.seed_fingerprint))
+    assert drill_head(market[1][NEWEST_OLD], head, site) == 3
+
+
+def test_missing_head_state_exits_3(market, site, tmp_path):
+    assert drill_head(market[1][NEWEST_OLD], tmp_path / "nope.bin", site) == 3
+
+
+def test_plain_state_warning_does_not_claim_a_write(capsys):
+    args = argparse.Namespace(dev=True, no_encrypt=True)
+    assert _key({}, args, writes=False) is None
+    err = capsys.readouterr().err
+    assert "read" in err and "written" not in err
+    assert _key({}, args) is None
+    assert "written" in capsys.readouterr().err

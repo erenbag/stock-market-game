@@ -295,6 +295,11 @@ def test_no_job_without_timeout(path):
 # --- health and incidents -------------------------------------------------------------
 
 INCIDENT_PERMS = {"contents": "read", "issues": "write"}
+INCIDENT_CONCURRENCY = {"group": "incident", "cancel-in-progress": False}
+PUBLISH_INCIDENT_IF = (
+    "always() && github.ref == 'refs/heads/main' && "
+    "contains(fromJSON('[\"failure\",\"cancelled\"]'), needs.publish.result)"
+)
 
 
 def incident_steps(wf: dict, healthy: str) -> list[dict]:
@@ -315,12 +320,16 @@ def test_health_uses_no_secrets_and_least_permissions():
     assert job["permissions"] == INCIDENT_PERMS
     assert "refs/heads/main" in job["if"]
     assert "environment" not in job
+    assert job["concurrency"] == INCIDENT_CONCURRENCY
 
 
 def test_health_runs_check_then_incident_steps():
     wf = load(HEALTH)
     check = step_index(wf, lambda s: "market_engine check" in s.get("run", ""))
-    assert "--max-age-hours" not in steps(wf)[check]["run"]  # the 8 h default applies
+    check_step = steps(wf)[check]
+    assert "--max-age-hours" not in check_step["run"]  # the 8 h default applies
+    assert check_step["id"] == "check"
+    assert '--github-output "$GITHUB_OUTPUT"' in check_step["run"]
     (opened,) = incident_steps(wf, "false")
     (closed,) = incident_steps(wf, "true")
     assert opened["if"] == "failure()"
@@ -329,6 +338,8 @@ def test_health_runs_check_then_incident_steps():
         assert steps(wf).index(s) > check
         assert s["env"]["GH_TOKEN"] == "${{ github.token }}"
         assert s["env"]["GH_REPO"] == "${{ github.repository }}"
+    # close only for data generated after the incident's last failure
+    assert closed["env"]["GENERATED_AT_MS"] == "${{ steps.check.outputs.generated_at_ms }}"
 
 
 def test_publish_failure_opens_incident_in_a_separate_least_privilege_job():
@@ -336,8 +347,9 @@ def test_publish_failure_opens_incident_in_a_separate_least_privilege_job():
     assert set(wf["jobs"]) == {"publish", "incident"}
     job = wf["jobs"]["incident"]
     assert job["needs"] == "publish"
-    assert "failure()" in job["if"] and "refs/heads/main" in job["if"]
+    assert job["if"] == PUBLISH_INCIDENT_IF  # failed or cancelled (e.g. timeout) publish
     assert job["permissions"] == INCIDENT_PERMS
+    assert job["concurrency"] == INCIDENT_CONCURRENCY
     assert "environment" not in job
     assert not SECRETS_RE.search(yaml.safe_dump(job))
     (opened,) = [s for s in job["steps"] if "scripts/incident.sh false" in s.get("run", "")]
@@ -349,12 +361,14 @@ def test_incident_script_keeps_one_issue_and_creates_label_only_if_absent():
     text = INCIDENT_SH.read_text(encoding="utf-8")
     assert text.startswith("#!/usr/bin/env bash")
     assert "set -euo pipefail" in text
-    assert "gh issue list --label incident --state open --json number" in text
+    assert "gh issue list --label incident --state open --json number,createdAt,updatedAt" in text
+    assert "--generated-at-ms" in text and "GENERATED_AT_MS" in text
     assert "market_engine incident --healthy" in text
     for cmd in ("gh issue create", "gh issue comment", "gh issue close"):
         assert cmd in text
     assert "gh label list" in text and "gh label create incident" in text
     assert "--force" not in text
+    assert not re.search(r"\|\s*grep", text)  # no `gh ... | grep -q` under pipefail
     assert "${{" not in text and "set -x" not in text
 
 
@@ -408,7 +422,10 @@ def test_drill_order_and_state_extraction():
     run = steps(wf)[extract]["run"]
     assert 'HEAD~$COMMITS_BACK:state/engine.state.enc' in run
     assert '> "$RUNNER_TEMP/old-state.enc"' in run  # outside the workspace and live-site
+    assert '"HEAD:state/engine.state.enc" > "$RUNNER_TEMP/head-state.enc"' in run
     fetch = step_index(wf, lambda s: "market_engine fetch" in s.get("run", ""))
     drill = step_index(wf, lambda s: "market_engine drill" in s.get("run", ""))
     assert 0 < extract < drill and fetch < drill
-    assert '--state "$RUNNER_TEMP/old-state.enc" --site live-site' in steps(wf)[drill]["run"]
+    drill_run = steps(wf)[drill]["run"]
+    assert '--state "$RUNNER_TEMP/old-state.enc" --site live-site' in drill_run
+    assert '--head-state "$RUNNER_TEMP/head-state.enc"' in drill_run

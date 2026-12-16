@@ -52,9 +52,9 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Yayın hattı komutları (imza anahtarı yalnız `advance`/`genesis` için; diğerleri açık anahtarı `config/game.json`'dan ya da `--public-key`'den alır, yerel `http://127.0.0.1` için `--dev`):
   - `verify --out DIR`: yayın klasörünün imzası, dosya özetleri ve dosya kümesi.
   - `fetch [--base-url URL] --out DIR`: canlı siteyi indirir, doğrular, boş klasöre yerleştirir.
-  - `check [--base-url URL] [--max-age-hours 8] [--now ISO]`: yalnız manifest + imza; 8 saatten eskiyse 4.
-  - `incident --healthy true|false --open-issues FILE`: `incident` issue'su için karar (`open`/`comment N`/`close N...`/`none`); `scripts/incident.sh` uygular.
-  - `drill --state ESKI_DURUM --site CANLI_SITE`: eski durumdan ortak tick pencerelerini bellekte yeniden üretip canlı dosyalarla bayt bayt karşılaştırır (yalnız tick); `MARKET_SEED` + `STATE_KEY` ister, imzalamaz ve dosya yazmaz.
+  - `check [--base-url URL] [--max-age-hours 8] [--now ISO] [--github-output FILE]`: yalnız manifest + imza; 8 saatten eskiyse 4; `generated_at_ms=N` yazar.
+  - `incident --healthy true|false --open-issues FILE [--generated-at-ms N]`: `incident` issue'su için karar (`open`/`comment N`/`close N...`/`none`); yalnız son hatadan sonra üretilmiş veri kapatır; `scripts/incident.sh` uygular.
+  - `drill --state ESKI_DURUM --site CANLI_SITE [--head-state SON_DURUM]`: son durum verilirse o zamana kadar yeniden üretilen durum onunla aynı olmalı; eski durumdan ortak tick pencerelerini bellekte yeniden üretip canlı dosyalarla bayt bayt karşılaştırır (yalnız tick); `MARKET_SEED` + `STATE_KEY` ister, imzalamaz ve dosya yazmaz.
 
 ## Durum
 - 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar).

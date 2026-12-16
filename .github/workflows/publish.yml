@@ -8,7 +8,8 @@
 # so a newer pending run (e.g. a scheduled publish) can replace a pending
 # genesis; re-dispatch genesis if that happens.
 # If the publish job fails, the separate `incident` job opens (or comments on)
-# the single `incident` issue; the health workflow closes it once data is fresh.
+# the single `incident` issue (also when cancelled, e.g. by timeout); the health
+# workflow closes it once fresh data generated after the last failure is live.
 name: Publish
 
 on:
@@ -87,13 +88,17 @@ jobs:
 
   incident:
     # Separate job so the publish job never holds issues: write.
+    # Also on cancellation (e.g. timeout-minutes), when failure() is false.
     needs: publish
-    if: failure() && github.ref == 'refs/heads/main'
+    if: always() && github.ref == 'refs/heads/main' && contains(fromJSON('["failure","cancelled"]'), needs.publish.result)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       issues: write # the incident issue only
+    concurrency:
+      group: incident
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -108,4 +113,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash scripts/incident.sh false "Publish run failed."
+        run: bash scripts/incident.sh false "Publish run failed or was cancelled."

@@ -1,7 +1,9 @@
 # Freshness check every 2 hours: the published manifest must be correctly signed
 # and at most 8 hours old (python -m market_engine check; exit 4 stale,
 # 3 unreachable or bad signature). A failure opens a single `incident` issue or
-# comments on the open one; the next healthy run closes it. Uses no secret values.
+# comments on the open one; a healthy run closes it once the data was generated
+# after the incident's last failure. Uses no secret values. The `incident`
+# concurrency group (shared with the publish incident job) serialises issue edits.
 name: Health
 
 on:
@@ -24,6 +26,9 @@ jobs:
     permissions:
       contents: read
       issues: write # the incident issue only
+    concurrency:
+      group: incident
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -34,7 +39,8 @@ jobs:
       - name: Install engine
         run: pip install -e ./engine
       - name: Check freshness of the published data
-        run: python -m market_engine check
+        id: check
+        run: python -m market_engine check --github-output "$GITHUB_OUTPUT"
       - name: Open or update the incident issue
         if: failure()
         env:
@@ -49,5 +55,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GENERATED_AT_MS: ${{ steps.check.outputs.generated_at_ms }}
         run: |
           bash scripts/incident.sh true "Health check passed: the published data is fresh and correctly signed."

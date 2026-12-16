@@ -1,8 +1,9 @@
 # Restore drill: proves the backup (the commit history of engine-state) still
-# restores the market. The state from N commits back (default 4 = one day) is
-# extracted to the runner's temp directory, the live site is fetched and
-# verified, and `python -m market_engine drill` regenerates every common tick
-# window in memory; any byte difference fails the run (exit 5). Read-only:
+# restores the market. The state from N commits back (default 4 = one day) and
+# the HEAD state are extracted to the runner's temp directory, the live site is
+# fetched and verified, and `python -m market_engine drill` regenerates in
+# memory every common tick window and the HEAD state; any difference fails the
+# run (exit 5). Read-only:
 # nothing is signed, deployed or committed.
 name: Restore drill
 
@@ -53,7 +54,7 @@ jobs:
           python-version: "3.12"
       - name: Install engine
         run: pip install -e ./engine
-      - name: Extract the old state outside the workspace
+      - name: Extract the old and the HEAD state outside the workspace
         env:
           COMMITS_BACK: ${{ inputs.commits_back || '4' }}
         run: |
@@ -64,10 +65,13 @@ jobs:
           fi
           git -C state-repo log -1 --format='Drill state: %h %s' "HEAD~$COMMITS_BACK"
           git -C state-repo show "HEAD~$COMMITS_BACK:state/engine.state.enc" > "$RUNNER_TEMP/old-state.enc"
+          git -C state-repo show "HEAD:state/engine.state.enc" > "$RUNNER_TEMP/head-state.enc"
       - name: Fetch and verify the live site
         run: python -m market_engine fetch --out live-site
       - name: Regenerate the live windows from the old state
         env:
           MARKET_SEED: ${{ secrets.MARKET_SEED }}
           STATE_KEY: ${{ secrets.STATE_KEY }}
-        run: python -m market_engine drill --state "$RUNNER_TEMP/old-state.enc" --site live-site
+        run: |
+          python -m market_engine drill --state "$RUNNER_TEMP/old-state.enc" --site live-site \
+            --head-state "$RUNNER_TEMP/head-state.enc"

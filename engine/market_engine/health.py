@@ -3,7 +3,10 @@
 ``check`` downloads only ``manifest.json`` and ``manifest.sig``, verifies the signature
 over the raw manifest bytes and compares ``generated_at_ms`` with the current time.
 ``incident_action`` decides what the workflows do with the single open ``incident``
-issue; the workflows only execute that decision with ``gh``.
+issue; the workflows only execute that decision with ``gh``. An incident is closed only
+by data generated after its last failure (its ``createdAt``/``updatedAt``; every
+"still failing" comment moves ``updatedAt``), so fresh-but-old data cannot close an
+incident a failing publish has just opened.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ import base64
 import binascii
 import json
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from market_engine.errors import UsageError
@@ -22,10 +26,9 @@ from market_engine.signing import IntegrityError, parse_public_key, verify
 Action = Literal["open", "comment", "close", "none"]
 
 
-def manifest_age_ms(
+def manifest_generated_at_ms(
     base_url: str,
     public_text: str,
-    now_ms: int,
     *,
     opener: Callable = _OPENER.open,
     timeout_s: float = 30,
@@ -33,7 +36,7 @@ def manifest_age_ms(
     sleep: Callable[[float], None] | None = None,
     allow_http: bool = False,
 ) -> int:
-    """Age of the published, correctly signed manifest at ``now_ms`` (may be negative)."""
+    """``generated_at_ms`` of the published, correctly signed manifest."""
     base = _check_url(base_url, allow_http)
     parse_public_key(public_text)  # configuration errors (UsageError) first
     sleep = sleep or (lambda seconds: _sleep(seconds))
@@ -50,24 +53,57 @@ def manifest_age_ms(
         raise IntegrityError("manifest has no generated_at_ms") from exc
     if not isinstance(generated, int) or isinstance(generated, bool):
         raise IntegrityError("manifest generated_at_ms is not an integer")
-    return now_ms - generated
+    return generated
 
 
-def incident_action(open_issues: Sequence[dict], healthy: bool) -> Action:
-    """Keep at most one open incident: open it, comment on it, or close it."""
-    if healthy:
-        return "close" if open_issues else "none"
-    return "comment" if open_issues else "open"
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
-def issue_numbers(raw: object) -> list[int]:
-    """Validate ``gh issue list --json number`` output; returns the numbers, ascending."""
+def _iso_ms(value: object) -> int:
+    if not isinstance(value, str):
+        raise UsageError("issue times must be ISO 8601 strings")
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise UsageError(f"issue time is not ISO 8601: {value!r}") from exc
+    if dt.tzinfo is None:
+        raise UsageError(f"issue time has no timezone: {value!r}")
+    return (dt - _EPOCH) // timedelta(milliseconds=1)
+
+
+def parse_issues(raw: object) -> list[dict]:
+    """Validate ``gh issue list --json number,createdAt,updatedAt``; sorted by number."""
     if not isinstance(raw, list):
         raise UsageError("open issue list must be a JSON array")
-    numbers = []
+    issues = []
     for item in raw:
         number = item.get("number") if isinstance(item, dict) else None
         if not isinstance(number, int) or isinstance(number, bool) or number < 1:
             raise UsageError("open issue list entries need a positive integer 'number'")
-        numbers.append(number)
-    return sorted(numbers)
+        if "createdAt" not in item or "updatedAt" not in item:
+            raise UsageError("open issue list entries need 'createdAt' and 'updatedAt'")
+        _iso_ms(item["createdAt"])
+        _iso_ms(item["updatedAt"])
+        issues.append(item)
+    return sorted(issues, key=lambda i: i["number"])
+
+
+def last_failure_ms(issue: dict) -> int:
+    return max(_iso_ms(issue["createdAt"]), _iso_ms(issue["updatedAt"]))
+
+
+def incident_action(
+    open_issues: Sequence[dict], healthy: bool, generated_at_ms: int | None = None
+) -> Action:
+    """Keep at most one open incident: open it, comment on it, or close it.
+
+    Unhealthy: comment on the open incident, open one only if none is open. Healthy:
+    close only when the data was generated after the last failure of every open
+    incident; otherwise (or when the data time is unknown) leave them open.
+    """
+    if not healthy:
+        return "comment" if open_issues else "open"
+    if not open_issues or generated_at_ms is None:
+        return "none"
+    latest = max(last_failure_ms(i) for i in open_issues)
+    return "close" if generated_at_ms > latest else "none"

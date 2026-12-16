@@ -4,7 +4,9 @@ The backup of the market is the commit history of the ``engine-state`` branch. T
 drill proves that such a backup still restores the market: starting from the old
 state it regenerates every tick window the live site also lists and compares the
 files byte for byte. Only tick windows are compared; candles, news and the other
-files are derived from earlier publications and the ticks.
+files are derived from earlier publications and the ticks. With a HEAD state (the
+newest engine-state commit) the drill also regenerates the state up to HEAD's time and
+compares the canonical serialized state (not the ciphertext, which uses a random nonce).
 
 The drill runs entirely in memory: it never writes a file and never signs anything,
 so it needs ``MARKET_SEED`` and ``STATE_KEY`` but no signing key. The site directory
@@ -30,7 +32,7 @@ from market_engine.publish import (
 )
 from market_engine.rng import Rng, seed_fingerprint
 from market_engine.simulator import Simulator
-from market_engine.state import StateError, load_state
+from market_engine.state import SavedState, StateError, load_state, state_to_bytes
 from market_engine.universe import build_universe
 
 
@@ -42,6 +44,7 @@ class DrillMismatch(Exception):
 class DrillResult:
     state_t_ms: int
     compared: list[int]  # start_ms of the identical windows
+    head_t_ms: int | None = None  # HEAD state time, when it was checked
 
 
 def _live_starts(site_dir: Path) -> list[int]:
@@ -55,17 +58,32 @@ def _live_starts(site_dir: Path) -> list[int]:
     return sorted(set(starts))
 
 
-def run_drill(state_path: Path, site_dir: Path, seed: bytes, key: bytes | None) -> DrillResult:
-    site_dir = Path(site_dir)
+def _load(path: Path, seed: bytes, key: bytes | None) -> SavedState:
     try:
-        saved = load_state(state_path, key)
+        saved = load_state(path, key)
     except FileNotFoundError as exc:
-        raise StateError(f"state file {state_path} not found") from exc
+        raise StateError(f"state file {path} not found") from exc
     if saved.seed_fingerprint != seed_fingerprint(seed):
-        raise StateError(
-            f"MARKET_SEED does not match the seed the state file {state_path} was created with"
-        )
+        raise StateError(f"MARKET_SEED does not match the seed the state file {path} was created with")
+    return saved
+
+
+def run_drill(
+    state_path: Path,
+    site_dir: Path,
+    seed: bytes,
+    key: bytes | None,
+    head_path: Path | None = None,
+) -> DrillResult:
+    site_dir = Path(site_dir)
+    saved = _load(state_path, seed, key)
     state = saved.state
+    head = None if head_path is None else _load(head_path, seed, key)
+    if head is not None and head.state.t_ms < state.t_ms:
+        raise StateError(
+            f"HEAD state {head_path} ({head.state.t_ms}) is older than the old state "
+            f"{state_path} ({state.t_ms}); pass them the other way round"
+        )
     if state.t_ms % WINDOW_MS != 0:
         raise StateError("state time is not aligned to a 6-hour window")
     live = _live_starts(site_dir)
@@ -78,9 +96,20 @@ def run_drill(state_path: Path, site_dir: Path, seed: bytes, key: bytes | None) 
     cfg = load_config()
     universe = build_universe()
     sim = Simulator(universe, Rng(seed), cfg.signal_accuracy)
-    _, windows = generate_windows(
-        sim, state, common[-1] + WINDOW_MS, cfg.tick_seconds * 1000, PublicData()
-    )
+    step_ms = cfg.tick_seconds * 1000
+    windows = []
+    if head is not None:
+        state, part = generate_windows(sim, state, head.state.t_ms, step_ms, PublicData())
+        windows += part
+        if state_to_bytes(state, saved.seed_fingerprint) != state_to_bytes(
+            head.state, head.seed_fingerprint
+        ):
+            raise DrillMismatch(
+                f"the state regenerated up to {head.state.t_ms} differs from the HEAD state"
+            )
+    if state.t_ms < common[-1] + WINDOW_MS:
+        _, part = generate_windows(sim, state, common[-1] + WINDOW_MS, step_ms, PublicData())
+        windows += part
     regenerated = {w.start_ms: w for w in windows}
     differing = []
     for start in common:
@@ -95,4 +124,4 @@ def run_drill(state_path: Path, site_dir: Path, seed: bytes, key: bytes | None) 
             f"{len(differing)} of {len(common)} tick windows differ from the live site "
             f"(start_ms: {differing})"
         )
-    return DrillResult(state.t_ms, common)
+    return DrillResult(saved.state.t_ms, common, None if head is None else head.state.t_ms)

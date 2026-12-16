@@ -21,7 +21,7 @@ from market_engine.config import load_config
 from market_engine.drill import DrillMismatch, run_drill
 from market_engine.errors import UsageError
 from market_engine.fetch import fetch_site
-from market_engine.health import incident_action, issue_numbers, manifest_age_ms
+from market_engine.health import incident_action, manifest_generated_at_ms, parse_issues
 from market_engine.history import generate_genesis
 from market_engine.news import HOUR_MS
 from market_engine.publish import (
@@ -70,11 +70,12 @@ def _seed(env: Mapping[str, str]) -> bytes:
         raise UsageError(f"environment variable MARKET_SEED is invalid: {exc}") from exc
 
 
-def _key(env: Mapping[str, str], args: argparse.Namespace) -> bytes | None:
+def _key(env: Mapping[str, str], args: argparse.Namespace, writes: bool = True) -> bytes | None:
     if args.no_encrypt:
         if not args.dev:
             raise UsageError("--no-encrypt is only allowed together with --dev")
-        print("warning: --no-encrypt: state is written in plain text (dev only)", file=sys.stderr)
+        how = "written" if writes else "read"
+        print(f"warning: --no-encrypt: state is {how} in plain text (dev only)", file=sys.stderr)
         return None
     text = env.get("STATE_KEY", "")
     if not text:
@@ -127,11 +128,17 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--now", help="current time, ISO 8601 (default: UTC clock)")
     c.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
     c.add_argument("--dev", action="store_true", help="allow http://127.0.0.1")
+    c.add_argument("--github-output", type=Path, help="append generated_at_ms=N to this file")
     i = sub.add_parser("incident", help="decide what to do with the open incident issue")
     i.add_argument("--healthy", required=True, help="true or false")
-    i.add_argument("--open-issues", required=True, type=Path, help="gh issue list --json number")
+    i.add_argument(
+        "--open-issues", required=True, type=Path,
+        help="gh issue list --json number,createdAt,updatedAt",
+    )
+    i.add_argument("--generated-at-ms", type=int, help="data time from check (needed to close)")
     d = sub.add_parser("drill", help="regenerate the live tick windows from an old state")
     d.add_argument("--state", required=True, type=Path, help="old (backup) state file")
+    d.add_argument("--head-state", type=Path, help="newest state; must be regenerated exactly")
     d.add_argument("--site", required=True, type=Path, help="live site fetched with fetch")
     d.add_argument("--dev", action="store_true", help="allow local-only options")
     d.add_argument("--no-encrypt", action="store_true", help="plain state (needs --dev)")
@@ -252,12 +259,16 @@ def _check(args: argparse.Namespace) -> int:
         raise UsageError("--max-age-hours must be positive")
     now_ms = _now_ms(args.now)
     cfg = load_config()
-    age_ms = manifest_age_ms(
+    generated = manifest_generated_at_ms(
         args.base_url or cfg.data_base_url,
         args.public_key or cfg.data_public_key,
-        now_ms,
         allow_http=args.dev,
     )
+    print(f"generated_at_ms={generated}")
+    if args.github_output is not None:
+        with args.github_output.open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(f"generated_at_ms={generated}\n")
+    age_ms = now_ms - generated
     age_h = age_ms / HOUR_MS
     if age_ms > args.max_age_hours * HOUR_MS:
         print(
@@ -276,8 +287,9 @@ def _incident(args: argparse.Namespace) -> int:
         raw = json.loads(args.open_issues.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise UsageError(f"--open-issues {args.open_issues} is missing or not JSON") from exc
-    numbers = issue_numbers(raw)
-    action = incident_action([{"number": n} for n in numbers], args.healthy == "true")
+    issues = parse_issues(raw)
+    numbers = [i["number"] for i in issues]
+    action = incident_action(issues, args.healthy == "true", args.generated_at_ms)
     targets = {"open": [], "none": [], "comment": numbers[:1], "close": numbers}[action]
     print(" ".join([action, *map(str, targets)]))
     return EXIT_OK
@@ -285,12 +297,14 @@ def _incident(args: argparse.Namespace) -> int:
 
 def _drill(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     seed = _seed(env)
-    key = _key(env, args)
-    result = run_drill(args.state, args.site, seed, key)
+    key = _key(env, args, writes=False)
+    result = run_drill(args.state, args.site, seed, key, args.head_state)
     print(
         f"ok: compared={len(result.compared)} tick windows identical "
         f"(state at {result.state_t_ms}, windows {result.compared[0]}..{result.compared[-1]})"
     )
+    if result.head_t_ms is not None:
+        print(f"ok: head state identical (regenerated up to {result.head_t_ms})")
     return EXIT_OK
 
 
