@@ -93,16 +93,21 @@ Doğrulama: `fetch` ve `check` çıkış 0.
 ## 6. Secret'lar
 
 - Üç secret (`MARKET_SEED`, `STATE_KEY`, `SIGNING_KEY`) `github-pages` **environment** secret'ıdır (ortam yalnız `main`'e açık). `pull_request` olaylarında secret yoktur.
-- Üretim ve yükleme tek komutla, **kendi terminalinde** (sohbette ya da başkasının oturumunda değil): `engine/.venv/Scripts/python scripts/new_secrets.py [--repo SAHIP/DEPO] [--dry-run] [--force]`.
-  1. `gh auth status` ile oturumu denetler (yoksa çıkış 2; önce `gh auth login`).
+- Üretim ve yükleme tek komutla, **kendi terminalinde** (sohbette ya da başkasının oturumunda değil): `engine/.venv/Scripts/python scripts/new_secrets.py [--repo SAHIP/DEPO] [--signing-only] [--force --reset-market] [--dry-run]`.
+  1. Ön denetim: `gh api user` (oturum) ve `gh api repos/<depo>/environments/github-pages` (ortam); biri yoksa çıkış 2 (`gh auth login` ya da ortamı oluştur).
   2. Üç değeri üretir ve her birini `gh secret set NAME --env github-pages --repo ...` komutuna **stdin** ile verir (komut satırına, ortama ya da dosyaya yazmaz).
   3. Yalnız üçü de yüklendikten sonra açık anahtarı `config/game.json` > `data_public_key` alanına yazar ve `sync_config.py` çalıştırır.
   4. Üç değeri **bir kez** ekrana basar: hemen parola yöneticisine kaydet. `STATE_KEY` ya da `MARKET_SEED` kaybolursa piyasa sürdürülemez (9).
   5. Ardından `config/game.json` ve üretilen Dart dosyasını (`app/lib/config/game_config.g.dart`) PR ile `main`'e al.
 - `--dry-run`: değerleri üretip doğrular, hiçbir şey yüklemez ya da yazmaz; yalnız açık anahtarı basar.
-- `--force`: config'te zaten gerçek bir `data_public_key` varsa komut reddeder (çıkış 2); anahtar değiştirmek uygulama sürümü gerektirir (8, [#63](https://github.com/erenbag/stock-market-game/issues/63)). Yalnız bilinçli rotasyon ya da `genesis --force` sonrasında ver.
-- Çıkış kodları: 0 tamam; 2 gh oturumu yok ya da gerçek anahtar var (`--force` yok); 3 bir secret yüklenemedi.
-- Kısmi hata (çıkış 3): hangilerinin yüklendiği yazılır, `config/game.json` değişmez. Sorunu giderip komutu yeniden çalıştır; yüklenenlerin üzerine yazılır (yeni değerler üretilir, eskiler geçersiz kalır; bu yüzden yarım kalan çalıştırmanın değerlerini kaydetme).
+- Gerçek bir `data_public_key` varken (yani canlı piyasa varken):
+  - düz çalıştırma reddedilir (çıkış 2) ve `--signing-only`'yi gösterir;
+  - `--force` tek başına reddedilir (çıkış 2): "canlı piyasayı sıfırlar";
+  - `--force --reset-market` üç secret'ı da yeniler (`MARKET_SEED` dahil, piyasa sıfırlanır; bkz. 9);
+  - `--signing-only` yalnız `SIGNING_KEY`'i yükler, `data_public_key`'i günceller, `sync_config` çalıştırır ve yalnız o değeri basar (`--force`/`--reset-market` ile birlikte reddedilir). İmza anahtarı rotasyonu budur (8).
+- Çıkış kodları: 0 tamam; 2 ön denetim ya da bayrak reddi; 3 yükleme ya da yükleme sonrası adım başarısız:
+  - yükleme başarısız: `config/game.json` değişmez, hangilerinin yüklendiği yazılır; sorunu giderip yeniden çalıştır (yüklenenlerin üzerine yazılır, yeni değerler üretilir);
+  - yükleme sonrası adım (config yazma, `sync_config`) başarısız: secret'lar **yüklenmiştir**, değerler yine bir kez basılır (hemen kaydet); stderr hangi adımın kırıldığını, config'in güncellenip güncellenmediğini ve toparlamayı (`engine/.venv/Scripts/python scripts/sync_config.py`) söyler.
 - Ayrı ayrı yükleme gerekirse: `gh secret set NAME --env github-pages` (değeri istemde yapıştır, komut satırına yazma).
 - Sohbete, loga, issue'ya yapıştırma. Sızdığını düşünürsen 8 ya da 9'a geç.
 
@@ -135,8 +140,8 @@ Uygulama açık anahtarı gömülü taşır (pin): anahtar değişince dosyalar�
 - **Sızıntı:** eski sürümlerin reddetmesi istenen sonuçtur; saldırgan sahte ama geçerli imzalı dosya yayınlayabilir (yayın için ayrıca Pages dağıtım yetkisi gerekir). Hızlı davran.
 
 Adımlar:
-1. Yeni değerler: `engine/.venv/Scripts/python scripts/new_secrets.py --force` kendi terminalinde. Bu **üç** secret'ı da yeniler (`MARKET_SEED`, `STATE_KEY` dahil): `MARKET_SEED` değişirse parmak izi uyuşmaz ve piyasa sürmez. Yalnız imza anahtarı döndürülecekse komutu kullanma; bunun için ayrı bir komut yok ([#63](https://github.com/erenbag/stock-market-game/issues/63)). Elle: yeni Ed25519 anahtar çiftini kendi terminalinde üret, `gh secret set SIGNING_KEY --env github-pages` ile yükle (değeri istemde yapıştır), açık anahtarı `config/game.json` > `data_public_key`'e yaz, `engine/.venv/Scripts/python scripts/sync_config.py` çalıştır. Değerleri parola yöneticisine kaydet.
-2. Yeni `data_public_key`'i PR ile `main`'e al (ve planlı rotasyonda uygulama sürümünü).
+1. Kendi terminalinde `engine/.venv/Scripts/python scripts/new_secrets.py --signing-only` (önce `--dry-run` ile dene). Yalnız `SIGNING_KEY` yenilenir, `data_public_key` yazılır ve `sync_config` çalışır; `MARKET_SEED` ve `STATE_KEY`'e dokunmaz. Basılan değeri parola yöneticisine kaydet.
+2. Güncellenen `config/game.json` ve üretilen Dart dosyasını PR ile `main`'e al (ve planlı rotasyonda uygulama sürümünü).
 3. **Kesinti penceresi:** `publish.yml` canlı siteyi `config`'teki açık anahtarla doğrular; site hâlâ eski anahtarla imzalı olduğundan, yeni anahtar `main`'e girdiği andan sonraki ilk **başarılı** `publish`'e kadar hem `publish` (`fetch` adımı, çıkış 3) hem `health` (imza hatası) hem de `drill` kırmızı olur ve `incident` issue'su açılır. Bu beklenen sonuçtur, ama pencereyi kısa tut ve issue'ya notla.
 4. Pencereyi kapatmanın var olan komutlarla tek yolu: (a) geçici bir PR'la `publish.yml`'deki `fetch` adımına `--public-key <ESKI_ACIK_ANAHTAR>` ekle, bir `publish` çalıştır (yeni anahtarla imzalı yayın çıkar), sonra PR'ı geri al (bu, `test_workflows.py`'deki "`--public-key` yok" kuralını da geçici olarak değiştirir); ya da (b) `genesis --force` (piyasa sıfırlanır, bkz. 9). Kalıcı çözüm: [#63](https://github.com/erenbag/stock-market-game/issues/63).
 5. Doğrulama: `fetch` ve `check` çıkış 0; `health` issue'yu kapatır; uygulama sürümü yayında.
@@ -153,7 +158,7 @@ Adımlar:
 
 `genesis --force` piyasayı **sıfırlar**: eski fiyat geçmişi ve oyuncuların konumları anlamını yitirir. Yalnız son çare olarak ve kullanıcı onayıyla:
 1. Önce parola yöneticisini ve eski cihaz kopyalarını ara; secret'lar bir kez kaybolunca kurtarılamaz.
-2. Yeni değerleri üret ve yükle (6; config'te gerçek anahtar olduğundan `--force` gerekir).
+2. Yeni değerleri üret ve yükle: `engine/.venv/Scripts/python scripts/new_secrets.py --force --reset-market` (6; piyasa sıfırlanacağı için yalnız bu durumda).
 3. `gh workflow run genesis.yml --ref main -f launch=<ISO, 00/06/12/18 UTC'ye hizalı> -f confirm=GENESIS-FORCE -f force=true` (isteğe bağlı `history_days`, 1-3650, varsayılan 365). `confirm` tam olarak `GENESIS-FORCE` olmalı.
 4. Genesis ve publish aynı `publish` eşzamanlılık grubunu paylaşır; GitHub grup başına yalnız **bir** bekleyen çalışma tutar, bu yüzden bekleyen bir genesis, sonradan gelen zamanlanmış `publish` ile **değiştirilebilir**. Genesis'i 00/06/12/18 saatlerinin `:17`'sinden uzakta başlat ve gerçekten çalıştığını kontrol et (Actions listesinde yeşil `Genesis`).
 5. Doğrulama: `fetch` ve `check` çıkış 0; bir sonraki `publish` yeşil.
