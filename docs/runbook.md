@@ -136,8 +136,8 @@ Yedek, `engine-state` dalının commit geçmişidir. `restore-drill.yml` ayda bi
 
 Uygulama açık anahtarı gömülü taşır (pin): anahtar değişince dosyaları yalnız yeni anahtarı tanıyan uygulama sürümü kabul eder.
 
-- **Planlı rotasyon:** önce yeni anahtarı tanıyan bir uygulama sürümü yayınla; sonra rotasyonu yap. Aksi halde eski sürümler yeni dosyaları reddeder (kabul ediliyorsa sorun değil).
-- **Sızıntı:** eski sürümlerin reddetmesi istenen sonuçtur; saldırgan sahte ama geçerli imzalı dosya yayınlayabilir (yayın için ayrıca Pages dağıtım yetkisi gerekir). Hızlı davran.
+- **Planlı rotasyon:** yeni anahtar çifti ancak `--signing-only` yüklemesiyle oluşur (`--dry-run` özel anahtarı vermez), bu yüzden uygulamayı önceden hazırlamak şu an mümkün değil: yeni anahtarı tanıyan sürümü yüklemeden hemen sonra yayınla; arada eski sürümler yeni dosyaları reddeder. Önceden üretme seçeneği [#63](https://github.com/erenbag/stock-market-game/issues/63) kapsamında.
+- **Sızıntı:** eski sürümlerin reddetmesi istenen sonuçtur; saldırgan sahte ama geçerli imzalı dosya yayınlayabilir (yayın için ayrıca Pages dağıtım yetkisi gerekir). Hızlı davran. Geçici çözümdeki `fetch --public-key <ESKİ>` sızan anahtara bir çalışma boyunca güvenir: köprü publish'ten önce canlı siteye `drill` çalıştır (çıkış 0 olmalı); şüphe varsa köprü yerine `genesis --force` kullan.
 
 Adımlar:
 Kesinti **`SIGNING_KEY` yüklendiği anda** başlar: `publish`'in `verify --out site` adımı yeni anahtarla imzalanan kendi çıktısını `config`'teki ESKİ açık anahtarla denetler, dağıtımdan önce çıkış 3 verir. Config PR'ı merge olduktan sonra da `fetch`, eski anahtarla imzalı canlı siteyi YENİ anahtarla denetler ve yine kırılır. Yani "ilk başarılı publish'te kendiliğinden düzelir" **yanlıştır**; geçici çözüm (`fetch --public-key <ESKİ>`) ya da `genesis --force` şarttır. Sağlık issue'su açılması beklenir.
