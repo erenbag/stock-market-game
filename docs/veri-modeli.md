@@ -8,7 +8,7 @@ Bu doküman "oyuncunun parası, işlemleri ve ilerlemesi nerede, hangi kısıtla
 
 - **Tek gerçek kaynak cihazdır.** Al-sat telefonda olur, kayıt yerel SQLite'tır (drift). Supabase Faz 7'de yalnızca yedek ve taşımadır.
 - **Para tam sayıdır.** Bütün tutarlar `INTEGER` kuruş (`*_kurus`); hisse adedi tam sayı; fon payı `INTEGER` mikro-pay (10⁻⁶ pay); NAV `INTEGER` `nav_e4`. Şemada `REAL` sütun yoktur.
-- **Defter değişmez.** `cash_ledger`, `trades` ve `dividend_payouts` yalnızca eklenir; güncelleme ve silme tetikleyiciyle reddedilir. Düzeltme ters kayıtla yapılır.
+- **Defter değişmez.** `cash_ledger`, `trades` ve `dividend_payouts` yalnızca eklenir; güncelleme ve silme tetikleyiciyle reddedilir. Düzeltme ters kayıtla yapılır; yalnızca temettü satırı ters çevrilebilir, işlemler kesindir.
 - **Bağlar veritabanında da denetlenir.** Defter satırının tutarı bağlı olduğu işlemin ya da temettünün tutarına eşit olmak zorundadır (tetikleyici); iş hesabı (komisyon, pay) uygulamadadır, tetikleyicide değil.
 - **Fiyat saklanmaz.** Fiyat, mum, haber, bilanço, temettü takvimi ve NAV indirilen dosyalardan okunur (`docs/plan.md` > Çıktı dosyaları). Veritabanında yalnızca bir işlemin gerçekleştiği fiyat kayıt olarak durur.
 
@@ -196,11 +196,12 @@ WHEN NEW.dividend_id IS NOT NULL AND NOT EXISTS (
     AND p.ex_ms = NEW.time_ms AND p.amount_kurus = NEW.amount_kurus)
 BEGIN SELECT RAISE(ABORT, 'ledger_dividend_mismatch'); END;
 
--- A reversal is the exact negation of the row it reverses; 'initial' is never reversed.
+-- A reversal is the exact negation of the row it reverses. Only dividend rows can be
+-- reversed: trades are final, and initial/reversal rows are never reversed.
 CREATE TRIGGER cash_ledger_reversal BEFORE INSERT ON cash_ledger
 WHEN NEW.kind = 'reversal' AND NOT EXISTS (
   SELECT 1 FROM cash_ledger r
-  WHERE r.id = NEW.reverses_id AND r.kind NOT IN ('initial','reversal')
+  WHERE r.id = NEW.reverses_id AND r.kind = 'dividend'
     AND NEW.amount_kurus = -r.amount_kurus)
 BEGIN SELECT RAISE(ABORT, 'reversal_mismatch'); END;
 
@@ -282,13 +283,13 @@ SELECT 1 WHERE (SELECT COUNT(*) FROM meta) <> 1
 
 ## 6. İşlem sınırları (transaction)
 
-Her işlem uygulamada açıkça `customStatement('BEGIN IMMEDIATE')` ile açılır, `COMMIT` ya da hata olursa `ROLLBACK` ile kapanır; tek bağlantı kuralı (§4) eşzamanlı yazıcıyı zaten dışlar. Herhangi bir adımda hata → `ROLLBACK`, veritabanı değişmez.
+Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca kendi `transaction()` çağrılarını sıraya koyar, bu yüzden elle `BEGIN` yazılmaz (aradaki başka sorgular işleme karışabilir). drift varsayılan (ertelenmiş) `BEGIN` kullanır; tek bağlantı kuralı (§4) eşzamanlı yazıcıyı dışladığı için bu güvenlidir. İşlev içinde istisna → drift `ROLLBACK` yapar, veritabanı değişmez. Faz 5 denetimi: drift'in `BEGIN IMMEDIATE`'i doğrudan sunup sunmadığına bakılır; sunuyorsa o kullanılır.
 
-**İlk açılış:** `BEGIN IMMEDIATE` → `INSERT meta` → `INSERT cash_ledger (initial, +starting_cash_kurus)` → `INSERT progress (level 1)` → `COMMIT`. `meta` satırı yoksa açılış bu işlemi çalıştırır; yarım kalırsa ikisi de yoktur ve sonraki açılış yeniden dener.
+**İlk açılış:** `transaction` içinde `INSERT meta` → `INSERT cash_ledger (initial, +starting_cash_kurus)` → `INSERT progress (level 1)`. `meta` satırı yoksa açılış bu işlemi çalıştırır; yarım kalırsa ikisi de yoktur ve sonraki açılış yeniden dener.
 
 **AL / SAT (hisse ve fon):** emir kimliği (`client_order_id`, UUID v4) onay penceresi açılırken üretilir; çift dokunuş aynı kimliği gönderir.
 
-1. `BEGIN IMMEDIATE`
+1. `transaction` başlar (2-9 adımları onun içindedir).
 2. `SELECT id FROM trades WHERE client_order_id = ?` → varsa `ROLLBACK`, var olan işlem sonuç olarak döner (hata değil).
 3. Bekleyen olayları bu işlemin tick anına kadar uygula (§7). Uygulanamayan olay kalırsa → red (`events_pending`).
 4. Fiyatı dosyadan al (§2); `now`'ı kapsayan tick ya da NAV yoksa red (`no_price`).
@@ -297,7 +298,7 @@ Her işlem uygulamada açıkça `customStatement('BEGIN IMMEDIATE')` ile açıl�
 7. `INSERT INTO trades …`
 8. `INSERT INTO cash_ledger` AL: `buy −gross`, sonra `commission −commission_kurus` (yalnızca > 0); SAT: `sell +gross`, sonra `commission`. `balance_after_kurus` bir önceki satırdan hesaplanır; tutarı tetikleyici yeniden denetler.
 9. Pozisyon: AL `INSERT … ON CONFLICT(instrument_id) DO UPDATE SET qty = qty + ?, cost_basis_kurus = cost_basis_kurus + gross + commission`; SAT `UPDATE positions SET qty = qty − ?, cost_basis_kurus = cost_basis_kurus − removed_cost WHERE instrument_id = ? AND qty >= ?`. SAT'ta `changes()` tam 1 değilse `ROLLBACK`.
-10. `COMMIT`
+10. İşlev biter, drift `COMMIT` yapar.
 
 Satış komisyonu brütü aşamaz (g ≥ 1 için `half_up(g/1000) ≤ g`); satış nakdi eksiye düşüremez.
 
@@ -305,7 +306,7 @@ Satış komisyonu brütü aşamaz (g ≥ 1 için `half_up(g/1000) ≤ g`); satı
 
 ## 7. Geriye dönük olaylar (zarar kes, temettü)
 
-Uygulama açılışında, her yeni tick'te ve AL/SAT'ın 3. adımında aynı yordam çalışır (AL/SAT dışında kendi `BEGIN IMMEDIATE` işlemiyle):
+Uygulama açılışında, her yeni tick'te ve AL/SAT'ın 3. adımında aynı yordam çalışır (AL/SAT dışında kendi drift `transaction`'ıyla):
 
 1. `last_ms` = son defter satırının `time_ms` değeri; olay aralığı `(last_ms, hedef]` (hedef = `now` ya da işlemin tick anı).
 2. Aday olaylar:
@@ -313,7 +314,7 @@ Uygulama açılışında, her yeni tick'te ve AL/SAT'ın 3. adımında aynı yor
    - **Zarar kes:** her `active` emir için aralıktaki ilk tick, `price ≤ trigger_price_kurus` ve tick anı `> created_ms`; satış fiyatı o tick'in fiyatı (FR-05). Tick yoksa mum yedeği (Açık noktalar 1).
 3. Olaylar `(time_ms, tür)` sırasıyla uygulanır; aynı anda temettü önce (ex anında elde olan hak kazanır).
 4. Temettü: `INSERT INTO dividend_payouts (…) VALUES (…) ON CONFLICT DO NOTHING RETURNING id`. Satır dönmezse olay zaten işlenmiştir, atlanır. `amount_per_share_kurus = 0` ise `status = 'skipped'`, defter satırı yazılmaz; değilse `status = 'paid'` ve `cash_ledger dividend` satırı.
-5. Zarar kes: satılan adet = `min(stop.qty, o andaki qty)`; 0 ise `status = 'void'`. Değilse §6'daki satış adımları 5-9, `INSERT INTO trades … ON CONFLICT DO NOTHING` (`client_order_id = 'stop:<id>'`, `source = 'stop_loss'`, `stop_order_id = id`); ardından `status = 'triggered'`, `closed_ms = tick anı`.
+5. Zarar kes: satılan adet = `min(stop.qty, o andaki qty)`; 0 ise `status = 'void'`. Değilse §6 adım 5 (tutar), sonra `INSERT INTO trades … ON CONFLICT DO NOTHING RETURNING id` (`client_order_id = 'stop:<id>'`, `source = 'stop_loss'`, `stop_order_id = id`). Satır dönmezse satış zaten yazılmıştır: defter ve pozisyon adımları atlanır. Dönerse defter ve pozisyon adımları (§6 adım 8-9), ardından `status = 'triggered'`, `closed_ms = tick anı`.
 6. Bir olayın fiyatı ne tick'te ne mum yedeğinde bulunursa yordam o olayda durur ve uygulanan kısmı işler. Defter zamanı uygulanmamış bir olayı asla geçmez: o andan sonraki AL/SAT `events_pending` hatasıyla reddedilir ("veri bekleniyor"), veri inince yeniden denenir.
 
 Tekrar çalışma güvenlidir: yinelenen olay `ON CONFLICT DO NOTHING` ile sessizce atlanır (istisna yakalanmaz); `last_ms` uygulanmış olayları aralığın dışında bırakır.
@@ -344,7 +345,7 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-10 | `dividend_applied_once_with_qty_at_ex` | Yordam iki kez → tek ödeme; ex anında alınan hisse hak kazanmaz |
 | T-11 | `append_only_tables_reject_update_delete` | `cash_ledger`, `trades`, `dividend_payouts` üzerinde `UPDATE`/`DELETE` → `*_append_only` |
 | T-12 | `events_applied_in_time_order` | Zarar kes ex'ten önce tetiklenirse temettü ödenmez, sonra ise ödenir; geri giden zaman `ledger_time_backwards` |
-| T-13 | `ledger_rows_must_match_source` | Yanlış `balance_after_kurus` → `ledger_balance_mismatch`; işlemle uyuşmayan tutar/zaman → `ledger_trade_mismatch`; temettüyle uyuşmayan → `ledger_dividend_mismatch`; `initial` tersi → `reversal_mismatch` |
+| T-13 | `ledger_rows_must_match_source` | Yanlış `balance_after_kurus` → `ledger_balance_mismatch`; işlemle uyuşmayan tutar/zaman → `ledger_trade_mismatch`; temettüyle uyuşmayan → `ledger_dividend_mismatch`; `initial`, `buy`, `sell` ya da `commission` satırının tersi → `reversal_mismatch` |
 | T-14 | `fund_round_trip_never_gains` | Rastgele tutar ve NAV: aynı NAV'da al-sat geliri ≤ ödenen tutar |
 | T-15 | `overflow_uses_bigint_or_rejects` | Çok büyük pay × NAV doğru hesaplanır ya da reddedilir, sessiz taşma yok |
 | T-16 | `migration_vN_to_vN+1_preserves_ledger` | Her göç için; `SchemaVerifier` + değişmez tablolar aynı |
