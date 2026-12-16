@@ -1,0 +1,20 @@
+# ADR-0006: Gelecek veri dosyada, uygulama saate göre kırpar
+
+- **Durum:** Kabul edildi
+- **Tarih:** 2026-12-15
+
+## Bağlam
+Sunucusuz yapıda (ADR-0001) motor önceden ~12 saatlik fiyat yazar. Kullanıcı bu dosyaları açıp gelecek fiyatı okuyabilir. Ligler olmadığı sürece buna karşı kazanç yok (`plan.md` Kararlar #3).
+
+## Karar
+Gelecek veri dosyada durur. Uygulama, sunucu saatiyle düzeltilmiş saatine göre dosyayı kırpar ve yalnızca "şimdiye kadar"ı gösterir. "Şimdi"yi örtüşen mum kovası, tick'lerden yeniden kurulur; böylece kısmen tamamlanmış mum doğru görünür.
+
+## Sonuçlar
+- Tek oyunculu ilk sürümde risk kabul edilir; sızan gelecek fiyat yalnızca kendi oyununu bozar.
+- Saat düzeltmesi gerekir: cihaz saati kaydırılırsa gelecek görünür (FR-03). Sunucu saati kaynağı ve sapma sınırı Faz 4'te yazılır.
+- Lig ya da sıralama gelirse bu karar yeniden açılır (2. aşama): o zaman gelecek veri dosyada tutulmaz, yeni ADR yazılır.
+- Mum kovası yeniden kurulumu istemcide test edilir.
+
+## Değerlendirilen alternatifler
+- Her çalışmada yalnızca ~anlık veri: telefon çevrimdışıyken akış keser (FR-17, NFR-05).
+- Sunucuda saate göre sunum: ADR-0001'e aykırı, sunucu gerektirir.

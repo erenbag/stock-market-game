@@ -55,19 +55,36 @@ flowchart LR
 | [`engine/`](engine/) | Python price engine |
 | [`app/`](app/) | Flutter (Dart) mobile app |
 | [`config/`](config/) | Shared settings: game name, starting cash, commission, ... |
-| [`docs/`](docs/) | [Design document](docs/tasarim.md) (Turkish) and [plan](docs/plan.md) |
+| [`docs/`](docs/) | Design, plan, requirements, architecture (see [Documentation](#documentation)) |
+
+## Documentation
+
+All in Turkish except this file. Start with the design, then the process.
+
+| Doc | Question it answers |
+| --- | --- |
+| [`docs/tasarim.md`](docs/tasarim.md) | What is the game? (approved design) |
+| [`docs/plan.md`](docs/plan.md) | In which phases, with which gates and risks? |
+| [`docs/gereksinimler.md`](docs/gereksinimler.md) | What must it do, and how is that accepted? (FR/NFR) |
+| [`docs/mimari.md`](docs/mimari.md), [`docs/adr/`](docs/adr/) | How is it built, and why? |
+| [`docs/veri-modeli.md`](docs/veri-modeli.md) | Which on-device and Supabase data? (draft) |
+| [`docs/test-stratejisi.md`](docs/test-stratejisi.md) | What is tested, where, when? |
+| [`docs/guvenlik.md`](docs/guvenlik.md), [`SECURITY.md`](SECURITY.md) | Threats, controls, how to report |
+| [`docs/surec.md`](docs/surec.md) | How do we work? (Ready/Done) |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed per release? |
 
 ## Roadmap
 
 | Phase | | Status |
 | --- | --- | --- |
-| 1 | Setup: repo, tooling, CI, empty engine and app | ⏳ next |
-| 2 | Price engine: companies, fundamental value, news, funds, dividends, history | |
-| 3 | Publishing pipeline: scheduled GitHub Actions → GitHub Pages | |
+| 1 | Setup: repo, tooling, CI, empty engine and app | ✅ done ([PR #1](https://github.com/erenbag/stock-market-game/pull/1)) |
+| 2 | Price engine: companies, fundamental value, news, funds, dividends, history | ✅ done ([PR #2](https://github.com/erenbag/stock-market-game/pull/2)) |
+| 2b | Process, quality and security docs | ✅ this PR |
+| 3 | Publishing pipeline: scheduled GitHub Actions → GitHub Pages | ⏳ next |
 | 4 | Flutter skeleton: office, monitor, market, news, portfolio | |
 | 5 | Trading: buy/sell, commission, stop-loss, funds, dividends | |
 | 6 | News and lessons: levels 1-3, level-ups, changing office | |
-| 7 | Accounts and release: Firebase sign-in, onboarding tour, closed test, Play Store | |
+| 7 | Accounts and release: Supabase sign-in, onboarding tour, closed test, Play Store | |
 
 ## Development
 
@@ -84,7 +101,7 @@ On Linux/macOS use `engine/.venv/bin/python`. CI runs the same checks on every p
 
 ## Tech stack
 
-Python 3.12 · pytest · Flutter / Dart · GitHub Actions · GitHub Pages · Firebase Auth (phase 7)
+Python 3.12 · pytest · Flutter / Dart · GitHub Actions · GitHub Pages · Supabase Auth (phase 7; see ADR-0008)
 
 ## License
 

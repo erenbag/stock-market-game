@@ -1,0 +1,42 @@
+name: Tech debt
+description: Ertelenen küçük iyileştirme ya da borç
+title: "chore: "
+labels: ["type:debt"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is the debt?
+      description: Neyin eksik ya da zayıf olduğu; nerede (dosya/test).
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why was it deferred, and what is the risk?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Borcun kapandığını gösteren ölçüt.
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options: ["S", "M", "L"]
+    validations:
+      required: true
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Hazır tanımı (docs/surec.md)
+      description: İş başlamadan önce hepsi işaretli olmalı.
+      options:
+        - label: Kabul ölçütü ("Done when") yazılı.
+          required: true
+        - label: Bağımlı karar verilmiş.
+          required: true
+        - label: Test yaklaşımı yazılı.
+          required: true

@@ -1,0 +1,45 @@
+# Güvenlik
+
+Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Açık bildirim yolu: [`SECURITY.md`](../SECURITY.md).
+İlgili: kararlar [`docs/adr/`](adr/), veri modeli ve RLS kuralları [`veri-modeli.md`](veri-modeli.md), test yaklaşımı [`test-stratejisi.md`](test-stratejisi.md).
+
+## Tehdit modeli (STRIDE)
+
+| Bileşen | Tehdit | Önlem | Faz |
+| --- | --- | --- | --- |
+| Motor (GitHub Actions) | Spoofing/Elevation: ele geçirilmiş action ya da PR'dan secrets sızması | Action'lar commit SHA'sına sabit; `permissions` en az; `pull_request`'te secrets yok; Dependabot | 2b, 3 |
+| Şifreli durum (repoda) | Information disclosure: tohum/durum okunur | AES-GCM şifreli durum, anahtar yalnız `STATE_KEY` secret'ında, durum dosyası yayınlanmaz ([ADR-0003](adr/0003-encrypted-state-in-repo.md)) | 2, 3 |
+| Şifreli durum | Tampering: durum bozulur/geri sarılır | Sürüm ve tohum parmak izi denetimi; `--out` durumun gerisindeyse motor durur | 2 |
+| Yayın dosyaları (Pages) | Tampering: dosya değiştirilir. **Bilinen açık: imza yok** | Faz 3 işi: dosya imzası/bütünlük denetimi. Takip: [#48](https://github.com/erenbag/stock-market-game/issues/48). O zamana dek istemci şema doğrular, bozuk dosyada çökmez | 3, 4 |
+| Yayın dosyaları | Information disclosure: gelecek fiyat okunabilir | Gelecek veri yayınlanan dosyalardadır; istemci sunucu saatiyle düzeltilmiş zamana göre kırpar ([ADR-0006](adr/0006-future-data-in-files-client-clips.md), `plan.md` Kararlar #3). Kabul edilmiş risk: tek oyunculu oyunda yalnızca oyuncunun kendini etkiler; ligler gelince yeni ADR gerekir | 2, 3 |
+| Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; yerel hile yalnızca tek oyunculu oyunu etkiler (kabul edilmiş risk, `mimari.md`'deki gibi); ligler/sıralama eklenirse yeni ADR gerekir | 5, 7 |
+| Uygulama ağı | Man-in-the-middle | Yalnızca HTTPS, sertifika denetimi kapatılmaz | 4 |
+| Supabase (Faz 7) | Elevation/Info: başkasının verisine erişim | RLS her tabloda açık ve testli; uygulamada yalnız `anon` anahtarı | 7 |
+| Tüm bileşenler | Denial of service | Statik dosya sunumu, sürekli açık sunucu yok; Actions zamanlaması bozulursa istemci son geçerli dosyayı kullanır | 3, 4 |
+
+## OWASP MASVS-L1 kontrol listesi (Dart için CodeQL yok, elle denetlenir)
+
+- [ ] **Faz 4 (ağ):** yalnızca HTTPS; sertifika/hostname denetimi açık; indirilen dosya şema sürümüyle doğrulanır, bozuksa çökmeden önceki veriye dönülür.
+- [ ] **Faz 4 (platform):** gereksiz izin yok; hata/günlük çıktısında gizli bilgi yok; derlemede hata ayıklama kapalı.
+- [ ] **Faz 5 (depolama):** yerel veritabanı kişisel veri tutmaz; yedekleme kuralı yazılı.
+- [ ] **Faz 7:** RLS testleri geçer; `service_role` uygulamada yok; Play App Signing; gizlilik politikası, KVKK/GDPR veri silme isteği, yaş 13+.
+
+## Depo ve CI
+
+- [ ] **Faz 3:** iş bazında en az `permissions`; secrets yalnızca gereken adımda; deploy yalnızca `main`'den; durum dosyası yayınlanmaz.
+- Sabitlenen action'lar eski ana sürümlerde; Dependabot ana sürüm yükseltmelerini önerir, tek tek incelenir.
+
+## Gizli bilgiler
+
+| Gizli bilgi | Nerede durur | Notu |
+| --- | --- | --- |
+| `MARKET_SEED` | GitHub Actions secret | Fiyat tohumu; repoya ve loglara girmez |
+| `STATE_KEY` | GitHub Actions secret | 32 baytın base64'ü; durumu şifreler |
+| Supabase `service_role` | Yalnız sunucu tarafı secret (Faz 7) | Uygulamaya ve repoya asla girmez; uygulamada `anon` anahtarı |
+| Play imza anahtarı | Play App Signing (Google) | Keystore repoda değil |
+
+Gizli bilgi taraması ve push koruması GitHub'da açıktır; dokümanlardaki örnek değerler açıkça sahtedir.
+
+## Depo sertleştirme
+
+`main` dal koruması (PR zorunlu, `engine` ve `app` yeşil, zorla push/silme kapalı, onay 0; yönetici muaf olduğu için tek geliştirici kilitlenmez), Dependabot sürüm ve güvenlik güncellemeleri, bağımlılık uyarıları, CodeQL varsayılan kurulumu açık (diller ilk taramadan sonra doğrulanır).

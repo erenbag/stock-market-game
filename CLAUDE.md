@@ -13,7 +13,7 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 - Motor tohumlu ve deterministik olmalı; her değişiklikte test yazılır ve çalıştırılır (TDD).
 - Fiyat etkisi 2. aşamadır, ama motorun yapısı bunu sonradan eklemeye uygun kurulur.
 - Açık kararlar için `config/game.json`'daki geçici değerleri kullan (başlangıç parası 100.000 TL, komisyon binde 1); karar gerekirse sor.
-- Gizli bilgi (fiyat tohumu, şifreleme anahtarı, Firebase dosyaları, imza anahtarı) asla commit edilmez; GitHub Secrets kullanılır.
+- Gizli bilgi (fiyat tohumu, şifreleme anahtarı, Supabase service_role anahtarı, imza anahtarı) asla commit edilmez; GitHub Secrets kullanılır.
 - İlk sürümde sürekli açık sunucu yok: zamanlanmış GitHub Actions motoru çalıştırır, 12 saatlik dosyaları ücretsiz barındırmaya yükler.
 
 ## Çalışma şekli
@@ -21,10 +21,23 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
   `docs/superpowers/plans/` altına yaz ve onay iste. Onaysız ürün kodu yazma.
 - Her faz ayrı dalda/worktree'de (`phase-N-<ad>`); faz sonunda çalışan, denenebilir bir şey olur.
 - Faz sonunda: kod incelemesi, doğrulama (testlerin çıktısıyla), dalı bitirme.
+- Yöntem: Kanban, test-önce, kısa dal + PR; ayrıntı `docs/surec.md`.
+- Kapsam kuralı: yeni fikir koda girmez, `idea` etiketiyle backlog'a yazılır; faza almayı kullanıcı seçer.
+- Test-önce ve RED kanıtı: `docs/surec.md`.
+- Bir iş "Bitti" sayılmadan önce `docs/surec.md` > Bitti tanımı maddeleri tek tek doğrulanır.
+
+## Güvenlik
+Ayrıntı ve tehdit modeli: `docs/guvenlik.md`; bildirim yolu: `SECURITY.md`.
+- `main` korumalıdır: PR ve yeşil `engine`/`app` kontrolleri şart; doğrudan push yok (çalışma kuralı; yönetici muaf: `enforce_admins` kapalı, tek geliştirici kilitlenmesin).
+- Workflow'larda her `uses:` tam commit SHA'sına sabit (yorumda sürüm); `permissions` en az, `pull_request`'te secrets yok. Güncellemeyi Dependabot önerir.
+- Uygulamada yalnız `anon` anahtarı; `service_role`, tohum, `STATE_KEY` ve imza anahtarı asla commit edilmez.
+- Faz planına o fazın MASVS-L1 maddeleri (`docs/guvenlik.md`) kontrol listesi olarak girer.
+- Bilinen açık: yayın dosyalarında imza yok (Faz 3 işi, [#48](https://github.com/erenbag/stock-market-game/issues/48)).
 
 ## Komutlar
 Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanılır; Flutter PATH'te değildir, tam yolla çağrılır.
 - Motor testleri: `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests`
+- Kapsama (motor): `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests --cov=market_engine --cov-report=term-missing` (CI eşiği `--cov-fail-under=96`)
 - Lint: `engine/.venv/Scripts/python -m ruff check engine scripts`
 - Config'ten uygulamayı üret: `engine/.venv/Scripts/python scripts/sync_config.py` (CI'daki denetim: `--check`)
 - Uygulama (`app/` içinde): `/c/dev/flutter/bin/flutter pub get`, `/c/dev/flutter/bin/flutter analyze`, `/c/dev/flutter/bin/flutter test`
@@ -44,4 +57,5 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Flutter SDK: `C:\dev\flutter` (3.50.3 stable). Android SDK `%LOCALAPPDATA%\Android\sdk` (NDK 28.2, platform 36).
 - Tek geliştirici; Figma bağlı (ekranlar Faz 4 kodundan önce Figma'da netleşir).
 - 2026-12-15: Faz 2 (fiyat motoru) `worktree-phase-2-engine` dalında tamamlandı: tohumlu, deterministik motor (sayaç tabanlı RNG, 20 şirket/5 sektör/7 fon, kesin OU fiyat modeli, haberler, bilanço ve temettü, fon NAV'ları), 1 yıllık geçmiş ve mumlar, şifreli durum ile kesintisiz devam, şema v1 dosyaları ve `genesis`/`advance` CLI. Yerelde 141 Python testi (50 tohum × 1 yıl ve altın test dahil) ve ruff temiz. Çıktı sözleşmesi ve Faz 3 notları: `docs/plan.md` > Çıktı dosyaları.
-- Faz 3'te ele alınacak küçükler: `config.py` `_TYPES` dataclass'tan türetilsin, float alanlarda int→float dönüşümü, `sync_config` anahtar doğrulaması, CI'da l10n dosyalarının güncelliği, `en` yerel ayarı için widget testi, CI'da çift çalışma ve önbellek, CI'da pip önbelleği.
+- 2026-12-16: Faz 2b (süreç, kalite, güvenlik) `worktree-phase-2b-process` dalında: `docs/` altında süreç, gereksinimler, mimari+ADR, veri modeli (taslak), test stratejisi, güvenlik; kapsama eşiği, Dependabot ve sabitlenmiş Actions; ana plana faz kapıları ve risk kaydı eklendi.
+- Backlog GitHub'da: #3-#11 Faz 2'nin ertelenen motor işleri (#11 artık Faz 3'te), #12-#18 Faz 3'e devreden Faz 1 küçükleri, #19-#21 açık kararlar, #22-#46 faz ana işleri, #47 sıfır temettü hatası, #48 imzalı dosyalar, #49-#57 işletme işleri. Kanban panosu: https://github.com/users/erenbag/projects/2 (Backlog / Hazır / Yapılıyor ≤2 / İncelemede / Bitti).

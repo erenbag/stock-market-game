@@ -6,7 +6,7 @@
 
 **Architecture:** Python motoru (`engine/`) tohumlu ve deterministik olarak fiyat, haber, fon ve temettü üretir ve bunları statik dosyalara yazar. Zamanlanmış GitHub Actions motoru 6 saatte bir çalıştırıp sonraki ~12 saatin dosyalarını (6 saatlik pencereler hâlinde) ücretsiz statik barındırmaya yükler. Flutter uygulaması (`app/`) dosyaları indirir, saate göre oynatır; al-sat ve portföy telefonda tutulur, hiçbir fiyat telefonda hesaplanmaz.
 
-**Tech Stack:** Python 3.12, pytest, ruff, cryptography (durum şifreleme); Flutter (stable) + Dart, flutter_test; GitHub Actions; GitHub Pages; Faz 7'de Firebase Auth.
+**Tech Stack:** Python 3.12, pytest, ruff, cryptography (durum şifreleme); Flutter (stable) + Dart, flutter_test; GitHub Actions; GitHub Pages; Faz 7'de Supabase (Auth + Postgres + RLS).
 
 **Spec:** `docs/tasarim.md`
 
@@ -37,6 +37,17 @@
 3. **Actions gecikir ya da bir çalışma başarısız olur:** 6 saatte bir 12 saat üretildiği için en az 6 saat tampon var; motor bir önceki pencereyle çakışan kısmı aynı üretir (deterministik). Test: Faz 3 "iki ardışık çalışmanın çakışan tickleri eşit".
 4. **Fiyat sıfıra/negatife düşmesi, aşırı uçuş:** fiyat tabanı ve log-fiyat ortalamaya dönüşü. Test: Faz 2, 50 tohum × 1 yıl özellik testi.
 5. **Komisyon ve yuvarlama:** küçük alımlarda komisyon, kuruş yuvarlaması, eldekinden fazla satış, nakitten fazla alım. Test: Faz 5 `TradeService` sınır testleri.
+
+---
+
+## Faz kapıları
+
+Ortak tanım; her fazın kendine özgü kısmı fazın başındaki "Kapı" satırındadır.
+
+- **Giriş kapısı:** o fazın ayrıntılı planı `docs/superpowers/plans/` altında yazılmış ve onaylanmış (`CLAUDE.md`); fazın issue'ları Hazır tanımını sağlıyor ([`surec.md`](surec.md)); önceki fazın çıkış kapısı geçilmiş.
+- **Çıkış kapısı:** işler Bitti tanımını sağlıyor (`surec.md`); faz sonunda denenebilir çıktı gösterilebiliyor; kod incelemesi ve doğrulama çıktısı var; `CHANGELOG.md` güncel ve sürüm etiketi atılmış; backlog birlikte gözden geçirilmiş; ilgili [güvenlik](guvenlik.md) maddeleri işaretli; faza özgü ek şart varsa "Kapı" satırında yazılı.
+
+Gereksinim numaraları [`gereksinimler.md`](gereksinimler.md), güvenlik maddeleri [`guvenlik.md`](guvenlik.md), veri tabloları [`veri-modeli.md`](veri-modeli.md) (taslak, Faz 5 planı onayında kesinleşir), test katmanları [`test-stratejisi.md`](test-stratejisi.md) içindedir.
 
 ---
 
@@ -196,10 +207,18 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Bitiş ölçütü:** dosyalar kendiliğinden yenileniyor: Actions 6 saatte bir çalışıyor, barındırmadaki `manifest.json` güncelleniyor, durum repoya şifreli yazılıyor.
 **Test yaklaşımı:** CLI uçtan uca testi (geçici klasörde iki ardışık `advance`, çakışan ticklerin eşitliği); workflow `workflow_dispatch` ile elle tetiklenip çıktı URL'den indirilerek doğrulanır; durum dosyasının şifresiz açılamadığı test edilir.
 
-- 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını commit'le (`[skip ci]`, 60 gün kuralını da karşılar).
+- 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını korumalı `main`'e değil, korumasız `engine-state` dalına commit'le (`[skip ci]`, 60 gün kuralını da karşılar); Pages içeriği ayrıca dağıtılır ([#22](https://github.com/erenbag/stock-market-game/issues/22)).
 - 3.2 Barındırmaya yükleme (GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
 - 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş.
-- 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
+- 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at_ms` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
+- 3.5 Yayınlanan dosyaları imzala, uygulamada doğrula ([#48](https://github.com/erenbag/stock-market-game/issues/48)).
+- 3.6 Başarısız yayın çalışmasında otomatik issue ([#49](https://github.com/erenbag/stock-market-game/issues/49)).
+- 3.7 Durum dosyası yedeği ve geri yükleme denemesi ([#50](https://github.com/erenbag/stock-market-game/issues/50)).
+- 3.8 Runbook: "yayın durdu, ne yaparım" ([#51](https://github.com/erenbag/stock-market-game/issues/51)).
+- Supabase duraklatma önlemi Faz 7'dedir (7.5, [#54](https://github.com/erenbag/stock-market-game/issues/54)).
+
+**Gereksinimler:** FR-19; NFR-04, 05, 06, 14. **Güvenlik:** `guvenlik.md` > Depo ve CI (Faz 3), STRIDE satırları Actions, durum, yayın dosyaları. **Yayın/işletme:** `publish.yml` her 6 saatte çalışır; izleme 3.4 + 3.6; geri yükleme 3.7; olay yönetimi 3.8.
+**Kapı:** çıkışta bir `workflow_dispatch` denemesi çıktıyı URL'den doğrular ve runbook'taki kurtarma adımları denenmiş olur.
 
 ---
 
@@ -213,6 +232,12 @@ def test_load_config_rejects_missing_key(tmp_path):
 - 4.3 Ekranlar: alt sekmeler (Ofis, Eğitim, Profil); ofis arka planı + monitör dokunma alanı; monitör içinde Piyasa/Haber/Portföy sekmeleri, "← Ofis"; geçiş ≤ 0,5 sn.
 - 4.4 Hisse ekranı: fiyat, değişim, grafik (1G/1H/1A/Tümü), AL/SAT (bu fazda pasif), sağ üstte Haber düğmesi.
 - 4.5 Çevrimdışı: önbellekteki son veri; pencere bittiyse "veri güncel değil" bandı.
+- 4.6 Erişilebilirlik kontrolü ([#52](https://github.com/erenbag/stock-market-game/issues/52)).
+- 4.7 Uygulama sürüm numarası ([#57](https://github.com/erenbag/stock-market-game/issues/57)).
+- 4.8 Çökme raporlama kararı: kişisel veri toplamayan çözüm ya da yalnızca Play Console Android vitals; ADR ile ([#53](https://github.com/erenbag/stock-market-game/issues/53)).
+
+**Gereksinimler:** FR-01, 03, 16, 17; NFR-01, 02, 03, 04, 09, 11, 12. **Güvenlik:** MASVS Faz 4 (ağ, platform). **Yayın/işletme:** iç sürüm APK'sı; sürüm numarası Profil'de (4.7); çökme izleme yaklaşımı 4.8'e göre.
+**Kapı:** NFR-01/02/04/09 ölçüm yöntemleri bu faz planında yazılı ve ölçülmüş.
 
 ## Faz 5: İşlem
 
@@ -227,6 +252,10 @@ def test_load_config_rejects_missing_key(tmp_path):
 - 5.6 Portföy ekranı: maliyet, kâr/zarar, dağılım.
 - 5.7 Yerel kayıt (öneri: `drift`/sqlite) + şema sürümü.
 
+Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (Faz 5 planı onayında kesinleşir; açık noktaları o planda karara bağlanır, özellikle uzun kapalılıkta zarar kes). Göç testleri (§8, `SchemaVerifier`) ve defter değişmezlik testleri (T-01...T-22, A-1...A-10) ayrı iş olarak planlanır; ayrı issue açılmaz, #31-#37'nin kabul ölçütüne girer.
+
+**Gereksinimler:** FR-04, 05, 06, 07, 08; NFR-13. **Güvenlik:** MASVS Faz 5 (depolama). **Yayın/işletme:** iç sürüm; şema sürümü ve göç yedeği (`VACUUM INTO`) cihazda.
+
 ## Faz 6: Haber ve eğitim
 
 **Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
@@ -238,35 +267,64 @@ def test_load_config_rejects_missing_key(tmp_path):
 - 6.4 Ofis değişimi: Ev masası → Küçük ofis → Büyük ofis görselleri; seviye kilitleri (zarar kes 2. seviyede, göstergeler 3. seviyede).
 - 6.5 Göstergeler (3. seviye): ortalama ve RSI uygulamada mumlardan hesaplanır (gösterge fiyat üretmez, kuralı bozmaz); şirket değer tablosu (F/K, PD/DD) motorun bilanço dosyasından.
 
+**Gereksinimler:** FR-09, 10, 11, 12; NFR-10 (seviye rakamları #20'ye bağlı). **Güvenlik:** bu faza özgü madde yok; dersler yatırım tavsiyesi içermez (`CLAUDE.md` kuralı, içerik doğrulama testi). **Yayın/işletme:** iç sürüm; ders içeriği uygulamayla gelir, ayrı yayın kanalı yok.
+
 ## Faz 7: Hesap ve yayın
 
 **Bitiş ölçütü:** misafir oynuyor, isteyen Google/e-postayla hesap açıp ilerlemesini taşıyor; kapalı test (12 kişi, 14 gün) başlamış.
-**Test yaklaşımı:** Firebase emülatörüyle entegrasyon testleri; misafir → hesap geçişinde veri kaybı olmadığı testi; kapalı testte geri bildirim formu.
+**Test yaklaşımı:** yerel Supabase CLI ile entegrasyon ve RLS testleri; misafir → hesap geçişinde veri kaybı olmadığı testi; kapalı testte geri bildirim formu.
 
-- 7.1 Firebase Auth (anonim → Google/e-posta bağlama), misafire tek seferlik silme uyarısı.
-- 7.2 İlerlemenin kaydı (Firestore; yalnızca portföy, seviye, ders durumu; kişisel veri yok).
+- 7.1 Supabase Auth (anonim → Google/e-posta bağlama, `linkIdentityWithIdToken`; bkz. ADR-0008), misafire tek seferlik silme uyarısı.
+- 7.2 İlerlemenin kaydı (Supabase Postgres, RLS ile; yalnızca portföy, seviye, ders durumu; kişisel veri yok).
 - 7.3 "Sen yokken" özeti, 2 dakikalık ilk tur (ilk alımı yaptırır).
-- 7.4 Gizlilik politikası, yaş derecelendirmesi, Play Console, kapalı test, mağaza yayını.
+- 7.4 Gizlilik politikası, yaş derecelendirmesi, Play Console, kapalı test, mağaza yayını ([#46](https://github.com/erenbag/stock-market-game/issues/46)). Kapalı test için 12 testçi bulma süreci bu işin parçasıdır (risk R9).
+- 7.5 Supabase duraklatma önlemi ([#54](https://github.com/erenbag/stock-market-game/issues/54)).
+- 7.6 Hesap ve veri silme akışı, KVKK aydınlatma metni ([#55](https://github.com/erenbag/stock-market-game/issues/55)).
+- 7.7 Aşamalı dağıtım, geri alma planı ve yayın kontrol listesi ([#56](https://github.com/erenbag/stock-market-game/issues/56)).
+- RLS testleri yerel Supabase CLI ile 7.2'nin kabul ölçütüdür ([#44](https://github.com/erenbag/stock-market-game/issues/44)).
+
+**Gereksinimler:** FR-13, 14, 15; NFR-07, 08, 12. **Güvenlik:** MASVS Faz 7; STRIDE Supabase satırı. **Yayın/işletme:** Play kapalı test, aşamalı dağıtım ve geri alma (7.7), Supabase duraklatma önlemi (7.5).
+**Kapı:** kapalı test başlamadan gizlilik politikası ve veri silme akışı hazır.
 
 ---
 
+## Risk kaydı
+
+Olasılık / etki: D düşük, O orta, Y yüksek. Her fazın çıkış kapısında gözden geçirilir.
+
+| # | Risk | Ol. | Etki | Önlem | Faz |
+| --- | --- | --- | --- | --- | --- |
+| R1 | Supabase ücretsiz proje hareketsizlikte duraklar | O | O | Düzenli hafif sorgu; istemci yerel ilerlemeyle devam eder ([#54](https://github.com/erenbag/stock-market-game/issues/54)) | 7 |
+| R2 | Actions zamanlaması gecikir ya da repo 60 gün hareketsizse zamanlama devre dışı kalır | O | Y | 6 saat tampon; durum commit'i hareketsizliği önler (3.1); bayat manifest ve başarısız çalışma uyarısı (3.4, [#49](https://github.com/erenbag/stock-market-game/issues/49)); runbook ([#51](https://github.com/erenbag/stock-market-game/issues/51)) | 3 |
+| R3 | `STATE_KEY` ya da durum dosyası kaybı: piyasa devam ettirilemez | D | Y | Yedek ve geri yükleme denemesi ([#50](https://github.com/erenbag/stock-market-game/issues/50)); anahtarın çevrimdışı yedeği; en kötü hâlde yeni genesis (piyasa sıfırlanır) | 3 |
+| R4 | Python ya da kütüphane sürümü/işletim sistemi farkıyla belirlenimin bozulması | D | Y | Altın test, sabit Python 3.12 ve aynı runner türü; çapraz işletim sistemi denetimi ([#11](https://github.com/erenbag/stock-market-game/issues/11)) | 3 |
+| R5 | Yayınlanan dosyaların değiştirilmesi (imza yok) | D | Y | Dosya imzası ve uygulamada doğrulama ([#48](https://github.com/erenbag/stock-market-game/issues/48)); o zamana dek şema doğrulama | 3, 4 |
+| R6 | Pages boyut/trafik sınırları ya da Actions kotası | D | O | Eski pencereleri sil (3.2); NFR-04 boyut ölçümü; barındırma değiştirmek ADR-0002'yi günceller | 3 |
+| R7 | Uzun kapalılıkta zarar kes/temettü tetik fiyatı dosyada yok | O | O | Mum yedeği önerisi, Faz 5 planında karara bağlanır ([`veri-modeli.md`](veri-modeli.md) Açık noktalar 1) | 5 |
+| R8 | Play politikası: finans temalı uygulama, yaş sınırı | O | Y | Gerçek para/tavsiye yok, 13+ (NFR-08); politika taraması ve gizlilik politikası ([#46](https://github.com/erenbag/stock-market-game/issues/46)) | 7 |
+| R9 | Kapalı test için 12 testçi bulunamaması (14 gün) | O | O | Erken davet listesi; 7.4 başında başlanır, takvime pay bırakılır | 7 |
+| R10 | Tek geliştirici: zaman darlığı, kapsam kayması, kişi bağımlılığı | Y | O | Kanban sınırı 2, kapsam kuralı ([`surec.md`](surec.md)); her şey yazılı ve depoda | tümü |
+| R11 | Korumalı `main`'e iş akışı durumu yazamaz (PR + zorunlu kontroller şart) | Y | Y | Durum korumasız `engine-state` dalına commit'lenir, Pages ayrıca dağıtılır (3.1, [ADR-0003](adr/0003-encrypted-state-in-repo.md), [#22](https://github.com/erenbag/stock-market-game/issues/22)) | 3 |
+
 ## Kararlar (2026-12-15)
 
-| # | Konu | Karar |
-| --- | --- | --- |
-| 1 | Barındırma | GitHub Pages |
-| 2 | Durum dosyası | Şifrelenip repoya commit edilir (AES-GCM, anahtar `STATE_KEY` GitHub Secrets'ta) |
-| 3 | Gelecek fiyatlar dosyada | Lig gelene kadar kabul |
-| 4 | Tick aralığı | 10 sn |
-| 5 | Grafik süreleri | 1G = 24 saat (1 dk mum), 1H = 7 gün, 1A = 30 gün (1 sa mum), Tümü = günlük |
-| 6 | Komisyon | Alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı |
-| 7 | Adet | Hisselerde tam adet, fonlarda kesirli pay (6 ondalık) |
-| 8 | Zarar kes | Gerçek hayattaki gibi: tetiklenince piyasa emri, o anki fiyattan çıkış (kayma olabilir); kapalıyken tetiklendiyse açılışta geriye dönük |
-| 9 | Paket kimliği | `io.github.erenbag.stockgame` |
-| 10 | Yaş | Play Console'da 13+; içerik herkese uygun |
-| 11 | Geliştirici | Tek kişi; motor ve uygulama sırayla |
-| 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur |
-| 13 | Dil | İlk sürüm Türkçe, baştan iki dile hazır; İngilizce sonraki sürümde. Repo adı `stock-market-game` |
+| # | Konu | Karar | ADR |
+| --- | --- | --- | --- |
+| 1 | Barındırma | GitHub Pages | [ADR-0002](adr/0002-github-pages.md) |
+| 2 | Durum dosyası | Şifrelenip repoya commit edilir (AES-GCM, anahtar `STATE_KEY` GitHub Secrets'ta) | [ADR-0003](adr/0003-encrypted-state-in-repo.md) |
+| 3 | Gelecek fiyatlar dosyada | Lig gelene kadar kabul | [ADR-0006](adr/0006-future-data-in-files-client-clips.md) |
+| 4 | Tick aralığı | 10 sn | — |
+| 5 | Grafik süreleri | 1G = 24 saat (1 dk mum), 1H = 7 gün, 1A = 30 gün (1 sa mum), Tümü = günlük | [ADR-0006](adr/0006-future-data-in-files-client-clips.md) |
+| 6 | Komisyon | Alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı | [ADR-0005](adr/0005-integer-kurus-micro-units.md) |
+| 7 | Adet | Hisselerde tam adet, fonlarda kesirli pay (6 ondalık) | [ADR-0005](adr/0005-integer-kurus-micro-units.md) |
+| 8 | Zarar kes | Gerçek hayattaki gibi: tetiklenince piyasa emri, o anki fiyattan çıkış (kayma olabilir); kapalıyken tetiklendiyse açılışta geriye dönük | — |
+| 9 | Paket kimliği | `io.github.erenbag.stockgame` | — |
+| 10 | Yaş | Play Console'da 13+; içerik herkese uygun | — |
+| 11 | Geliştirici | Tek kişi; motor ve uygulama sırayla | [ADR-0009](adr/0009-kanban-tdd-short-branches.md) |
+| 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur | — |
+| 13 | Dil | İlk sürüm Türkçe, baştan iki dile hazır; İngilizce sonraki sürümde. Repo adı `stock-market-game` | — |
+
+Not: Faz 7 için Firebase yerine Supabase seçildi ([ADR-0008](adr/0008-supabase-instead-of-firebase.md)); `tasarim.md`'deki Firebase önerisinin yerini alır. Motor mimarisi ve sunucusuz ilk sürüm: [ADR-0001](adr/0001-static-files-scheduled-engine.md), [ADR-0004](adr/0004-counter-rng-deterministic-engine.md); yerel veritabanı: [ADR-0007](adr/0007-on-device-sqlite-drift.md). Genel görünüm: `docs/mimari.md`.
 
 ## Açık sorular
 
