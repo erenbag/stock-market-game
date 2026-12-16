@@ -33,7 +33,6 @@ Ayrıntı ve tehdit modeli: `docs/guvenlik.md`; bildirim yolu: `SECURITY.md`.
 - Uygulamada yalnız `anon` anahtarı; `service_role`, tohum, `STATE_KEY` ve imza anahtarı asla commit edilmez.
 - Faz planına o fazın MASVS-L1 maddeleri (`docs/guvenlik.md`) kontrol listesi olarak girer.
 - Yayın hattı bozulursa: `docs/runbook.md` (olay, imza, kayıp secret, geri yükleme).
-- Bilinen açık: yayın dosyalarında imza yok (Faz 3 işi, [#48](https://github.com/erenbag/stock-market-game/issues/48)).
 
 ## Komutlar
 Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanılır; Flutter PATH'te değildir, tam yolla çağrılır.
@@ -67,3 +66,4 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - 2026-12-15: Faz 2 (fiyat motoru) `worktree-phase-2-engine` dalında tamamlandı: tohumlu, deterministik motor (sayaç tabanlı RNG, 20 şirket/5 sektör/7 fon, kesin OU fiyat modeli, haberler, bilanço ve temettü, fon NAV'ları), 1 yıllık geçmiş ve mumlar, şifreli durum ile kesintisiz devam, şema v1 dosyaları ve `genesis`/`advance` CLI. Yerelde 141 Python testi (50 tohum × 1 yıl ve altın test dahil) ve ruff temiz. Çıktı sözleşmesi ve Faz 3 notları: `docs/plan.md` > Çıktı dosyaları.
 - 2026-12-16: Faz 2b (süreç, kalite, güvenlik) `worktree-phase-2b-process` dalında: `docs/` altında süreç, gereksinimler, mimari+ADR, veri modeli (taslak), test stratejisi, güvenlik; kapsama eşiği, Dependabot ve sabitlenmiş Actions; ana plana faz kapıları ve risk kaydı eklendi.
 - Backlog GitHub'da: #3-#11 Faz 2'nin ertelenen motor işleri (#11 artık Faz 3'te), #12-#18 Faz 3'e devreden Faz 1 küçükleri, #19-#21 açık kararlar, #22-#46 faz ana işleri, #47 sıfır temettü hatası, #48 imzalı dosyalar, #49-#57 işletme işleri. Kanban panosu: https://github.com/users/erenbag/projects/2 (Backlog / Hazır / Yapılıyor ≤2 / İncelemede / Bitti).
+- 2026-12-16: Faz 3 (yayın hattı) `worktree-phase-3-pipeline` dalında sürüyor: fetch/verify/check/drill, imzalı yayın, publish/genesis/health/restore-drill workflow'ları, `incident` issue'ları, `scripts/new_secrets.py` ve `docs/runbook.md` hazır; canlıya alma (secret'lar, Pages, ilk genesis) birleştirme sonrası kaldı.

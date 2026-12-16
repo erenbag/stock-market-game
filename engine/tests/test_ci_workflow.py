@@ -4,7 +4,7 @@ Rules shared by every workflow (SHA pinning, permissions, checkout credentials, 
 timeouts) live in test_workflows.py and cover ci.yml there.
 """
 
-from test_workflows import CI, load, triggers
+from workflow_helpers import CI, load, triggers
 
 
 def _load() -> dict:

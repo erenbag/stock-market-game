@@ -36,7 +36,7 @@ Teşhis: çalışmanın logunda hangi adım kırıldığına ve `error:` satır�
 | `error:` metni / adım | Anlamı | Git |
 | --- | --- | --- |
 | `fetch` adımı: `download failed`, `HTTP 5xx` | Pages erişilemiyor | 8 |
-| `fetch` adımı: imza ya da özet hatası (`IntegrityError`) | Canlı dosyalar değişmiş ya da anahtar uyuşmuyor | 4 |
+| `fetch`/`verify`: `signature does not match the data`, `file ... does not match its hash`, `... is missing`, `unlisted files present`, `manifest or its signature is unreadable` | Canlı dosyalar değişmiş ya da anahtar uyuşmuyor | 4 |
 | `advance`: `behind the state file` | Yayın durumun gerisinde | 3.1 |
 | `advance`: `MARKET_SEED does not match` | Tohum yanlış/kayıp | 5 |
 | `advance`: durum çözülemiyor (GCM) | `STATE_KEY` yanlış/kayıp ya da durum bozuk | 5, 9 |
@@ -53,12 +53,12 @@ Neden: `engine-state` canlı yayından ilerde (ör. canlı site eski bir sürüm
 1. Canlı yayının zamanını al:
    ```
    engine/.venv/Scripts/python -m market_engine fetch --out live-site
-   python -c "import json; print(max(w['end_ms'] for w in json.load(open('live-site/manifest.json'))['windows']))"
+   engine/.venv/Scripts/python -c "import json; print(max(w['end_ms'] for w in json.load(open('live-site/manifest.json'))['windows']))"
    ```
 2. `engine-state` geçmişinde, `state: advance to <zaman>` mesajı bu değerden **büyük olmayan** en yeni commit'i bul:
    `git clone --branch engine-state https://github.com/erenbag/stock-market-game.git state-repo`
    `git -C state-repo log --format='%h %ad %s' --date=iso -- state/engine.state.enc`
-3. Aday durumu dene (gizli değerler kendi kabuğunda, `MARKET_SEED` ve `STATE_KEY`):
+3. Aday durumu dene (`MARKET_SEED` ve `STATE_KEY` kabuğa 6.1'deki gizli istemle verilir, iş bitince `unset`):
    `git -C state-repo show <sha>:state/engine.state.enc > candidate.enc`
    `engine/.venv/Scripts/python -m market_engine drill --state candidate.enc --site live-site` -> `ok: ... identical`.
 4. Dalı o duruma döndür (geçmişi silmeden): `git -C state-repo checkout <sha> -- state/engine.state.enc`, commit'le (`state: restore <sha>`), sonra `git -C state-repo push origin HEAD:engine-state`. (`engine-state` korumasızdır; push senin kimliğinle yapılır.)
@@ -92,12 +92,30 @@ Doğrulama: `fetch` ve `check` çıkış 0.
 
 ## 6. Secret'lar
 
-- Üç secret (`MARKET_SEED`, `STATE_KEY`, `SIGNING_KEY`) `github-pages` **environment** secret'ıdır (yalnız `main` kullanabilir). `pull_request` olaylarında secret yoktur.
-- Üretim (kendi terminalinde): `engine/.venv/Scripts/python scripts/new_secrets.py` değerleri yazdırır; her birini parola yöneticisine kaydet.
-- Yükleme: değeri stdin'den ver, komut satırına yazma:
-  `gh secret set STATE_KEY --env github-pages` (komut değeri ister; aynısı `MARKET_SEED` ve `SIGNING_KEY` için).
-- Açık anahtar (gizli değil) `config/game.json` > `data_public_key` alanına girer, ardından `engine/.venv/Scripts/python scripts/sync_config.py`; PR ile `main`'e.
-- Sohbete, loga, issue'ya yapıştırma. Sızdığını düşünürsen ilgili bölüme (8 ya da 9) geç.
+- Üç secret (`MARKET_SEED`, `STATE_KEY`, `SIGNING_KEY`) `github-pages` **environment** secret'ıdır (ortam yalnız `main`'e açık). `pull_request` olaylarında secret yoktur.
+- Üretim ve yükleme tek komutla, **kendi terminalinde** (sohbette ya da başkasının oturumunda değil): `engine/.venv/Scripts/python scripts/new_secrets.py [--repo SAHIP/DEPO] [--dry-run] [--force]`.
+  1. `gh auth status` ile oturumu denetler (yoksa çıkış 2; önce `gh auth login`).
+  2. Üç değeri üretir ve her birini `gh secret set NAME --env github-pages --repo ...` komutuna **stdin** ile verir (komut satırına, ortama ya da dosyaya yazmaz).
+  3. Yalnız üçü de yüklendikten sonra açık anahtarı `config/game.json` > `data_public_key` alanına yazar ve `sync_config.py` çalıştırır.
+  4. Üç değeri **bir kez** ekrana basar: hemen parola yöneticisine kaydet. `STATE_KEY` ya da `MARKET_SEED` kaybolursa piyasa sürdürülemez (9).
+  5. Ardından `config/game.json` ve üretilen Dart dosyasını (`app/lib/config/game_config.g.dart`) PR ile `main`'e al.
+- `--dry-run`: değerleri üretip doğrular, hiçbir şey yüklemez ya da yazmaz; yalnız açık anahtarı basar.
+- `--force`: config'te zaten gerçek bir `data_public_key` varsa komut reddeder (çıkış 2); anahtar değiştirmek uygulama sürümü gerektirir (8, [#63](https://github.com/erenbag/stock-market-game/issues/63)). Yalnız bilinçli rotasyon ya da `genesis --force` sonrasında ver.
+- Çıkış kodları: 0 tamam; 2 gh oturumu yok ya da gerçek anahtar var (`--force` yok); 3 bir secret yüklenemedi.
+- Kısmi hata (çıkış 3): hangilerinin yüklendiği yazılır, `config/game.json` değişmez. Sorunu giderip komutu yeniden çalıştır; yüklenenlerin üzerine yazılır (yeni değerler üretilir, eskiler geçersiz kalır; bu yüzden yarım kalan çalıştırmanın değerlerini kaydetme).
+- Ayrı ayrı yükleme gerekirse: `gh secret set NAME --env github-pages` (değeri istemde yapıştır, komut satırına yazma).
+- Sohbete, loga, issue'ya yapıştırma. Sızdığını düşünürsen 8 ya da 9'a geç.
+
+### 6.1 Yerel kabukta secret gerekirse (drill, aday durum denemesi)
+
+`MARKET_SEED` ve `STATE_KEY` yalnız parola yöneticisinden, kabuğa **gizli istemle** alınır; `export NAME=değer` yazma (kabuk geçmişine girer):
+```
+read -rs MARKET_SEED && export MARKET_SEED
+read -rs STATE_KEY && export STATE_KEY
+# ... komutlar ...
+unset MARKET_SEED STATE_KEY
+```
+İşin bitince `unset` et ve terminali kapat.
 
 ## 7. Geri yükleme denemesi (restore drill)
 
@@ -111,14 +129,17 @@ Yedek, `engine-state` dalının commit geçmişidir. `restore-drill.yml` ayda bi
 
 ## 8. `SIGNING_KEY` sızdı ya da döndürülecek
 
-Etki: saldırgan sahte ama geçerli imzalı dosya yayınlayabilir (yayın için ayrıca Pages dağıtım yetkisi gerekir). Uygulama açık anahtarı gömülü taşır (pin), bu yüzden anahtar değişince **yeni uygulama sürümü şarttır**; eski uygulamalar yeni dosyaları reddeder.
+Uygulama açık anahtarı gömülü taşır (pin): anahtar değişince dosyaları yalnız yeni anahtarı tanıyan uygulama sürümü kabul eder.
+
+- **Planlı rotasyon:** önce yeni anahtarı tanıyan bir uygulama sürümü yayınla; sonra rotasyonu yap. Aksi halde eski sürümler yeni dosyaları reddeder (kabul ediliyorsa sorun değil).
+- **Sızıntı:** eski sürümlerin reddetmesi istenen sonuçtur; saldırgan sahte ama geçerli imzalı dosya yayınlayabilir (yayın için ayrıca Pages dağıtım yetkisi gerekir). Hızlı davran.
 
 Adımlar:
-1. Yeni anahtar çifti üret (`scripts/new_secrets.py`; yalnız imza anahtarını al), parola yöneticisine kaydet.
-2. `config/game.json` > `data_public_key`'i yeni açık anahtarla değiştir, `sync_config.py` çalıştır, uygulama sürümü hazırla (anahtar uygulamada sabit).
-3. `gh secret set SIGNING_KEY --env github-pages` ile yeni gizli anahtarı yükle.
-4. Bilinen sınır ([#63](https://github.com/erenbag/stock-market-game/issues/63)): `publish.yml`, canlı siteyi `config`'teki açık anahtarla doğrular; canlı site hâlâ eski anahtarla imzalı olduğundan ilk yayın çıkış 3 ile durur (`health` ve `drill` de). Var olan komutlarla tek yollar: (a) geçici bir PR'la `fetch` adımına `--public-key <ESKI_ANAHTAR>` ekleyip bir çalışma yapmak, sonra PR'ı geri almak (bu, `test_workflows.py`'deki "`--public-key` yok" kuralını da geçici değiştirir); ya da (b) `genesis --force` (piyasa sıfırlanır, bkz. 9). Kalıcı çözüm #63.
-5. Doğrulama: `fetch` ve `check` çıkış 0; uygulama sürümü yayında.
+1. Yeni değerler: `engine/.venv/Scripts/python scripts/new_secrets.py --force` kendi terminalinde. Bu **üç** secret'ı da yeniler (`MARKET_SEED`, `STATE_KEY` dahil): `MARKET_SEED` değişirse parmak izi uyuşmaz ve piyasa sürmez. Yalnız imza anahtarı döndürülecekse komutu kullanma; bunun için ayrı bir komut yok ([#63](https://github.com/erenbag/stock-market-game/issues/63)). Elle: yeni Ed25519 anahtar çiftini kendi terminalinde üret, `gh secret set SIGNING_KEY --env github-pages` ile yükle (değeri istemde yapıştır), açık anahtarı `config/game.json` > `data_public_key`'e yaz, `engine/.venv/Scripts/python scripts/sync_config.py` çalıştır. Değerleri parola yöneticisine kaydet.
+2. Yeni `data_public_key`'i PR ile `main`'e al (ve planlı rotasyonda uygulama sürümünü).
+3. **Kesinti penceresi:** `publish.yml` canlı siteyi `config`'teki açık anahtarla doğrular; site hâlâ eski anahtarla imzalı olduğundan, yeni anahtar `main`'e girdiği andan sonraki ilk **başarılı** `publish`'e kadar hem `publish` (`fetch` adımı, çıkış 3) hem `health` (imza hatası) hem de `drill` kırmızı olur ve `incident` issue'su açılır. Bu beklenen sonuçtur, ama pencereyi kısa tut ve issue'ya notla.
+4. Pencereyi kapatmanın var olan komutlarla tek yolu: (a) geçici bir PR'la `publish.yml`'deki `fetch` adımına `--public-key <ESKI_ACIK_ANAHTAR>` ekle, bir `publish` çalıştır (yeni anahtarla imzalı yayın çıkar), sonra PR'ı geri al (bu, `test_workflows.py`'deki "`--public-key` yok" kuralını da geçici olarak değiştirir); ya da (b) `genesis --force` (piyasa sıfırlanır, bkz. 9). Kalıcı çözüm: [#63](https://github.com/erenbag/stock-market-game/issues/63).
+5. Doğrulama: `fetch` ve `check` çıkış 0; `health` issue'yu kapatır; uygulama sürümü yayında.
 
 `STATE_KEY` döndürme: **henüz desteklenmiyor**. Durumu yeni anahtarla yeniden şifreleyen komut yok ([#62](https://github.com/erenbag/stock-market-game/issues/62)). Anahtar sızarsa tek var olan yol `genesis --force` (yeni piyasa). Not: repo açık olduğundan eski `engine-state` commit'leri eski anahtarla her zaman açılabilir kalır; geçmiş durumlar zaten gelecek fiyatlar için kullanışlıdır (bkz. ADR-0003).
 
@@ -132,7 +153,7 @@ Adımlar:
 
 `genesis --force` piyasayı **sıfırlar**: eski fiyat geçmişi ve oyuncuların konumları anlamını yitirir. Yalnız son çare olarak ve kullanıcı onayıyla:
 1. Önce parola yöneticisini ve eski cihaz kopyalarını ara; secret'lar bir kez kaybolunca kurtarılamaz.
-2. Yeni değerleri üret (6) ve yükle.
+2. Yeni değerleri üret ve yükle (6; config'te gerçek anahtar olduğundan `--force` gerekir).
 3. `gh workflow run genesis.yml --ref main -f launch=<ISO, 00/06/12/18 UTC'ye hizalı> -f confirm=GENESIS-FORCE -f force=true` (isteğe bağlı `history_days`, 1-3650, varsayılan 365). `confirm` tam olarak `GENESIS-FORCE` olmalı.
 4. Genesis ve publish aynı `publish` eşzamanlılık grubunu paylaşır; GitHub grup başına yalnız **bir** bekleyen çalışma tutar, bu yüzden bekleyen bir genesis, sonradan gelen zamanlanmış `publish` ile **değiştirilebilir**. Genesis'i 00/06/12/18 saatlerinin `:17`'sinden uzakta başlat ve gerçekten çalıştığını kontrol et (Actions listesinde yeşil `Genesis`).
 5. Doğrulama: `fetch` ve `check` çıkış 0; bir sonraki `publish` yeşil.
@@ -162,7 +183,7 @@ Belirti: `advance` durumu çözemiyor (GCM doğrulaması, çıkış 3) ya da dos
 
 1. Sorun anahtarda mı? `STATE_KEY`'in parola yöneticisindeki değerini kontrol et (9). Anahtar doğruysa dosya bozuktur.
 2. Son sağlam commit'i bul: `git clone --branch engine-state https://github.com/erenbag/stock-market-game.git state-repo`; `git -C state-repo log --format='%h %ad %s' --date=iso -- state/engine.state.enc`.
-3. **Önce drill** (kendi kabuğunda, `MARKET_SEED` ve `STATE_KEY` ile):
+3. **Önce drill** (`MARKET_SEED` ve `STATE_KEY` 6.1'deki gizli istemle, bitince `unset`):
    ```
    engine/.venv/Scripts/python -m market_engine fetch --out live-site
    git -C state-repo show <sha>:state/engine.state.enc > candidate.enc
