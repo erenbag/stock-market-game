@@ -14,9 +14,10 @@ FILES = sorted(WORKFLOWS_DIR.glob("*.yml"))
 PUBLISH = WORKFLOWS_DIR / "publish.yml"
 GENESIS = WORKFLOWS_DIR / "genesis.yml"
 HEALTH = WORKFLOWS_DIR / "health.yml"
+DRILL = WORKFLOWS_DIR / "restore-drill.yml"
 REPO = WORKFLOWS_DIR.parents[1]
 INCIDENT_SH = REPO / "scripts" / "incident.sh"
-PIPELINE = [PUBLISH, GENESIS, HEALTH]  # ci.yml is the build check, outside these rules
+PIPELINE = [PUBLISH, GENESIS, HEALTH, DRILL]  # ci.yml is the build check, outside these rules
 SHA_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 
 
@@ -58,7 +59,7 @@ def is_state_commit(s: dict) -> bool:
 
 
 def test_workflow_files_exist():
-    assert PUBLISH.exists() and GENESIS.exists() and HEALTH.exists()
+    assert PUBLISH.exists() and GENESIS.exists() and HEALTH.exists() and DRILL.exists()
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
@@ -137,7 +138,7 @@ def test_engine_commands_extraction():
     assert engine_commands('python -m market_engine check > "$f"') == [["check"]]
 
 
-@pytest.mark.parametrize("path", [PUBLISH, GENESIS, HEALTH, INCIDENT_SH], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS, HEALTH, DRILL, INCIDENT_SH], ids=lambda p: p.name)
 def test_engine_commands_parse_with_the_real_cli(path):
     if path.suffix == ".sh":
         cmds = engine_commands(path.read_text(encoding="utf-8"))
@@ -278,7 +279,7 @@ def test_publish_header_documents_order_and_concurrency():
 @pytest.mark.parametrize(
     ("path", "job", "minutes"),
     [(PUBLISH, "publish", 30), (PUBLISH, "incident", 10), (GENESIS, "genesis", 90),
-     (HEALTH, "health", 10)],
+     (HEALTH, "health", 10), (DRILL, "drill", 30)],
 )
 def test_every_job_has_a_timeout(path, job, minutes):
     # fetch has only per-socket timeouts; a slow-drip server must not hold a run for 6 h
@@ -361,3 +362,53 @@ def test_readme_has_health_badge():
     readme = (REPO / "README.md").read_text(encoding="utf-8")
     badge = "actions/workflows/health.yml/badge.svg"
     assert f"![health](https://github.com/erenbag/stock-market-game/{badge})" in readme
+
+
+# --- restore drill --------------------------------------------------------------------
+
+
+def test_drill_triggers_monthly_and_dispatch_with_commits_back():
+    t = triggers(load(DRILL))
+    assert set(t) == {"schedule", "workflow_dispatch"}
+    (cron,) = [c["cron"] for c in t["schedule"]]
+    minute, hour, day, month, weekday = cron.split()
+    assert minute.isdigit() and hour.isdigit()  # one fixed time, not every minute
+    assert day.isdigit() and int(day) <= 28 and (month, weekday) == ("*", "*")
+    inputs = t["workflow_dispatch"]["inputs"]
+    assert set(inputs) == {"commits_back"}
+    assert str(inputs["commits_back"]["default"]) == "4"
+
+
+def test_drill_is_read_only_on_main_with_secrets_in_drill_step_only():
+    text = DRILL.read_text(encoding="utf-8")
+    wf = load(DRILL)
+    assert "concurrency" not in wf  # must never replace a pending publish run
+    assert list(wf["jobs"]) == ["drill"]
+    job = wf["jobs"]["drill"]
+    assert "refs/heads/main" in job["if"]
+    assert job["permissions"] == {"contents": "read"}
+    assert job["environment"]["name"] == "github-pages"
+    assert "write" not in yaml.safe_dump(job["permissions"])
+    assert "deploy-pages" not in text and "upload-pages-artifact" not in text
+    assert not PUSH_RE.search(text) and "SIGNING_KEY" not in text
+    with_secrets = [s for s in steps(wf) if SECRETS_RE.search(yaml.safe_dump(s.get("env", {})))]
+    assert len(with_secrets) == 1
+    assert set(with_secrets[0]["env"]) == {"MARKET_SEED", "STATE_KEY"}
+    assert "market_engine drill" in with_secrets[0]["run"]
+
+
+def test_drill_order_and_state_extraction():
+    wf = load(DRILL)
+    check = steps(wf)[0]
+    assert check["env"]["COMMITS_BACK"] == "${{ inputs.commits_back || '4' }}"
+    assert "COMMITS_BACK" in check["run"] and "200" in check["run"]
+    (state,) = [s for s in steps(wf) if s.get("with", {}).get("ref") == "engine-state"]
+    assert state["with"]["path"] == "state-repo" and state["with"]["fetch-depth"] == 0
+    extract = step_index(wf, lambda s: "git -C state-repo show" in s.get("run", ""))
+    run = steps(wf)[extract]["run"]
+    assert 'HEAD~$COMMITS_BACK:state/engine.state.enc' in run
+    assert '> "$RUNNER_TEMP/old-state.enc"' in run  # outside the workspace and live-site
+    fetch = step_index(wf, lambda s: "market_engine fetch" in s.get("run", ""))
+    drill = step_index(wf, lambda s: "market_engine drill" in s.get("run", ""))
+    assert 0 < extract < drill and fetch < drill
+    assert '--state "$RUNNER_TEMP/old-state.enc" --site live-site' in steps(wf)[drill]["run"]

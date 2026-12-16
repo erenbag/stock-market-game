@@ -1,4 +1,4 @@
-"""Command line: ``python -m market_engine genesis|advance|verify|fetch|check|incident``.
+"""Command line: ``python -m market_engine genesis|advance|verify|fetch|check|incident|drill``.
 
 This is the only module that reads the wall clock (default for ``advance --now``)
 and the environment (``MARKET_SEED``, ``STATE_KEY``).
@@ -18,6 +18,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from market_engine.config import load_config
+from market_engine.drill import DrillMismatch, run_drill
 from market_engine.errors import UsageError
 from market_engine.fetch import fetch_site
 from market_engine.health import incident_action, issue_numbers, manifest_age_ms
@@ -45,6 +46,7 @@ EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_STATE = 3
 EXIT_STALE = 4
+EXIT_DRILL = 5
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -128,6 +130,11 @@ def _parser() -> argparse.ArgumentParser:
     i = sub.add_parser("incident", help="decide what to do with the open incident issue")
     i.add_argument("--healthy", required=True, help="true or false")
     i.add_argument("--open-issues", required=True, type=Path, help="gh issue list --json number")
+    d = sub.add_parser("drill", help="regenerate the live tick windows from an old state")
+    d.add_argument("--state", required=True, type=Path, help="old (backup) state file")
+    d.add_argument("--site", required=True, type=Path, help="live site fetched with fetch")
+    d.add_argument("--dev", action="store_true", help="allow local-only options")
+    d.add_argument("--no-encrypt", action="store_true", help="plain state (needs --dev)")
     return p
 
 
@@ -276,6 +283,17 @@ def _incident(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _drill(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    seed = _seed(env)
+    key = _key(env, args)
+    result = run_drill(args.state, args.site, seed, key)
+    print(
+        f"ok: compared={len(result.compared)} tick windows identical "
+        f"(state at {result.state_t_ms}, windows {result.compared[0]}..{result.compared[-1]})"
+    )
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     env = os.environ if env is None else env
     try:
@@ -293,6 +311,8 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             return _check(args)
         if args.command == "incident":
             return _incident(args)
+        if args.command == "drill":
+            return _drill(args, env)
         return _advance(args, env)
     except UsageError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -300,3 +320,6 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     except (StateError, PublishError, IntegrityError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_STATE
+    except DrillMismatch as exc:
+        print(f"error: drill failed: {exc}", file=sys.stderr)
+        return EXIT_DRILL

@@ -246,6 +246,17 @@ def tick_path(start_ms: int) -> str:
     return f"ticks/{start_ms}.json.gz"
 
 
+def tick_bytes(universe: Universe, w: TickWindow) -> bytes:
+    """The exact published bytes of a tick window file."""
+    doc = {
+        "start_ms": w.start_ms,
+        "step_ms": w.step_ms,
+        "companies": [c.id for c in universe.companies],
+        "prices": w.prices,
+    }
+    return gzip_bytes(canonical_json(doc))
+
+
 def _tick_files(out_dir: Path) -> dict[int, Path]:
     """Tick window files (``ticks/<digits>.json.gz``) by start time."""
     ticks_dir = Path(out_dir) / "ticks"
@@ -296,13 +307,7 @@ def write_outputs(
     out_dir = Path(out_dir)
     data.trim(now_ms)
     for w in windows:
-        doc = {
-            "start_ms": w.start_ms,
-            "step_ms": w.step_ms,
-            "companies": [c.id for c in universe.companies],
-            "prices": w.prices,
-        }
-        _write(out_dir / tick_path(w.start_ms), gzip_bytes(canonical_json(doc)))
+        _write(out_dir / tick_path(w.start_ms), tick_bytes(universe, w))
 
     (out_dir / "ticks").mkdir(parents=True, exist_ok=True)
     listed: list[dict] = []

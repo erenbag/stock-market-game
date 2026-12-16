@@ -1,5 +1,6 @@
 """Freshness check (``check``) and incident issue decisions (``incident``)."""
 
+import base64
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ from test_fetch import ENV, LAUNCH_ISO, PUB, _Quiet, _Site, run
 from market_engine.cli import main
 from market_engine.fetch import FetchError
 from market_engine.health import incident_action, manifest_age_ms
+from market_engine.signing import key_from_text, sign
 
 GENERATED = datetime.fromisoformat(LAUNCH_ISO)  # genesis stamps generated_at at launch
 
@@ -238,3 +240,25 @@ esac
     calls = log.read_text(encoding="utf-8").splitlines()
     assert calls[0] == "issue list --label"
     assert [c.strip() for c in calls[1:]] == expected
+
+
+def _resign(site, manifest_bytes: bytes) -> None:
+    (site / "manifest.json").write_bytes(manifest_bytes)
+    sig = sign(manifest_bytes, key_from_text(ENV["SIGNING_KEY"]))
+    (site / "manifest.sig").write_bytes(base64.b64encode(sig))
+
+
+@pytest.mark.parametrize(
+    "manifest", [b"not json", b'{"schema_version": 1}', b'{"generated_at_ms": "1"}',
+                 b'{"generated_at_ms": true}']
+)
+def test_signed_but_malformed_manifest_exits_3(site, manifest):
+    _resign(site, manifest)
+    with _Site(site) as s:
+        assert do_check(s.url, iso(timedelta(hours=1))) == 3
+
+
+def test_unreadable_signature_exits_3(site):
+    (site / "manifest.sig").write_bytes(b"%%% not base64 %%%")
+    with _Site(site) as s:
+        assert do_check(s.url, iso(timedelta(hours=1))) == 3
