@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import json
 import os
 import re
 import secrets
@@ -37,7 +38,9 @@ _KEY_RE = re.compile(r'("data_public_key"\s*:\s*")([^"]*)(")')
 
 def default_runner(argv: list[str], input: str | None = None) -> int:
     """Run a command; `input` goes to its stdin. The child env is inherited as-is."""
-    return subprocess.run(argv, input=input, text=True, check=False).returncode
+    return subprocess.run(
+        argv, input=input, text=True, check=False, stdout=subprocess.DEVNULL
+    ).returncode
 
 
 def generate() -> dict[str, str]:
@@ -81,11 +84,43 @@ def _write_public_key(config_path: Path, public: str) -> None:
         raise
 
 
+def _print_values(values: dict[str, str], names: tuple[str, ...]) -> None:
+    print("=" * 60)
+    print("BU DEGERLERI SIMDI PAROLA YONETICINE KAYDET; bir daha gosterilmeyecek.")
+    if "STATE_KEY" in names:
+        print("STATE_KEY ya da MARKET_SEED kaybolursa piyasa surdurulemez.")
+    print("=" * 60)
+    for name in names:
+        print(f"{name}={values[name]}")
+    print(f"\nAcik anahtar (gizli degil): {values['PUBLIC_KEY']}")
+
+
+def _update_config(root: Path, config_path: Path, public: str) -> str | None:
+    """Write the public key and sync the app. Return the failed step, or None."""
+    step = "config yazma"
+    try:
+        _write_public_key(config_path, public)
+        step = "config dogrulama"
+        if json.loads(config_path.read_text(encoding="utf-8")).get("data_public_key") != public:
+            return step
+        step = "sync_config"
+        if sync_config.main([], repo_root=root) != 0:
+            return step
+    except Exception as exc:  # noqa: BLE001 - never echo exception text (may hold secrets)
+        print(f"hata turu: {type(exc).__name__}", file=sys.stderr)
+        return step
+    return None
+
+
 def main(argv=None, runner=None, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=DEFAULT_REPO)
+    parser.add_argument("--signing-only", action="store_true",
+                        help="rotate only SIGNING_KEY (safe over a real key)")
     parser.add_argument("--force", action="store_true",
-                        help="replace an existing real public key (see runbook / #63)")
+                        help="with --reset-market: regenerate everything over a real key")
+    parser.add_argument("--reset-market", action="store_true",
+                        help="also replace MARKET_SEED and STATE_KEY (resets the live market)")
     parser.add_argument("--dry-run", action="store_true",
                         help="generate and validate only; print just the public key")
     args = parser.parse_args(argv)
@@ -93,29 +128,48 @@ def main(argv=None, runner=None, root: Path | None = None) -> int:
     root = Path(root) if root is not None else Path(__file__).resolve().parents[1]
     config_path = root / "config" / "game.json"
 
-    import json
+    if args.signing_only and (args.reset_market or args.force):
+        print("hata: --signing-only, --force/--reset-market ile birlikte kullanilmaz.",
+              file=sys.stderr)
+        return 2
+
+    if args.dry_run:
+        values = generate()
+        print(f"dry-run: degerler uretildi ve dogrulandi. Acik anahtar: {values['PUBLIC_KEY']}")
+        return 0
 
     current = json.loads(config_path.read_text(encoding="utf-8")).get("data_public_key", "")
-    if _is_real_key(current) and not args.force:
+    if _is_real_key(current) and not args.signing_only and not (args.force and args.reset_market):
+        if args.force:
+            msg = (
+                "hata: --force tek basina yetmez; MARKET_SEED/STATE_KEY degisirse canli "
+                "piyasa sifirlanir (docs/runbook.md). Gercekten istiyorsan "
+                "--force --reset-market ver."
+            )
+        else:
+            msg = "hata: config/game.json icinde zaten gercek bir data_public_key var."
         print(
-            "hata: config/game.json icinde zaten gercek bir data_public_key var. "
-            "Anahtar degistirmek uygulama surumu gerektirir; docs/runbook.md bolum 8 ve "
-            "#63'e bak, bilincli isen --force ver.",
+            f"{msg}\nSadece imza anahtarini degistirmek icin --signing-only kullan "
+            "(docs/runbook.md bolum 8, #63; yeni uygulama surumu gerekir).",
+            file=sys.stderr,
+        )
+        return 2
+
+    if runner(["gh", "api", "user"]) != 0:
+        print("hata: gh oturumu yok. Once `gh auth login` calistir.", file=sys.stderr)
+        return 2
+    if runner(["gh", "api", f"repos/{args.repo}/environments/{ENVIRONMENT}"]) != 0:
+        print(
+            f"hata: '{ENVIRONMENT}' ortami yok ya da erisilemiyor (ortam yok). "
+            "Pages kaynagini GitHub Actions yap / ortami olustur, sonra yeniden calistir.",
             file=sys.stderr,
         )
         return 2
 
     values = generate()
-    if args.dry_run:
-        print(f"dry-run: degerler uretildi ve dogrulandi. Acik anahtar: {values['PUBLIC_KEY']}")
-        return 0
-
-    if runner(["gh", "auth", "status"]) != 0:
-        print("hata: gh oturumu yok. Once `gh auth login` calistir.", file=sys.stderr)
-        return 2
-
+    names = ("SIGNING_KEY",) if args.signing_only else NAMES
     done: list[str] = []
-    for name in NAMES:
+    for name in names:
         cmd = ["gh", "secret", "set", name, "--env", ENVIRONMENT, "--repo", args.repo]
         if runner(cmd, input=values[name]) != 0:
             print(
@@ -127,16 +181,24 @@ def main(argv=None, runner=None, root: Path | None = None) -> int:
             return 3
         done.append(name)
 
-    _write_public_key(config_path, values["PUBLIC_KEY"])
-    sync_config.main([], repo_root=root)
+    failed = None
+    try:
+        failed = _update_config(root, config_path, values["PUBLIC_KEY"])
+    finally:
+        _print_values(values, names)
 
-    print("=" * 60)
-    print("BU DEGERLERI SIMDI PAROLA YONETICINE KAYDET; bir daha gosterilmeyecek.")
-    print("STATE_KEY ya da MARKET_SEED kaybolursa piyasa surdurulemez.")
-    print("=" * 60)
-    for name in NAMES:
-        print(f"{name}={values[name]}")
-    print(f"\nAcik anahtar (gizli degil, config'e yazildi): {values['PUBLIC_KEY']}")
+    if failed:
+        updated = failed == "sync_config"
+        print(
+            f"\nHATA: '{failed}' adimi basarisiz. Secret'lar GitHub'a YUKLENDI (yukaridaki "
+            f"degerleri kaydet). config/game.json "
+            f"{'GUNCELLENDI' if updated else 'guncellenmedi veya dogrulanamadi'}.\n"
+            "Kurtarma: config/game.json > data_public_key alanina yukaridaki acik anahtari "
+            "yaz, sonra: engine/.venv/Scripts/python scripts/sync_config.py",
+            file=sys.stderr,
+        )
+        return 3
+
     print("\nSonraki adimlar:")
     print("1. config/game.json ve app/lib/config/game_config.g.dart dosyalarini commit'le (PR ile main'e).")
     print("2. Pages kaynagini 'GitHub Actions' yap, sonra genesis workflow'unu tetikle.")
