@@ -34,7 +34,7 @@ Akış: motor durumu okur, ilerler, pencereleri yazar (ADR-0001, 0003, 0004); Pa
 
 | Veri | Yer | Kim yazar | Kim okuyabilir | Güven |
 | --- | --- | --- | --- | --- |
-| Fiyat, haber, bilanço (pencere dosyaları) | Pages (herkese açık) | Motor | Herkes | Okuyan her şeyi görür; gizli iç değer yok, uygulama bütünlüğü doğrular |
+| Fiyat, haber, bilanço (pencere dosyaları) | Pages (herkese açık) | Motor | Herkes | Okuyan her şeyi görür; gizli iç değer yok, uygulama manifestin `schema_version` alanını ve JSON biçimini doğrular; imzalı bütünlük Faz 3 güvenlik maddesi |
 | Motor durumu (iç değerler, sayaçlar) | Repo, AES-GCM şifreli | Yalnızca Actions | Anahtarı olan | Anahtar `STATE_KEY` yalnızca Secrets'ta |
 | Tohum, `STATE_KEY` | GitHub Secrets | Geliştirici | Yalnızca iş akışı | Repoya ve günlüğe girmez |
 | Portföy, bakiye, emirler | Telefon SQLite | Uygulama | Cihaz sahibi | Cihaz kullanıcıya aittir; hile tek oyunculu oyunda kabul (liglerden önce) |

@@ -67,7 +67,7 @@ flowchart LR
 | 4 | Flutter skeleton: office, monitor, market, news, portfolio | |
 | 5 | Trading: buy/sell, commission, stop-loss, funds, dividends | |
 | 6 | News and lessons: levels 1-3, level-ups, changing office | |
-| 7 | Accounts and release: Firebase sign-in, onboarding tour, closed test, Play Store | |
+| 7 | Accounts and release: Supabase sign-in, onboarding tour, closed test, Play Store | |
 
 ## Development
 
@@ -84,7 +84,7 @@ On Linux/macOS use `engine/.venv/bin/python`. CI runs the same checks on every p
 
 ## Tech stack
 
-Python 3.12 · pytest · Flutter / Dart · GitHub Actions · GitHub Pages · Firebase Auth (phase 7)
+Python 3.12 · pytest · Flutter / Dart · GitHub Actions · GitHub Pages · Supabase Auth (phase 7; see ADR-0008)
 
 ## License
 

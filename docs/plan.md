@@ -77,7 +77,7 @@ docs/
 Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar kuruş tamsayı, NAV'lar 10⁴ ile çarpılmış tamsayı (`nav_e4`).
 
 | Dosya | İçerik | Güncellenme |
-| --- | --- | --- | --- |
+| --- | --- | --- |
 | `manifest.json` | `schema_version` (1), `generated_at_ms`, `tick_seconds`, `windows`: `[{start_ms, end_ms, path}]` (başlangıca göre sıralı; bitişi son 2 günde olan pencereler) | her çalışma |
 | `universe.json` | `sectors`, `companies` (`id`, `name`, `sector_id`, `shares_outstanding`, `dividend_yield`), `funds` (`id`, `name`, `kind`, `sector_id`, `risk`) | nadiren |
 | `ticks/<start_ms>.json.gz` | 6 saatlik pencere (00/06/12/18 UTC), 10 sn adım: `{start_ms, step_ms, companies: [id], prices: {id: [2160 kuruş]}}`. İndeks anlamı: `prices[id][i]` = `start_ms + i·step_ms` anındaki fiyat; pencerenin bitiş anındaki fiyat bir sonraki pencerenin 0. indeksidir | her çalışma |
@@ -177,7 +177,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Test yaklaşımı:** saf fonksiyonlara birim testi; çok tohumlu özellik testleri (fiyat > taban, ortalamaya dönüş, sinyal isabeti 0,7 ± 0,05); altın dosya testi (sabit tohumun ilk 100 tick'i) kütüphane sürümüyle akış değişirse yakalar.
 
 | Görev | İçerik | Arayüz (üretilen) | Testler |
-| --- | --- | --- | --- | --- |
+| --- | --- | --- | --- |
 | 2.1 RNG | Sayaç tabanlı, anahtarlı akışlar: her (tohum, akış adı, adım) bağımsız; şirket eklemek diğerlerini değiştirmez; durum dosyasına RNG durumu yazılmaz | `Stream(seed: bytes, name: str)`, `.normal(step: int) -> float`, `.uniform(step: int) -> float` | aynı girdi aynı sayı; farklı ad bağımsız; 10⁵ örnekte ortalama/varyans |
 | 2.2 Evren | 20 kurgusal şirket, 5 sektör, başlangıç gerçek değeri, oynaklık, temettü politikası; 2 bağımsız fon + sektör fonları; risk 1-7 | `Company`, `Fund`, `build_universe() -> Universe` | 20 şirket, 5 sektör × 4; adlar benzersiz; yasak gerçek ad listesiyle çakışma yok |
 | 2.3 Fiyat modeli | Gerçek değer: yavaş log-rastgele yürüyüş + temelli haber sıçraması (kalıcı). Fiyat: gerçek değere log-ortalamaya dönüş + gürültü + söylenti şoku (geçici, sönümlenir). Taban: başlangıç fiyatının %2'si. `dt`'ye duyarlı (10 sn ve 1 dk adımda aynı dağılım) | `step(state: CompanyState, dt: float, shocks: Shocks, draws: Draws) -> CompanyState` (saf) | taban; uzun vadede fiyat/değer oranı 1 çevresinde; kalıcı ve geçici şokun farkı |
