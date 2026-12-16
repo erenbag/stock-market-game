@@ -10,5 +10,5 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTagline => 'Kurgusal borsada oynayarak öğren';
+  String get appTagline => 'Learn by playing a fictional stock market';
 }
