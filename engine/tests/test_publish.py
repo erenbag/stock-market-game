@@ -2,6 +2,7 @@ import base64
 import gzip
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,11 @@ from market_engine.publish import (
     canonical_json,
     gzip_bytes,
     read_previous,
+    tick_path,
+    verify_site,
+    write_outputs,
 )
+from market_engine.signing import IntegrityError, key_from_text, public_key_text, sign
 from market_engine.universe import build_universe
 
 U = build_universe()
@@ -236,11 +241,7 @@ def test_window_seam_matches_uninterrupted_run(genesis_dir):
 
 # --- hashes and signature (Task 2) ----------------------------------------------------
 
-import base64 as _b64
-import shutil
 
-from market_engine.publish import tick_path, verify_site, write_outputs
-from market_engine.signing import IntegrityError, key_from_text, public_key_text
 
 TEST_PUBLIC = public_key_text(key_from_text(SIGN_KEY))
 
@@ -271,7 +272,7 @@ def test_manifest_lists_hashes_of_all_files_sorted(genesis_dir):
 def test_manifest_sig_is_base64_of_64_bytes_without_newline(genesis_dir):
     raw = (genesis_dir / "manifest.sig").read_bytes()
     assert raw == raw.strip() and raw.isascii()
-    assert len(_b64.b64decode(raw, validate=True)) == 64
+    assert len(base64.b64decode(raw, validate=True)) == 64
 
 
 def test_verify_site_accepts_signed_output(genesis_dir):
@@ -317,20 +318,17 @@ def test_verify_site_rejects_missing_or_bad_signature(signed_dir):
 
 
 def test_verify_site_rejects_wrong_public_key(genesis_dir):
-    other = public_key_text(key_from_text(_b64.b64encode(bytes(range(1, 33))).decode()))
+    other = public_key_text(key_from_text(base64.b64encode(bytes(range(1, 33))).decode()))
     with pytest.raises(IntegrityError):
         verify_site(genesis_dir, other)
 
 
 def test_verify_site_rejects_path_traversal_in_files(signed_dir):
-    import market_engine.publish as pub
-    from market_engine.signing import sign
-
     manifest = read_any(signed_dir / "manifest.json")
     manifest["files"]["../evil"] = "0" * 64
-    raw = pub.canonical_json(manifest)
+    raw = canonical_json(manifest)
     (signed_dir / "manifest.json").write_bytes(raw)
-    sig = _b64.b64encode(sign(raw, key_from_text(SIGN_KEY)))
+    sig = base64.b64encode(sign(raw, key_from_text(SIGN_KEY)))
     (signed_dir / "manifest.sig").write_bytes(sig)
     with pytest.raises(IntegrityError):
         verify_site(signed_dir, TEST_PUBLIC)
@@ -342,3 +340,54 @@ def test_rewrite_is_idempotent_and_unsigned_write_removes_stale_sig(signed_dir):
     write_outputs(signed_dir, U, prev.data, [], LAUNCH, 10)
     assert not (signed_dir / "manifest.sig").exists()
     assert "files" in read_any(signed_dir / "manifest.json")
+
+
+def _resign(site, manifest):
+    raw = canonical_json(manifest)
+    (site / "manifest.json").write_bytes(raw)
+    (site / "manifest.sig").write_bytes(base64.b64encode(sign(raw, key_from_text(SIGN_KEY))))
+
+
+@pytest.mark.parametrize("rel", ["notes.txt", "ticks/abc.json.gz", "ticks/../news.json", "ticks/1.json"])
+def test_verify_site_rejects_paths_outside_the_allowlist(signed_dir, rel):
+    manifest = read_any(signed_dir / "manifest.json")
+    (signed_dir / "notes.txt").write_bytes(b"x")
+    manifest["files"][rel] = hashlib.sha256(b"x").hexdigest()
+    _resign(signed_dir, manifest)
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_rejects_symlinked_file(signed_dir, tmp_path):
+    target = tmp_path / "elsewhere.json"
+    target.write_bytes((signed_dir / "news.json").read_bytes())
+    (signed_dir / "news.json").unlink()
+    try:
+        (signed_dir / "news.json").symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks not available")
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_requires_every_public_file_in_files(signed_dir):
+    manifest = read_any(signed_dir / "manifest.json")
+    del manifest["files"]["funds.json"]
+    _resign(signed_dir, manifest)
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_requires_every_window_in_files(signed_dir):
+    manifest = read_any(signed_dir / "manifest.json")
+    del manifest["files"][manifest["windows"][0]["path"]]
+    _resign(signed_dir, manifest)
+    with pytest.raises(IntegrityError):
+        verify_site(signed_dir, TEST_PUBLIC)
+
+
+def test_verify_site_refuses_small_order_public_key(genesis_dir):
+    from market_engine.errors import UsageError
+
+    with pytest.raises(UsageError):
+        verify_site(genesis_dir, base64.b64encode(bytes(32)).decode())

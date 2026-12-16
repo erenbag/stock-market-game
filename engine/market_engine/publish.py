@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,7 +21,7 @@ from market_engine.funds import FundNav
 from market_engine.history import Candle, Genesis, aggregate, merge_candles, trim
 from market_engine.model import price_kurus
 from market_engine.news import HOUR_MS, NewsEvent
-from market_engine.signing import IntegrityError, sign, verify
+from market_engine.signing import IntegrityError, parse_public_key, sign, verify
 from market_engine.simulator import MarketState, Simulator
 from market_engine.universe import Universe
 
@@ -382,15 +383,27 @@ def read_previous(out_dir: Path) -> Previous:
     return Previous(data, manifest)  # type: ignore[arg-type]
 
 
-def _safe_rel(rel: str) -> bool:
-    parts = rel.split("/")
-    return bool(rel) and not rel.startswith("/") and all(p not in ("", ".", "..") for p in parts) \
-        and "\\" not in rel and ":" not in rel
+_TICK_RE = re.compile(r"ticks/\d+\.json\.gz")
+_ALLOWED_FIXED = frozenset(f for f in PUBLIC_FILES if f != MANIFEST)
+
+
+def _allowed_path(rel: str) -> bool:
+    return rel in _ALLOWED_FIXED or _TICK_RE.fullmatch(rel) is not None
+
+
+def _has_symlink(out_dir: Path, rel: str) -> bool:
+    path = out_dir
+    for part in rel.split("/"):
+        path = path / part
+        if path.is_symlink():
+            return True
+    return False
 
 
 def verify_site(out_dir: Path, public_text: str) -> dict:
     """Verify signature, per-file SHA-256 and the exact file set; returns the manifest."""
     out_dir = Path(out_dir)
+    parse_public_key(public_text)  # configuration errors (UsageError) come first
     try:
         manifest_bytes = (out_dir / MANIFEST).read_bytes()
         sig = base64.b64decode((out_dir / SIGNATURE).read_bytes().strip(), validate=True)
@@ -407,7 +420,7 @@ def verify_site(out_dir: Path, public_text: str) -> dict:
     except (ValueError, KeyError, TypeError) as exc:
         raise IntegrityError("manifest has no valid files table") from exc
     for rel, digest in files.items():
-        if not _safe_rel(rel) or rel in (MANIFEST, SIGNATURE):
+        if not _allowed_path(rel) or _has_symlink(out_dir, rel):
             raise IntegrityError(f"manifest lists an invalid path: {rel!r}")
         try:
             actual = hashlib.sha256((out_dir / rel).read_bytes()).hexdigest()
@@ -415,6 +428,10 @@ def verify_site(out_dir: Path, public_text: str) -> dict:
             raise IntegrityError(f"listed file {rel} is missing or unreadable") from exc
         if actual != digest:
             raise IntegrityError(f"file {rel} does not match its hash")
+    missing = _ALLOWED_FIXED - set(files)
+    missing |= {w["path"] for w in manifest.get("windows", [])} - set(files)
+    if missing:
+        raise IntegrityError(f"manifest does not list required files: {sorted(missing)}")
     present = {p.relative_to(out_dir).as_posix() for p in out_dir.rglob("*") if p.is_file()}
     extra = present - set(files) - {MANIFEST, SIGNATURE}
     if extra:
