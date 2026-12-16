@@ -161,7 +161,8 @@ def main(argv=None, runner=None, root: Path | None = None) -> int:
     if runner(["gh", "api", f"repos/{args.repo}/environments/{ENVIRONMENT}"]) != 0:
         print(
             f"hata: '{ENVIRONMENT}' ortami yok ya da erisilemiyor (ortam yok). "
-            "Pages kaynagini GitHub Actions yap / ortami olustur, sonra yeniden calistir.",
+            "Pages kaynagini GitHub Actions yap (ortam main-only dal kuraliyla olusur), "
+            "sonra yeniden calistir.",
             file=sys.stderr,
         )
         return 2
@@ -200,8 +201,17 @@ def main(argv=None, runner=None, root: Path | None = None) -> int:
         return 3
 
     print("\nSonraki adimlar:")
-    print("1. config/game.json ve app/lib/config/game_config.g.dart dosyalarini commit'le (PR ile main'e).")
-    print("2. Pages kaynagini 'GitHub Actions' yap, sonra genesis workflow'unu tetikle.")
+    if args.signing_only:
+        print(
+            "UYARI: publish simdi basarisiz olur; yeni acik anahtarli config PR'i merge "
+            "edilene VE gecici `fetch --public-key <eski anahtar>` cozumu devrede olana "
+            "kadar kirmizi kalir. Ayrinti: docs/runbook.md bolum 8."
+        )
+        print("1. config/game.json ve app/lib/config/game_config.g.dart icin PR ac.")
+    else:
+        print("1. config/game.json ve app/lib/config/game_config.g.dart dosyalarini commit'le.")
+        print("2. PR ac ve main'e merge et.")
+        print("3. Merge sonrasi genesis workflow'unu tetikle (docs/runbook.md bolum 3 ve 7).")
     return 0
 
 

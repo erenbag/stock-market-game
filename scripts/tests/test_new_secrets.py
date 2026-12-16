@@ -250,3 +250,32 @@ def test_repo_option(tmp_path):
 
 def test_values_differ_between_runs():
     assert new_secrets.generate() != new_secrets.generate()
+
+
+def test_full_footer_has_no_pages_step_and_mentions_pr_genesis(tmp_path, capsys):
+    root = make_root(tmp_path)
+    assert run(root, FakeRunner()) == 0
+    out = capsys.readouterr().out
+    tail = out.split("Sonraki adimlar")[1]
+    assert "Pages kaynagini" not in tail
+    assert "PR" in tail
+    assert "genesis" in tail
+    assert "--public-key" not in tail
+
+
+def test_signing_only_footer_warns_about_outage(tmp_path, capsys):
+    root = make_root(tmp_path, key=real_key())
+    assert run(root, FakeRunner(), "--signing-only") == 0
+    tail = capsys.readouterr().out.split("Sonraki adimlar")[1]
+    assert "publish" in tail
+    assert "fetch --public-key" in tail
+    assert "runbook" in tail
+    assert "genesis" not in tail
+
+
+def test_missing_environment_hint_is_main_only(tmp_path, capsys):
+    root = make_root(tmp_path)
+    assert run(root, FakeRunner(env_ok=False)) == 2
+    err = capsys.readouterr().err
+    assert "main-only" in err
+    assert "olustur" not in err

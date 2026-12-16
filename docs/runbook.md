@@ -94,7 +94,7 @@ Doğrulama: `fetch` ve `check` çıkış 0.
 
 - Üç secret (`MARKET_SEED`, `STATE_KEY`, `SIGNING_KEY`) `github-pages` **environment** secret'ıdır (ortam yalnız `main`'e açık). `pull_request` olaylarında secret yoktur.
 - Üretim ve yükleme tek komutla, **kendi terminalinde** (sohbette ya da başkasının oturumunda değil): `engine/.venv/Scripts/python scripts/new_secrets.py [--repo SAHIP/DEPO] [--signing-only] [--force --reset-market] [--dry-run]`.
-  1. Ön denetim: `gh api user` (oturum) ve `gh api repos/<depo>/environments/github-pages` (ortam); biri yoksa çıkış 2 (`gh auth login` ya da ortamı oluştur).
+  1. Ön denetim: `gh api user` (oturum) ve `gh api repos/<depo>/environments/github-pages` (ortam); biri yoksa çıkış 2 (`gh auth login`; ortam yoksa Pages kaynağını GitHub Actions yap, ortam `main`-only dal kuralıyla oluşur; elle, dal kuralsız ortam oluşturma).
   2. Üç değeri üretir ve her birini `gh secret set NAME --env github-pages --repo ...` komutuna **stdin** ile verir (komut satırına, ortama ya da dosyaya yazmaz).
   3. Yalnız üçü de yüklendikten sonra açık anahtarı `config/game.json` > `data_public_key` alanına yazar ve `sync_config.py` çalıştırır.
   4. Üç değeri **bir kez** ekrana basar: hemen parola yöneticisine kaydet. `STATE_KEY` ya da `MARKET_SEED` kaybolursa piyasa sürdürülemez (9).
@@ -140,10 +140,13 @@ Uygulama açık anahtarı gömülü taşır (pin): anahtar değişince dosyalar�
 - **Sızıntı:** eski sürümlerin reddetmesi istenen sonuçtur; saldırgan sahte ama geçerli imzalı dosya yayınlayabilir (yayın için ayrıca Pages dağıtım yetkisi gerekir). Hızlı davran.
 
 Adımlar:
-1. Kendi terminalinde `engine/.venv/Scripts/python scripts/new_secrets.py --signing-only` (önce `--dry-run` ile dene). Yalnız `SIGNING_KEY` yenilenir, `data_public_key` yazılır ve `sync_config` çalışır; `MARKET_SEED` ve `STATE_KEY`'e dokunmaz. Basılan değeri parola yöneticisine kaydet.
-2. Güncellenen `config/game.json` ve üretilen Dart dosyasını PR ile `main`'e al (ve planlı rotasyonda uygulama sürümünü).
-3. **Kesinti penceresi:** `publish.yml` canlı siteyi `config`'teki açık anahtarla doğrular; site hâlâ eski anahtarla imzalı olduğundan, yeni anahtar `main`'e girdiği andan sonraki ilk **başarılı** `publish`'e kadar hem `publish` (`fetch` adımı, çıkış 3) hem `health` (imza hatası) hem de `drill` kırmızı olur ve `incident` issue'su açılır. Bu beklenen sonuçtur, ama pencereyi kısa tut ve issue'ya notla.
-4. Pencereyi kapatmanın var olan komutlarla tek yolu: (a) geçici bir PR'la `publish.yml`'deki `fetch` adımına `--public-key <ESKI_ACIK_ANAHTAR>` ekle, bir `publish` çalıştır (yeni anahtarla imzalı yayın çıkar), sonra PR'ı geri al (bu, `test_workflows.py`'deki "`--public-key` yok" kuralını da geçici olarak değiştirir); ya da (b) `genesis --force` (piyasa sıfırlanır, bkz. 9). Kalıcı çözüm: [#63](https://github.com/erenbag/stock-market-game/issues/63).
+Kesinti **`SIGNING_KEY` yüklendiği anda** başlar: `publish`'in `verify --out site` adımı yeni anahtarla imzalanan kendi çıktısını `config`'teki ESKİ açık anahtarla denetler, dağıtımdan önce çıkış 3 verir. Config PR'ı merge olduktan sonra da `fetch`, eski anahtarla imzalı canlı siteyi YENİ anahtarla denetler ve yine kırılır. Yani "ilk başarılı publish'te kendiliğinden düzelir" **yanlıştır**; geçici çözüm (`fetch --public-key <ESKİ>`) ya da `genesis --force` şarttır. Sağlık issue'su açılması beklenir.
+
+Önerilen sıra:
+1. Hazırla (henüz yükleme yok): (a) yeni açık anahtarlı `config/game.json` + Dart PR'ı (önce `--dry-run` ile dene; gerçek anahtar yükleme sonrası belli olur, bu yüzden PR'ı yükleme çıktısından sonra aç ama hazır tut), (b) `publish.yml`'deki `fetch` adımına `--public-key <ESKİ_ACIK_ANAHTAR>` ekleyen geçici PR (bu, `test_workflows.py`'deki "`--public-key` yok" kuralını da geçici olarak değiştirir).
+2. Kendi terminalinde `engine/.venv/Scripts/python scripts/new_secrets.py --signing-only`. Yalnız `SIGNING_KEY` yenilenir, `data_public_key` yazılır, `sync_config` çalışır; `MARKET_SEED` ve `STATE_KEY`'e dokunmaz. Basılan değeri parola yöneticisine kaydet.
+3. Config PR'ını ve geçici çözüm PR'ını hemen merge et; bir `publish` çalıştır. Başarılı publish bütün siteyi yeni anahtarla yeniden imzalar.
+4. Geçici çözüm PR'ını geri al. Alternatif: `genesis --force` (piyasa sıfırlanır, bkz. 9). Kalıcı çözüm: [#63](https://github.com/erenbag/stock-market-game/issues/63).
 5. Doğrulama: `fetch` ve `check` çıkış 0; `health` issue'yu kapatır; uygulama sürümü yayında.
 
 `STATE_KEY` döndürme: **henüz desteklenmiyor**. Durumu yeni anahtarla yeniden şifreleyen komut yok ([#62](https://github.com/erenbag/stock-market-game/issues/62)). Anahtar sızarsa tek var olan yol `genesis --force` (yeni piyasa). Not: repo açık olduğundan eski `engine-state` commit'leri eski anahtarla her zaman açılabilir kalır; geçmiş durumlar zaten gelecek fiyatlar için kullanışlıdır (bkz. ADR-0003).
