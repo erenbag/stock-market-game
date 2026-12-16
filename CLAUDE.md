@@ -13,7 +13,7 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 - Motor tohumlu ve deterministik olmalı; her değişiklikte test yazılır ve çalıştırılır (TDD).
 - Fiyat etkisi 2. aşamadır, ama motorun yapısı bunu sonradan eklemeye uygun kurulur.
 - Açık kararlar için `config/game.json`'daki geçici değerleri kullan (başlangıç parası 100.000 TL, komisyon binde 1); karar gerekirse sor.
-- Gizli bilgi (fiyat tohumu, şifreleme anahtarı, Firebase dosyaları, imza anahtarı) asla commit edilmez; GitHub Secrets kullanılır.
+- Gizli bilgi (fiyat tohumu, şifreleme anahtarı, Supabase service_role anahtarı, imza anahtarı) asla commit edilmez; GitHub Secrets kullanılır.
 - İlk sürümde sürekli açık sunucu yok: zamanlanmış GitHub Actions motoru çalıştırır, 12 saatlik dosyaları ücretsiz barındırmaya yükler.
 
 ## Çalışma şekli

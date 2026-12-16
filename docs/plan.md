@@ -6,7 +6,7 @@
 
 **Architecture:** Python motoru (`engine/`) tohumlu ve deterministik olarak fiyat, haber, fon ve temettü üretir ve bunları statik dosyalara yazar. Zamanlanmış GitHub Actions motoru 6 saatte bir çalıştırıp sonraki ~12 saatin dosyalarını (6 saatlik pencereler hâlinde) ücretsiz statik barındırmaya yükler. Flutter uygulaması (`app/`) dosyaları indirir, saate göre oynatır; al-sat ve portföy telefonda tutulur, hiçbir fiyat telefonda hesaplanmaz.
 
-**Tech Stack:** Python 3.12, pytest, ruff, cryptography (durum şifreleme); Flutter (stable) + Dart, flutter_test; GitHub Actions; GitHub Pages; Faz 7'de Firebase Auth.
+**Tech Stack:** Python 3.12, pytest, ruff, cryptography (durum şifreleme); Flutter (stable) + Dart, flutter_test; GitHub Actions; GitHub Pages; Faz 7'de Supabase (Auth + Postgres + RLS).
 
 **Spec:** `docs/tasarim.md`
 
@@ -77,7 +77,7 @@ docs/
 Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar kuruş tamsayı, NAV'lar 10⁴ ile çarpılmış tamsayı (`nav_e4`).
 
 | Dosya | İçerik | Güncellenme |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | `manifest.json` | `schema_version` (1), `generated_at_ms`, `tick_seconds`, `windows`: `[{start_ms, end_ms, path}]` (başlangıca göre sıralı; bitişi son 2 günde olan pencereler) | her çalışma |
 | `universe.json` | `sectors`, `companies` (`id`, `name`, `sector_id`, `shares_outstanding`, `dividend_yield`), `funds` (`id`, `name`, `kind`, `sector_id`, `risk`) | nadiren |
 | `ticks/<start_ms>.json.gz` | 6 saatlik pencere (00/06/12/18 UTC), 10 sn adım: `{start_ms, step_ms, companies: [id], prices: {id: [2160 kuruş]}}`. İndeks anlamı: `prices[id][i]` = `start_ms + i·step_ms` anındaki fiyat; pencerenin bitiş anındaki fiyat bir sonraki pencerenin 0. indeksidir | her çalışma |
@@ -177,7 +177,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Test yaklaşımı:** saf fonksiyonlara birim testi; çok tohumlu özellik testleri (fiyat > taban, ortalamaya dönüş, sinyal isabeti 0,7 ± 0,05); altın dosya testi (sabit tohumun ilk 100 tick'i) kütüphane sürümüyle akış değişirse yakalar.
 
 | Görev | İçerik | Arayüz (üretilen) | Testler |
-| --- | --- | --- | --- |
+| --- | --- | --- | --- | --- |
 | 2.1 RNG | Sayaç tabanlı, anahtarlı akışlar: her (tohum, akış adı, adım) bağımsız; şirket eklemek diğerlerini değiştirmez; durum dosyasına RNG durumu yazılmaz | `Stream(seed: bytes, name: str)`, `.normal(step: int) -> float`, `.uniform(step: int) -> float` | aynı girdi aynı sayı; farklı ad bağımsız; 10⁵ örnekte ortalama/varyans |
 | 2.2 Evren | 20 kurgusal şirket, 5 sektör, başlangıç gerçek değeri, oynaklık, temettü politikası; 2 bağımsız fon + sektör fonları; risk 1-7 | `Company`, `Fund`, `build_universe() -> Universe` | 20 şirket, 5 sektör × 4; adlar benzersiz; yasak gerçek ad listesiyle çakışma yok |
 | 2.3 Fiyat modeli | Gerçek değer: yavaş log-rastgele yürüyüş + temelli haber sıçraması (kalıcı). Fiyat: gerçek değere log-ortalamaya dönüş + gürültü + söylenti şoku (geçici, sönümlenir). Taban: başlangıç fiyatının %2'si. `dt`'ye duyarlı (10 sn ve 1 dk adımda aynı dağılım) | `step(state: CompanyState, dt: float, shocks: Shocks, draws: Draws) -> CompanyState` (saf) | taban; uzun vadede fiyat/değer oranı 1 çevresinde; kalıcı ve geçici şokun farkı |
@@ -241,10 +241,10 @@ def test_load_config_rejects_missing_key(tmp_path):
 ## Faz 7: Hesap ve yayın
 
 **Bitiş ölçütü:** misafir oynuyor, isteyen Google/e-postayla hesap açıp ilerlemesini taşıyor; kapalı test (12 kişi, 14 gün) başlamış.
-**Test yaklaşımı:** Firebase emülatörüyle entegrasyon testleri; misafir → hesap geçişinde veri kaybı olmadığı testi; kapalı testte geri bildirim formu.
+**Test yaklaşımı:** yerel Supabase CLI ile entegrasyon ve RLS testleri; misafir → hesap geçişinde veri kaybı olmadığı testi; kapalı testte geri bildirim formu.
 
-- 7.1 Firebase Auth (anonim → Google/e-posta bağlama), misafire tek seferlik silme uyarısı.
-- 7.2 İlerlemenin kaydı (Firestore; yalnızca portföy, seviye, ders durumu; kişisel veri yok).
+- 7.1 Supabase Auth (anonim → Google/e-posta bağlama, `linkIdentityWithIdToken`; bkz. ADR-0008), misafire tek seferlik silme uyarısı.
+- 7.2 İlerlemenin kaydı (Supabase Postgres, RLS ile; yalnızca portföy, seviye, ders durumu; kişisel veri yok).
 - 7.3 "Sen yokken" özeti, 2 dakikalık ilk tur (ilk alımı yaptırır).
 - 7.4 Gizlilik politikası, yaş derecelendirmesi, Play Console, kapalı test, mağaza yayını.
 
@@ -252,21 +252,23 @@ def test_load_config_rejects_missing_key(tmp_path):
 
 ## Kararlar (2026-12-15)
 
-| # | Konu | Karar |
-| --- | --- | --- |
-| 1 | Barındırma | GitHub Pages |
-| 2 | Durum dosyası | Şifrelenip repoya commit edilir (AES-GCM, anahtar `STATE_KEY` GitHub Secrets'ta) |
-| 3 | Gelecek fiyatlar dosyada | Lig gelene kadar kabul |
-| 4 | Tick aralığı | 10 sn |
-| 5 | Grafik süreleri | 1G = 24 saat (1 dk mum), 1H = 7 gün, 1A = 30 gün (1 sa mum), Tümü = günlük |
-| 6 | Komisyon | Alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı |
-| 7 | Adet | Hisselerde tam adet, fonlarda kesirli pay (6 ondalık) |
-| 8 | Zarar kes | Gerçek hayattaki gibi: tetiklenince piyasa emri, o anki fiyattan çıkış (kayma olabilir); kapalıyken tetiklendiyse açılışta geriye dönük |
-| 9 | Paket kimliği | `io.github.erenbag.stockgame` |
-| 10 | Yaş | Play Console'da 13+; içerik herkese uygun |
-| 11 | Geliştirici | Tek kişi; motor ve uygulama sırayla |
-| 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur |
-| 13 | Dil | İlk sürüm Türkçe, baştan iki dile hazır; İngilizce sonraki sürümde. Repo adı `stock-market-game` |
+| # | Konu | Karar | ADR |
+| --- | --- | --- | --- |
+| 1 | Barındırma | GitHub Pages | [ADR-0002](adr/0002-github-pages.md) |
+| 2 | Durum dosyası | Şifrelenip repoya commit edilir (AES-GCM, anahtar `STATE_KEY` GitHub Secrets'ta) | [ADR-0003](adr/0003-encrypted-state-in-repo.md) |
+| 3 | Gelecek fiyatlar dosyada | Lig gelene kadar kabul | [ADR-0006](adr/0006-future-data-in-files-client-clips.md) |
+| 4 | Tick aralığı | 10 sn | — |
+| 5 | Grafik süreleri | 1G = 24 saat (1 dk mum), 1H = 7 gün, 1A = 30 gün (1 sa mum), Tümü = günlük | [ADR-0006](adr/0006-future-data-in-files-client-clips.md) |
+| 6 | Komisyon | Alışta ve satışta ayrı ayrı binde 1, alt sınır yok, fonlarda da aynı | [ADR-0005](adr/0005-integer-kurus-micro-units.md) |
+| 7 | Adet | Hisselerde tam adet, fonlarda kesirli pay (6 ondalık) | [ADR-0005](adr/0005-integer-kurus-micro-units.md) |
+| 8 | Zarar kes | Gerçek hayattaki gibi: tetiklenince piyasa emri, o anki fiyattan çıkış (kayma olabilir); kapalıyken tetiklendiyse açılışta geriye dönük | — |
+| 9 | Paket kimliği | `io.github.erenbag.stockgame` | — |
+| 10 | Yaş | Play Console'da 13+; içerik herkese uygun | — |
+| 11 | Geliştirici | Tek kişi; motor ve uygulama sırayla | [ADR-0009](adr/0009-kanban-tdd-short-branches.md) |
+| 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur | — |
+| 13 | Dil | İlk sürüm Türkçe, baştan iki dile hazır; İngilizce sonraki sürümde. Repo adı `stock-market-game` | — |
+
+Not: Faz 7 için Firebase yerine Supabase seçildi ([ADR-0008](adr/0008-supabase-instead-of-firebase.md)); `tasarim.md`'deki Firebase önerisinin yerini alır. Motor mimarisi ve sunucusuz ilk sürüm: [ADR-0001](adr/0001-static-files-scheduled-engine.md), [ADR-0004](adr/0004-counter-rng-deterministic-engine.md); yerel veritabanı: [ADR-0007](adr/0007-on-device-sqlite-drift.md). Genel görünüm: `docs/mimari.md`.
 
 ## Açık sorular
 
