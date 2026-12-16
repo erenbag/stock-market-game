@@ -11,13 +11,16 @@ Future<void> main() async {
 }
 
 class StockGameApp extends StatelessWidget {
-  const StockGameApp({super.key});
+  const StockGameApp({super.key, this.locale = const Locale('tr')});
+
+  /// First release ships in Turkish; tests pass other locales.
+  final Locale locale;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: GameConfig.gameName,
-      locale: const Locale('tr'),
+      locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
         AppLocalizations.delegate,
