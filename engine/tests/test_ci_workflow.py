@@ -25,3 +25,24 @@ def test_push_only_on_main_and_pull_request_on_all_branches():
     on = triggers(load())
     assert on["push"] == {"branches": ["main"]}
     assert "pull_request" in on and not (on["pull_request"] or {}).get("branches")
+
+
+def _steps(job: str) -> list[dict]:
+    return load()["jobs"][job]["steps"]
+
+
+def _with(job: str, action: str) -> list[dict]:
+    return [s.get("with", {}) for s in _steps(job) if str(s.get("uses", "")).startswith(action + "@")]
+
+
+def test_pip_cache_keyed_on_engine_pyproject():
+    # Only the engine job installs packages; the app job runs a stdlib-only script,
+    # so caching pip there would save an empty (missing) cache directory.
+    ws = _with("engine", "actions/setup-python")
+    assert ws and all(w["cache"] == "pip" for w in ws)
+    assert all(w["cache-dependency-path"] == "engine/pyproject.toml" for w in ws)
+
+
+def test_flutter_cache_enabled():
+    ws = _with("app", "subosito/flutter-action")
+    assert ws and all(w["cache"] is True for w in ws)
