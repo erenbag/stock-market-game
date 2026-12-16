@@ -6,6 +6,18 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ## [Unreleased]
 
+Phase 2b: process, quality and security docs.
+
+### Added
+- Process doc (Kanban, test-first, Definition of Ready/Done), requirements, architecture with ADRs, data model draft.
+- Test strategy, property tests (hypothesis) and a coverage gate of 96%.
+- Security policy, threat model and MASVS checklist; Dependabot.
+- Issue and pull request templates.
+
+### Changed
+- GitHub Actions pinned to commit SHAs, with least-privilege permissions and concurrency groups.
+- Repository settings: branch protection on `main`, CodeQL and private vulnerability reporting enabled.
+
 ## [engine-v0.2.0] - 2026-12-15
 
 Phase 2: price engine ([PR #2](https://github.com/erenbag/stock-market-game/pull/2)).

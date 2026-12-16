@@ -7,7 +7,7 @@
 Tek geliştirici, faz faz teslim, her fazda denenebilir çıktı. Sprint törenleri anlamsız; ama iş sınırı ve kalite kapısı gerekli. Hesap verebilirlik kod incelemesi ve testle sağlanır (NFR-06, NFR-13).
 
 ## Karar
-Kanban akışı (aynı anda en çok 2 iş), test-önce geliştirme (RED kanıtı raporda), kısa ömürlü dal ve PR (CI yeşil olmadan birleşmez). Kurallar ve tanımlar `docs/surec.md`'dedir; bu ADR yalnızca neden öyle olduğunu kaydeder.
+Kanban akışı (aynı anda en çok 2 iş), test-önce geliştirme ([`surec.md`](../surec.md)), kısa ömürlü dal ve PR (CI yeşil olmadan birleşmez). Kurallar ve tanımlar `docs/surec.md`'dedir; bu ADR yalnızca neden öyle olduğunu kaydeder.
 
 ## Sonuçlar
 - Az tören, düşük yük; tek kişilik ekip için yeterli.

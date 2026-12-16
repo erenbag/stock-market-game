@@ -11,8 +11,8 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 | Şifreli durum (repoda) | Information disclosure: tohum/durum okunur | AES-GCM şifreli durum, anahtar yalnız `STATE_KEY` secret'ında, durum dosyası yayınlanmaz ([ADR-0003](adr/0003-encrypted-state-in-repo.md)) | 2, 3 |
 | Şifreli durum | Tampering: durum bozulur/geri sarılır | Sürüm ve tohum parmak izi denetimi; `--out` durumun gerisindeyse motor durur | 2 |
 | Yayın dosyaları (Pages) | Tampering: dosya değiştirilir. **Bilinen açık: imza yok** | Faz 3 işi: dosya imzası/bütünlük denetimi. Takip: [#48](https://github.com/erenbag/stock-market-game/issues/48). O zamana dek istemci şema doğrular, bozuk dosyada çökmez | 3, 4 |
-| Yayın dosyaları | Repudiation/Info: gelecek fiyat sızması | Gelecek veri dosyada değil, motorda; istemci kırpar ([ADR-0006](adr/0006-future-data-in-files-client-clips.md)) | 2, 3 |
-| Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; yerel hile rekabeti etkilemez (sıralama sunucuda doğrulanır) | 5, 7 |
+| Yayın dosyaları | Information disclosure: gelecek fiyat okunabilir | Gelecek veri yayınlanan dosyalardadır; istemci sunucu saatiyle düzeltilmiş zamana göre kırpar ([ADR-0006](adr/0006-future-data-in-files-client-clips.md), `plan.md` Kararlar #3). Kabul edilmiş risk: tek oyunculu oyunda yalnızca oyuncunun kendini etkiler; ligler gelince yeni ADR gerekir | 2, 3 |
+| Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; yerel hile yalnızca tek oyunculu oyunu etkiler (kabul edilmiş risk, `mimari.md`'deki gibi); ligler/sıralama eklenirse yeni ADR gerekir | 5, 7 |
 | Uygulama ağı | Man-in-the-middle | Yalnızca HTTPS, sertifika denetimi kapatılmaz | 4 |
 | Supabase (Faz 7) | Elevation/Info: başkasının verisine erişim | RLS her tabloda açık ve testli; uygulamada yalnız `anon` anahtarı | 7 |
 | Tüm bileşenler | Denial of service | Statik dosya sunumu, sürekli açık sunucu yok; Actions zamanlaması bozulursa istemci son geçerli dosyayı kullanır | 3, 4 |

@@ -23,12 +23,12 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
 - Faz sonunda: kod incelemesi, doğrulama (testlerin çıktısıyla), dalı bitirme.
 - Yöntem: Kanban, test-önce, kısa dal + PR; ayrıntı `docs/surec.md`.
 - Kapsam kuralı: yeni fikir koda girmez, `idea` etiketiyle backlog'a yazılır; faza almayı kullanıcı seçer.
-- Test-önce kanıtı: her iş başarısız testle başlar; görev raporuna RED çıktısı (başarısız test) konur.
+- Test-önce ve RED kanıtı: `docs/surec.md`.
 - Bir iş "Bitti" sayılmadan önce `docs/surec.md` > Bitti tanımı maddeleri tek tek doğrulanır.
 
 ## Güvenlik
 Ayrıntı ve tehdit modeli: `docs/guvenlik.md`; bildirim yolu: `SECURITY.md`.
-- `main` korumalıdır: PR ve yeşil `engine`/`app` kontrolleri şart; doğrudan push yok.
+- `main` korumalıdır: PR ve yeşil `engine`/`app` kontrolleri şart; doğrudan push yok (çalışma kuralı; yönetici muaf: `enforce_admins` kapalı, tek geliştirici kilitlenmesin).
 - Workflow'larda her `uses:` tam commit SHA'sına sabit (yorumda sürüm); `permissions` en az, `pull_request`'te secrets yok. Güncellemeyi Dependabot önerir.
 - Uygulamada yalnız `anon` anahtarı; `service_role`, tohum, `STATE_KEY` ve imza anahtarı asla commit edilmez.
 - Faz planına o fazın MASVS-L1 maddeleri (`docs/guvenlik.md`) kontrol listesi olarak girer.
@@ -58,4 +58,4 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Tek geliştirici; Figma bağlı (ekranlar Faz 4 kodundan önce Figma'da netleşir).
 - 2026-12-15: Faz 2 (fiyat motoru) `worktree-phase-2-engine` dalında tamamlandı: tohumlu, deterministik motor (sayaç tabanlı RNG, 20 şirket/5 sektör/7 fon, kesin OU fiyat modeli, haberler, bilanço ve temettü, fon NAV'ları), 1 yıllık geçmiş ve mumlar, şifreli durum ile kesintisiz devam, şema v1 dosyaları ve `genesis`/`advance` CLI. Yerelde 141 Python testi (50 tohum × 1 yıl ve altın test dahil) ve ruff temiz. Çıktı sözleşmesi ve Faz 3 notları: `docs/plan.md` > Çıktı dosyaları.
 - 2026-12-16: Faz 2b (süreç, kalite, güvenlik) `worktree-phase-2b-process` dalında: `docs/` altında süreç, gereksinimler, mimari+ADR, veri modeli (taslak), test stratejisi, güvenlik; kapsama eşiği, Dependabot ve sabitlenmiş Actions; ana plana faz kapıları ve risk kaydı eklendi.
-- Backlog GitHub'da: Faz 1 küçükleri `Faz 3: Yayın hattı` milestone'unda (#12-#18), Faz 2'nin ertelenenleri #3-#11 (milestone'suz, `prio:low`), açık kararlar #19-#21, Faz 3-7 ana işleri #22-#46 (milestone'larıyla). Pano atlandı (`gh auth refresh -s project` gerekir).
+- Backlog GitHub'da: #3-#11 Faz 2'nin ertelenen motor işleri (#11 artık Faz 3'te), #12-#18 Faz 3'e devreden Faz 1 küçükleri, #19-#21 açık kararlar, #22-#46 faz ana işleri, #47 sıfır temettü hatası, #48 imzalı dosyalar, #49-#57 işletme işleri. Pano atlandı (`gh auth refresh -s project` gerekir).

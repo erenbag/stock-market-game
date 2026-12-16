@@ -7,6 +7,8 @@
 - [ ] CI yeşil, kod incelemesi yapıldı.
 - [ ] Doküman ve `CHANGELOG.md` güncel, güvenlik maddeleri işaretli.
 - [ ] Issue PR'la kapandı (`Closes #N`).
+- [ ] Yapılıyor'da en çok 2 iş var.
+- [ ] Kapsama eşiği düşürülmedi.
 
 ## Güvenlik
 - [ ] Gizli bilgi (tohum, anahtar, token, Firebase/Supabase anahtarı) commit edilmedi.

@@ -28,6 +28,10 @@ def test_aggregate_ohlc_bounds(prices):
         assert k.l <= k.o <= k.h
         assert k.l <= k.c <= k.h
     assert [k.t_ms for k in candles] == sorted({k.t_ms for k in candles})
+    for k in candles:
+        in_bucket = [p for t, p in prices if t - t % INTERVAL == k.t_ms]
+        assert k.o == in_bucket[0]
+        assert k.c == in_bucket[-1]
 
 
 def _candle(bucket: int, vals: list[int]) -> Candle:

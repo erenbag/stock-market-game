@@ -4,7 +4,7 @@ Tek geliştirici için hafif bir yöntem: sprint yok, akış var. Bu doküman ya
 
 ## Yöntem
 - **Kanban:** aynı anda en çok 2 iş "Yapılıyor"da. Fazlar GitHub milestone'u olur.
-- **Test-önce (TDD):** önce başarısız test, sonra kod. Başarısız test çıktısı (RED kanıtı) görev raporuna girer.
+- **Test-önce (TDD):** önce başarısız test, sonra kod. Başarısız test çıktısı (RED kanıtı) görev raporuna girer. Hata düzeltmede önce hatayı yeniden üreten test yazılır. Mevcut doğru kodu koruyan testlerde (ör. özellik testleri) RED kanıtı mutasyonla alınır: korunan kod geçici bozulur, test başarısız olur, kod geri alınır.
 - **Kabul ölçütü** Verilen / Olduğunda / O zaman biçiminde yazılır.
 - **Kısa ömürlü dal + PR:** her PR'da CI çalışır; PR şablonu Bitti tanımını taşır.
 
@@ -26,7 +26,7 @@ Yeni fikir koda girmez; `idea` etiketiyle backlog'a girer. Bir faza alınmasına
 ## Sürümleme
 - Uygulama ve motor SemVer kullanır (`0.x` ilk yayına kadar). Şema sürümü ayrıdır (`schema_version`).
 - `CHANGELOG.md` "Keep a Changelog" biçimindedir.
-- Etiketler: `engine-vX.Y.Z`, `app-vX.Y.Z`.  2026-12-16 öncesindeki etiketler geriye dönük eklenmiştir.
+- Etiketler: `engine-vX.Y.Z`, `app-vX.Y.Z`. 2026-12-16 öncesi sürümler için etiketler geriye dönük eklenir (engine-v0.1.0, app-v0.1.0, engine-v0.2.0).
 
 ## Ortamlar
 - `dev`: yerel, `--dev --no-encrypt` (komutlar `CLAUDE.md` > Komutlar).

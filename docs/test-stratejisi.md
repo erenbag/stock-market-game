@@ -16,7 +16,7 @@ Alttan üste: çok, hızlı ve saf testler; üstte az, yavaş ve geniş testler.
 | Elle (en az) | - | Cihaz denemesi, faz sonunda kontrol listesiyle |
 
 ## Test-önce kanıtı
-Her görev raporunda RED komutu ve başarısız çıktısı bulunur; yoksa iş "Bitti" sayılmaz (`docs/surec.md` > Bitti tanımı). Hata düzeltmede önce hatayı yeniden üreten test yazılır. Mevcut doğru kodu koruyan testlerde (ör. özellik testleri) RED kanıtı mutasyonla alınır: korunan kod geçici bozulur, test başarısız olur, kod geri alınır.
+Kural ve RED kanıtı (mutasyon dahil): [`surec.md`](surec.md).
 
 ## CI'da ne, ne zaman
 - Her push ve pull request: `ruff`, motor + betik testlerinin tamamı (`slow` dahil), uygulama için `analyze` ve `test`.

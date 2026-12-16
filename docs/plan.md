@@ -207,10 +207,10 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Bitiş ölçütü:** dosyalar kendiliğinden yenileniyor: Actions 6 saatte bir çalışıyor, barındırmadaki `manifest.json` güncelleniyor, durum repoya şifreli yazılıyor.
 **Test yaklaşımı:** CLI uçtan uca testi (geçici klasörde iki ardışık `advance`, çakışan ticklerin eşitliği); workflow `workflow_dispatch` ile elle tetiklenip çıktı URL'den indirilerek doğrulanır; durum dosyasının şifresiz açılamadığı test edilir.
 
-- 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını commit'le (`[skip ci]`, 60 gün kuralını da karşılar).
+- 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını korumalı `main`'e değil, korumasız `engine-state` dalına commit'le (`[skip ci]`, 60 gün kuralını da karşılar); Pages içeriği ayrıca dağıtılır ([#22](https://github.com/erenbag/stock-market-game/issues/22)).
 - 3.2 Barındırmaya yükleme (GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
 - 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş.
-- 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
+- 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at_ms` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
 - 3.5 Yayınlanan dosyaları imzala, uygulamada doğrula ([#48](https://github.com/erenbag/stock-market-game/issues/48)).
 - 3.6 Başarısız yayın çalışmasında otomatik issue ([#49](https://github.com/erenbag/stock-market-game/issues/49)).
 - 3.7 Durum dosyası yedeği ve geri yükleme denemesi ([#50](https://github.com/erenbag/stock-market-game/issues/50)).
@@ -236,7 +236,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 - 4.7 Uygulama sürüm numarası ([#57](https://github.com/erenbag/stock-market-game/issues/57)).
 - 4.8 Çökme raporlama kararı: kişisel veri toplamayan çözüm ya da yalnızca Play Console Android vitals; ADR ile ([#53](https://github.com/erenbag/stock-market-game/issues/53)).
 
-**Gereksinimler:** FR-01, 03, 16, 17; NFR-01, 02, 03, 09, 11, 12. **Güvenlik:** MASVS Faz 4 (ağ, platform). **Yayın/işletme:** iç sürüm APK'sı; sürüm numarası Profil'de (4.7); çökme izleme yaklaşımı 4.8'e göre.
+**Gereksinimler:** FR-01, 03, 16, 17; NFR-01, 02, 03, 04, 09, 11, 12. **Güvenlik:** MASVS Faz 4 (ağ, platform). **Yayın/işletme:** iç sürüm APK'sı; sürüm numarası Profil'de (4.7); çökme izleme yaklaşımı 4.8'e göre.
 **Kapı:** NFR-01/02/04/09 ölçüm yöntemleri bu faz planında yazılı ve ölçülmüş.
 
 ## Faz 5: İşlem
@@ -304,6 +304,7 @@ Olasılık / etki: D düşük, O orta, Y yüksek. Her fazın çıkış kapısın
 | R8 | Play politikası: finans temalı uygulama, yaş sınırı | O | Y | Gerçek para/tavsiye yok, 13+ (NFR-08); politika taraması ve gizlilik politikası ([#46](https://github.com/erenbag/stock-market-game/issues/46)) | 7 |
 | R9 | Kapalı test için 12 testçi bulunamaması (14 gün) | O | O | Erken davet listesi; 7.4 başında başlanır, takvime pay bırakılır | 7 |
 | R10 | Tek geliştirici: zaman darlığı, kapsam kayması, kişi bağımlılığı | Y | O | Kanban sınırı 2, kapsam kuralı ([`surec.md`](surec.md)); her şey yazılı ve depoda | tümü |
+| R11 | Korumalı `main`'e iş akışı durumu yazamaz (PR + zorunlu kontroller şart) | Y | Y | Durum korumasız `engine-state` dalına commit'lenir, Pages ayrıca dağıtılır (3.1, [ADR-0003](adr/0003-encrypted-state-in-repo.md), [#22](https://github.com/erenbag/stock-market-game/issues/22)) | 3 |
 
 ## Kararlar (2026-12-15)
 
