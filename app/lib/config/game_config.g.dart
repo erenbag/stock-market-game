@@ -8,4 +8,6 @@ abstract final class GameConfig {
   static const int tickSeconds = 10;
   static const int windowHours = 12;
   static const double signalAccuracy = 0.7;
+  static const String dataBaseUrl = 'https://erenbag.github.io/stock-market-game/';
+  static const String dataPublicKey = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 }

@@ -4,7 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from market_engine import config as config_module
 from market_engine.config import load_config
+
+PLACEHOLDER_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
 VALID = {
     "game_name": "borsa-oyunu",
@@ -14,6 +17,8 @@ VALID = {
     "tick_seconds": 10,
     "window_hours": 12,
     "signal_accuracy": 0.7,
+    "data_base_url": "https://erenbag.github.io/stock-market-game/",
+    "data_public_key": PLACEHOLDER_KEY,
 }
 
 
@@ -70,3 +75,56 @@ def test_load_config_rejects_non_object(tmp_path):
     path.write_text("[1, 2]", encoding="utf-8")
     with pytest.raises(ValueError, match="object"):
         load_config(path)
+
+
+def test_load_config_reads_publishing_keys():
+    cfg = load_config()
+    assert cfg.data_base_url == "https://erenbag.github.io/stock-market-game/"
+    assert cfg.data_public_key == PLACEHOLDER_KEY
+
+
+def test_types_derive_from_dataclass(monkeypatch):
+    @dataclasses.dataclass(frozen=True)
+    class Extended:
+        game_name: str
+        extra_flag: int
+
+    monkeypatch.setattr(config_module, "GameConfig", Extended)
+    p = {"game_name": "x", "extra_flag": 3}
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        cfg = load_config(_write(Path(d), p))
+    assert cfg.extra_flag == 3
+    with tempfile.TemporaryDirectory() as d, pytest.raises(ValueError, match="extra_flag"):
+        load_config(_write(Path(d), {"game_name": "x", "extra_flag": "no"}))
+
+
+def test_int_for_float_field_is_coerced(tmp_path):
+    cfg = load_config(_write(tmp_path, {**VALID, "commission_rate": 1}))
+    assert cfg.commission_rate == 1.0
+    assert type(cfg.commission_rate) is float
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://erenbag.github.io/x/", "https://erenbag.github.io/x", "erenbag.github.io/"],
+)
+def test_data_base_url_must_be_https_with_trailing_slash(tmp_path, url):
+    with pytest.raises(ValueError, match="data_base_url"):
+        load_config(_write(tmp_path, {**VALID, "data_base_url": url}))
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "not base64!!",
+        "AAAA",  # decodes, but not 32 bytes
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",  # 42 bytes
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",  # bad padding
+        "",
+    ],
+)
+def test_data_public_key_must_be_32_bytes_base64(tmp_path, key):
+    with pytest.raises(ValueError, match="data_public_key"):
+        load_config(_write(tmp_path, {**VALID, "data_public_key": key}))

@@ -121,3 +121,59 @@ def test_android_escapes_leading_question_mark(tmp_path):
     root = make_root(tmp_path, "?x")
     sync_config.main([], root)
     assert '>\\?x<' in read(root, STRINGS)
+
+
+def test_writes_publishing_constants(tmp_path):
+    root = make_root(tmp_path)
+    sync_config.main([], root)
+    dart = read(root, DART)
+    assert (
+        "static const String dataBaseUrl = "
+        "'https://erenbag.github.io/stock-market-game/';" in dart
+    )
+    assert (
+        "static const String dataPublicKey = "
+        "'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';" in dart
+    )
+
+
+def _edit(root, fn):
+    path = root / "config" / "game.json"
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    fn(cfg)
+    path.write_text(json.dumps(cfg), encoding="utf-8")
+
+
+def test_rejects_unknown_key(tmp_path, capsys):
+    root = make_root(tmp_path)
+    _edit(root, lambda c: c.update(surprise=1))
+    assert sync_config.main([], root) == 2
+    assert "surprise" in capsys.readouterr().err
+    assert not (root / DART).exists()
+
+
+def test_rejects_missing_key(tmp_path, capsys):
+    root = make_root(tmp_path)
+    _edit(root, lambda c: c.pop("data_public_key"))
+    assert sync_config.main([], root) == 2
+    assert "data_public_key" in capsys.readouterr().err
+
+
+def test_check_also_rejects_bad_keys(tmp_path):
+    root = make_root(tmp_path)
+    _edit(root, lambda c: c.update(surprise=1))
+    assert sync_config.main(["--check"], root) == 2
+
+
+def test_comment_keys_are_ignored(tmp_path):
+    root = make_root(tmp_path)
+    _edit(root, lambda c: c.update(_note="x"))
+    assert sync_config.main([], root) == 0
+
+
+def test_key_set_matches_engine_config():
+    import dataclasses
+
+    from market_engine.config import GameConfig
+
+    assert set(sync_config.CONFIG_KEYS) == {f.name for f in dataclasses.fields(GameConfig)}

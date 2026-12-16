@@ -1,7 +1,9 @@
 """Loader for the repo-level config/game.json."""
 
+import base64
+import binascii
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "game.json"
@@ -16,17 +18,8 @@ class GameConfig:
     tick_seconds: int
     window_hours: int
     signal_accuracy: float
-
-
-_TYPES: dict[str, type] = {
-    "game_name": str,
-    "currency": str,
-    "starting_cash": int,
-    "commission_rate": float,
-    "tick_seconds": int,
-    "window_hours": int,
-    "signal_accuracy": float,
-}
+    data_base_url: str
+    data_public_key: str  # base64 of the 32-byte Ed25519 public key
 
 
 def _valid(value: object, expected: type) -> bool:
@@ -42,13 +35,31 @@ def load_config(path: Path | None = None) -> GameConfig:
     if not isinstance(raw, dict):
         raise ValueError("config must be a JSON object")  # noqa: TRY004
     data = {k: v for k, v in raw.items() if not k.startswith("_")}
-    unknown = sorted(set(data) - set(_TYPES))
+    types = {f.name: f.type for f in fields(GameConfig)}
+    unknown = sorted(set(data) - set(types))
     if unknown:
         raise ValueError(f"unknown config key(s): {', '.join(unknown)}")
-    missing = [k for k in _TYPES if k not in data]
+    missing = [k for k in types if k not in data]
     if missing:
         raise ValueError(f"missing config key(s): {', '.join(missing)}")
-    for key, expected in _TYPES.items():
+    for key, expected in types.items():
         if not _valid(data[key], expected):
             raise ValueError(f"config key {key} must be {expected.__name__}")
+        if expected is float:
+            data[key] = float(data[key])
+    _check_publishing(data)
     return GameConfig(**data)
+
+
+def _check_publishing(data: dict) -> None:
+    url = data.get("data_base_url")
+    if isinstance(url, str) and not (url.startswith("https://") and url.endswith("/")):
+        raise ValueError("config key data_base_url must start with https:// and end with /")
+    key = data.get("data_public_key")
+    if isinstance(key, str):
+        try:
+            ok = len(base64.b64decode(key, validate=True)) == 32
+        except (binascii.Error, ValueError):
+            ok = False
+        if not ok:
+            raise ValueError("config key data_public_key must be base64 of 32 bytes")

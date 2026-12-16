@@ -15,6 +15,19 @@ DART_REL = "app/lib/config/game_config.g.dart"
 STRINGS_REL = "app/android/app/src/main/res/values/strings.xml"
 PLIST_REL = "app/ios/Runner/Info.plist"
 
+# Must equal the field names of market_engine.config.GameConfig (tested).
+CONFIG_KEYS = (
+    "game_name",
+    "currency",
+    "starting_cash",
+    "commission_rate",
+    "tick_seconds",
+    "window_hours",
+    "signal_accuracy",
+    "data_base_url",
+    "data_public_key",
+)
+
 _PLIST_RE = re.compile(
     r"(<key>CFBundleDisplayName</key>\s*<string>)(.*?)(</string>)", re.DOTALL
 )
@@ -50,6 +63,8 @@ def _render_dart(config: dict) -> str:
         f"  static const int tickSeconds = {int(config['tick_seconds'])};\n"
         f"  static const int windowHours = {int(config['window_hours'])};\n"
         f"  static const double signalAccuracy = {float(config['signal_accuracy'])!r};\n"
+        f"  static const String dataBaseUrl = {_dart_str(config['data_base_url'])};\n"
+        f"  static const String dataPublicKey = {_dart_str(config['data_public_key'])};\n"
         "}\n"
     )
 
@@ -87,6 +102,20 @@ def render_outputs(config: dict, repo_root: Path) -> dict[Path, str]:
     }
 
 
+def _config_problems(config: object) -> str:
+    if not isinstance(config, dict):
+        return "config must be a JSON object"
+    keys = {k for k in config if not k.startswith("_")}
+    unknown = sorted(keys - set(CONFIG_KEYS))
+    missing = [k for k in CONFIG_KEYS if k not in keys]
+    parts = []
+    if unknown:
+        parts.append(f"unknown config key(s): {', '.join(unknown)}")
+    if missing:
+        parts.append(f"missing config key(s): {', '.join(missing)}")
+    return "; ".join(parts)
+
+
 def main(argv: list[str] | None = None, repo_root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -99,6 +128,10 @@ def main(argv: list[str] | None = None, repo_root: Path | None = None) -> int:
         else Path(__file__).resolve().parents[1]
     )
     config = json.loads((root / "config" / "game.json").read_text(encoding="utf-8"))
+    problems = _config_problems(config)
+    if problems:
+        print(f"error: {problems}", file=sys.stderr)
+        return 2
     outputs = render_outputs(config, root)
 
     stale = [
