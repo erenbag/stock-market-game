@@ -55,7 +55,23 @@ flowchart LR
 | [`engine/`](engine/) | Python price engine |
 | [`app/`](app/) | Flutter (Dart) mobile app |
 | [`config/`](config/) | Shared settings: game name, starting cash, commission, ... |
-| [`docs/`](docs/) | [Design document](docs/tasarim.md) (Turkish) and [plan](docs/plan.md) |
+| [`docs/`](docs/) | Design, plan, requirements, architecture (see [Documentation](#documentation)) |
+
+## Documentation
+
+All in Turkish except this file. Start with the design, then the process.
+
+| Doc | Question it answers |
+| --- | --- |
+| [`docs/tasarim.md`](docs/tasarim.md) | What is the game? (approved design) |
+| [`docs/plan.md`](docs/plan.md) | In which phases, with which gates and risks? |
+| [`docs/gereksinimler.md`](docs/gereksinimler.md) | What must it do, and how is that accepted? (FR/NFR) |
+| [`docs/mimari.md`](docs/mimari.md), [`docs/adr/`](docs/adr/) | How is it built, and why? |
+| [`docs/veri-modeli.md`](docs/veri-modeli.md) | Which on-device and Supabase data? (draft) |
+| [`docs/test-stratejisi.md`](docs/test-stratejisi.md) | What is tested, where, when? |
+| [`docs/guvenlik.md`](docs/guvenlik.md), [`SECURITY.md`](SECURITY.md) | Threats, controls, how to report |
+| [`docs/surec.md`](docs/surec.md) | How do we work? (Ready/Done) |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed per release? |
 
 ## Roadmap
 
