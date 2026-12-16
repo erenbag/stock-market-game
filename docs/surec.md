@@ -26,7 +26,7 @@ Yeni fikir koda girmez; `idea` etiketiyle backlog'a girer. Bir faza alınmasına
 ## Sürümleme
 - Uygulama ve motor SemVer kullanır (`0.x` ilk yayına kadar). Şema sürümü ayrıdır (`schema_version`).
 - `CHANGELOG.md` "Keep a Changelog" biçimindedir.
-- Etiketler: `engine-vX.Y.Z`, `app-vX.Y.Z`.
+- Etiketler: `engine-vX.Y.Z`, `app-vX.Y.Z`.  2026-12-16 öncesindeki etiketler geriye dönük eklenmiştir.
 
 ## Ortamlar
 - `dev`: yerel, `--dev --no-encrypt` (komutlar `CLAUDE.md` > Komutlar).

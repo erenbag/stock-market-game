@@ -19,7 +19,7 @@ Phase 2: price engine ([PR #2](https://github.com/erenbag/stock-market-game/pull
 - One-year genesis history and candles.
 - Schema v1 output files and the `genesis` / `advance` CLI.
 
-## [0.1.0] - 2026-12-15
+## [engine-v0.1.0, app-v0.1.0] - 2026-12-15
 
 Phase 1: setup ([PR #1](https://github.com/erenbag/stock-market-game/pull/1)).
 
@@ -29,3 +29,7 @@ Phase 1: setup ([PR #1](https://github.com/erenbag/stock-market-game/pull/1)).
 - i18n via ARB files.
 - `scripts/sync_config.py` (generates app config from `config/game.json`, `--check` mode).
 - CI workflow (`.github/workflows/ci.yml`).
+
+[Unreleased]: https://github.com/erenbag/stock-market-game/compare/engine-v0.2.0...HEAD
+[engine-v0.2.0]: https://github.com/erenbag/stock-market-game/compare/engine-v0.1.0...engine-v0.2.0
+[engine-v0.1.0, app-v0.1.0]: https://github.com/erenbag/stock-market-game/releases/tag/engine-v0.1.0

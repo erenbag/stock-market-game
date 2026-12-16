@@ -21,7 +21,7 @@ Oyun adı geçicidir (`borsa-oyunu`); ad ve açık kararlar yalnızca `config/ga
   `docs/superpowers/plans/` altına yaz ve onay iste. Onaysız ürün kodu yazma.
 - Her faz ayrı dalda/worktree'de (`phase-N-<ad>`); faz sonunda çalışan, denenebilir bir şey olur.
 - Faz sonunda: kod incelemesi, doğrulama (testlerin çıktısıyla), dalı bitirme.
-- Yöntem (Kanban, en çok 2 iş "Yapılıyor"da, kısa dal + PR, sürümleme): `docs/surec.md`.
+- Yöntem: Kanban, test-önce, kısa dal + PR; ayrıntı `docs/surec.md`.
 - Kapsam kuralı: yeni fikir koda girmez, `idea` etiketiyle backlog'a yazılır; faza almayı kullanıcı seçer.
 - Test-önce kanıtı: her iş başarısız testle başlar; görev raporuna RED çıktısı (başarısız test) konur.
 - Bir iş "Bitti" sayılmadan önce `docs/surec.md` > Bitti tanımı maddeleri tek tek doğrulanır.
