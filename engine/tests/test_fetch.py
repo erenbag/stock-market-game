@@ -4,6 +4,7 @@ import http.server
 import shutil
 import threading
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -75,6 +76,11 @@ def do_fetch(url: str, out: Path, *extra: str) -> int:
         ["fetch", "--base-url", url, "--out", str(out), "--public-key", PUB, "--dev", *extra],
         env={},
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch):
+    monkeypatch.setattr("market_engine.fetch._sleep", lambda _s: None)
 
 
 @pytest.fixture(scope="module")
@@ -254,6 +260,7 @@ def _files(out: Path) -> dict[str, bytes]:
     return {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()}
 
 
+@pytest.mark.slow
 def test_fetch_advance_chain_equals_direct_chain(tmp_path):
     direct = tmp_path / "direct"
     direct.mkdir()
@@ -275,6 +282,7 @@ def test_fetch_advance_chain_equals_direct_chain(tmp_path):
     assert _files(chain / "out") == _files(direct / "out")
 
 
+@pytest.mark.slow
 def test_published_ahead_of_state_still_advances(tmp_path):
     # publish got ahead of the saved state (state commit lost): fetch -> advance succeeds
     base = tmp_path / "b"
@@ -292,6 +300,7 @@ def test_published_ahead_of_state_still_advances(tmp_path):
     assert _files(base / "out") == _files(ahead)
 
 
+@pytest.mark.slow
 def test_tampered_publication_never_reaches_advance(tmp_path):
     # invariant: write_outputs signs whatever ticks are on disk, so the only supported flow
     # is fetch (verify) -> advance; a failed fetch leaves no out dir for advance to use
@@ -336,3 +345,144 @@ def test_non_ascii_digit_tick_path_is_rejected(site):
 
     assert _allowed_path("ticks/123.json.gz")
     assert not _allowed_path("ticks/\u0661\u0662.json.gz")
+
+
+def _counting():
+    class C(_Quiet):
+        log: ClassVar[list[str]] = []
+
+        def do_GET(self):
+            type(self).log.append(self.path)
+            super().do_GET()
+
+    return C
+
+
+def test_404_is_requested_exactly_once(site, tmp_path):
+    next(site.glob("ticks/*.json.gz")).unlink()
+    C = _counting()
+    with _Site(site, C) as s:
+        assert do_fetch(s.url, tmp_path / "got") == 3
+    assert C.log.count("/ticks/" + "x") == 0
+    missing = [p for p in C.log if p.startswith("/ticks/")]
+    assert len(missing) == len(set(missing))  # no path requested twice
+
+
+def test_integrity_error_is_not_retried(site, tmp_path):
+    (site / "news.json").write_bytes(b"[]")
+    C = _counting()
+    with _Site(site, C) as s:
+        assert do_fetch(s.url, tmp_path / "got") == 3
+    assert C.log.count("/news.json") == 1
+
+
+def test_redirect_is_refused_not_retried(site, tmp_path):
+    class Redir(_Quiet):
+        hits = 0
+
+        def do_GET(self):
+            type(self).hits += 1
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.end_headers()
+
+    with _Site(site, Redir) as s:
+        assert do_fetch(s.url, tmp_path / "got") == 3
+    assert Redir.hits == 1
+    assert not (tmp_path / "got").exists()
+
+
+def test_truncated_body_is_retried_then_succeeds(site, tmp_path):
+    class Trunc(_Quiet):
+        seen = 0
+
+        def do_GET(self):
+            type(self).seen += 1
+            if type(self).seen == 1:
+                self.send_response(200)
+                self.send_header("Content-Length", "1000")
+                self.end_headers()
+                self.wfile.write(b"short")
+                self.close_connection = True
+                return
+            super().do_GET()
+
+    with _Site(site, Trunc) as s:
+        fetch_site(s.url, tmp_path / "got", PUB, allow_http=True, sleep=lambda _: None)
+    assert (tmp_path / "got" / "manifest.json").is_file()
+
+
+def test_truncated_body_exhausted_exits_3_without_leftovers(site, tmp_path):
+    class Trunc(_Quiet):
+        seen = 0
+
+        def do_GET(self):
+            type(self).seen += 1
+            self.send_response(200)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b"short")
+            self.close_connection = True
+
+    with _Site(site, Trunc) as s:
+        assert do_fetch(s.url, tmp_path / "got") == 3
+    assert Trunc.seen == 3
+    assert [p for p in tmp_path.iterdir() if p.name != "site"] == []
+
+
+def test_retry_on_429_and_408(site, tmp_path):
+    for status in (429, 408):
+
+        class Once(_Quiet):
+            seen = 0
+            code = status
+
+            def do_GET(self):
+                type(self).seen += 1
+                if type(self).seen == 1:
+                    self.send_error(type(self).code)
+                    return
+                super().do_GET()
+
+        out = tmp_path / f"got{status}"
+        with _Site(site, Once) as s:
+            fetch_site(s.url, out, PUB, allow_http=True, sleep=lambda _: None)
+        assert (out / "manifest.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/?x=1",
+        "https://example.com/#frag",
+        "https://user:pw@example.com/",
+        "https://@example.com/",
+    ],
+)
+def test_url_with_query_fragment_or_userinfo_rejected(url, tmp_path):
+    with pytest.raises(UsageError):
+        fetch_site(url, tmp_path / "x", PUB)
+
+
+def test_rename_failure_is_fetch_error(site, tmp_path, monkeypatch):
+    def boom(self, target):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(Path, "rename", boom)
+    with _Site(site) as s, pytest.raises(FetchError):
+        fetch_site(s.url, tmp_path / "got", PUB, allow_http=True)
+    assert [p for p in tmp_path.iterdir() if p.name != "site"] == []
+
+
+def test_base_url_defaults_to_config(site, tmp_path, monkeypatch):
+    import types
+
+    from market_engine import cli
+
+    with _Site(site) as s:
+        monkeypatch.setattr(cli, "load_config", lambda: types.SimpleNamespace(data_base_url=s.url))
+        code = main(
+            ["fetch", "--out", str(tmp_path / "got"), "--public-key", PUB, "--dev"], env={}
+        )
+    assert code == 0
+    assert (tmp_path / "got" / "manifest.json").is_file()

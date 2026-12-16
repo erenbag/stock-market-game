@@ -112,7 +112,7 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("--out", required=True, type=Path, help="published directory")
     v.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
     f = sub.add_parser("fetch", help="download and verify the previously published site")
-    f.add_argument("--base-url", required=True, help="published site address (https)")
+    f.add_argument("--base-url", help="published site address (default: config)")
     f.add_argument("--out", required=True, type=Path, help="empty or missing target directory")
     f.add_argument("--public-key", help="base64 Ed25519 public key (default: config)")
     f.add_argument("--dev", action="store_true", help="allow http://127.0.0.1")
@@ -222,7 +222,7 @@ def _verify(args: argparse.Namespace) -> int:
 
 def _fetch(args: argparse.Namespace) -> int:
     public = args.public_key or load_config().data_public_key
-    manifest = fetch_site(args.base_url, args.out, public, allow_http=args.dev)
+    manifest = fetch_site(args.base_url or load_config().data_base_url, args.out, public, allow_http=args.dev)
     print(f"ok: {len(manifest['files'])} files fetched and verified")
     return EXIT_OK
 
