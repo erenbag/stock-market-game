@@ -9,6 +9,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 Phase 2b: process, quality and security docs.
 
 ### Added
+- Operations runbook for the publish pipeline (`docs/runbook.md`).
 - Process doc (Kanban, test-first, Definition of Ready/Done), requirements, architecture with ADRs, data model draft.
 - Test strategy, property tests (hypothesis) and a coverage gate of 96%.
 - Security policy, threat model and MASVS checklist; Dependabot.
