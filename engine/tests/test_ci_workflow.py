@@ -46,3 +46,11 @@ def test_pip_cache_keyed_on_engine_pyproject():
 def test_flutter_cache_enabled():
     ws = _with("app", "subosito/flutter-action")
     assert ws and all(w["cache"] is True for w in ws)
+
+
+def test_checkouts_do_not_persist_credentials():
+    checkouts = [
+        s for job in load()["jobs"].values() for s in job["steps"]
+        if str(s.get("uses", "")).startswith("actions/checkout@")
+    ]
+    assert checkouts and all(s.get("with", {}).get("persist-credentials") is False for s in checkouts)
