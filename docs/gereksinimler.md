@@ -29,22 +29,22 @@ Kaynak: Sürümler (al-sat, komisyon). Faz 5.
 - Verilen: eldeki hisse. Olduğunda: SAT. O zaman: gelirden komisyon ayrıca (satışta ayrı) kesilir; alt sınır yoktur.
 - Verilen: tüm tutarlar kuruş tamsayısıdır. Olduğunda: komisyon kuruş altı çıkar. O zaman: yarım yukarı yuvarlanır, en çok 2 ondalık gösterilir.
 - Verilen: işlem sırasında uygulama kapanır ya da AL'a iki kez dokunulur. Olduğunda: uygulama yeniden açılır. O zaman: işlem ya tamamen vardır ya hiç yoktur; çift dokunuş istemci emir kimliğiyle tek işlem olur (tek atomik SQLite işlemi).
-- Verilen: nakitten fazla tutarlı AL. Olduğunda: onay penceresi. O zaman: işlem reddedilir ve neden gösterilir (oyun hamleyi engellemez ama olmayan parayla alınamaz).
+- Verilen: nakitten fazla tutarlı AL. Olduğunda: onay penceresi. O zaman: işlem reddedilir ve neden gösterilir (olmayan para harcanamaz; "korkutur ama engellemez" uyarılar içindir).
 
 ### FR-05 Zarar kes
 Kaynak: Sürümler (zarar kes), Seviye 2. Faz 5.
 - Verilen: 10 adet hisse ve 40,00 TL tetiği olan emir. Olduğunda: tick fiyatı 39,50 TL'ye düşer. O zaman: 10 adet 39,50 TL'den satılır (piyasa emri, kayma olabilir) ve komisyon kesilir.
-- Verilen: uygulama kapalıyken fiyat tetiğin altına inmiş. Olduğunda: uygulama açılır. O zaman: emir geriye dönük, tetiklendiği tick'in fiyatından uygulanır ve "Sen yokken" özetinde görünür.
+- Verilen: uygulama kapalıyken fiyat tetiğin altına inmiş. Olduğunda: uygulama açılır. O zaman: emir geriye dönük, tetiklendiği tick'in fiyatından uygulanır ve "Sen yokken" özetinde görünür. Uyarı: kapalılık yayımlanan pencereden uzunsa tetik anı fiyatı bulunmayabilir ([açık soru 9](#açık-sorular)).
 
 ### FR-06 Fonlar
-Kaynak: Sürümler (fonlar). Faz 2 (NAV), 5 (işlem).
+Kaynak: Sürümler (fonlar), Kararlar #7 (6 ondalık pay). Faz 2 (NAV), 5 (işlem).
 - Verilen: sektör fonu ve 2 bağımsız fon (para piyasası tipi ve daha oynak olanı). Olduğunda: motor günde bir NAV üretir. O zaman: sektör fonu üyelerini izler, para piyasası fonu düşmez, risk değeri 1-7 aralığındadır.
 - Verilen: fon alımı. Olduğunda: 100,00 TL'lik AL. O zaman: pay günlük NAV'dan, 6 ondalığa kesirli alınır; komisyon hisselerle aynıdır (binde 1, alış ve satışta ayrı).
 
 ### FR-07 Temettü
 Kaynak: Sürümler (temettü). Faz 2 (olay), 5 (ödeme).
-- Verilen: temettü dağıtan şirket ve ex-tarihten önce alınmış hisse. Olduğunda: ödeme günü gelir. O zaman: adet × temettü nakde yazılır; ex-tarihte fiyat temettü kadar düşer.
-- Verilen: temettü uygulama kapalıyken ödenmiş. Olduğunda: uygulama açılır. O zaman: kaçırılan ödeme de işlenir, tek kez.
+- Verilen: temettü dağıtan şirket ve ex anında elde 10 adet hisse. Olduğunda: ex anı gelir. O zaman: hak, hak kullanım (ex) anında eldeki adede göredir; adet × temettü o anda nakde yazılır (motorda ayrı ödeme günü yoktur) ve fiyat temettü kadar düşer.
+- Verilen: ex anı uygulama kapalıyken geçmiş. Olduğunda: uygulama açılır. O zaman: kaçırılan temettü, ex anındaki adetle işlenir, tek kez.
 
 ### FR-08 Portföy
 Kaynak: Ekranlar (hisse ekranı, Portföy). Faz 5.
@@ -58,7 +58,7 @@ Kaynak: Sürümler (haberler), Piyasa ve fiyat. Faz 2 (üretim), 6 (gösterim).
 
 ### FR-10 Sinyaller 10'da 7
 Kaynak: İlke (sinyaller her zaman tutmaz). Faz 2 (oran), 6 (gösterim).
-- Verilen: uzun bir haber akışı. Olduğunda: sinyallerin sonucu ölçülür. O zaman: doğru oranı yaklaşık 7/10'dur (`signal_accuracy` = 0,7).
+- Verilen: uzun bir haber akışı. Olduğunda: sinyallerin sonucu ölçülür. O zaman: ≥ 1000 sinyalde doğru oranı 0,65-0,75 aralığındadır (`signal_accuracy` = 0,7; plan 2.5; `test_news.py::test_signal_accuracy`).
 
 ### FR-11 Dersler ve tuzaklar
 Kaynak: Dersler, seviye ve ofis. Faz 6.
@@ -100,8 +100,8 @@ Kaynak: Teknik yapı (sürekli çalışma). Faz 2.
 
 ### FR-19 Yayın hattı
 Kaynak: Teknik yapı (yayın). Faz 3.
-- Verilen: zamanlanmış çalışma. Olduğunda: günde birkaç kez tetiklenir. O zaman: sonraki 12 sa fiyat ve haber dosyaları ücretsiz barındırmaya yüklenir ve şifreli durum repoya yazılır; uygulama güncellemesi gerekmez.
-- Verilen: yayın durmuş. Olduğunda: manifest bayatlar. O zaman: izleme uyarı verir.
+- Verilen: zamanlanmış çalışma. Olduğunda: günde birkaç kez tetiklenir. O zaman: (Actions her 6 sa'te, cron `17 */6 * * *`) sonraki 12 sa fiyat ve haber dosyaları ücretsiz barındırmaya yüklenir ve şifreli durum repoya yazılır; uygulama güncellemesi gerekmez.
+- Verilen: yayın durmuş. Olduğunda: manifestin `generated_at_ms` değeri 8 sa'ten eski olur. O zaman: izleme kırmızı alarm verir (plan 3.1, 3.4).
 
 ## İşlevsel olmayan gereksinimler
 
@@ -120,7 +120,7 @@ Kaynak: Teknik yapı (yayın). Faz 3.
 | NFR-11 | Yön | Yalnızca dikey; yatay zorlamada dikey kalır | Karar |
 | NFR-12 | Desteklenen en eski Android | Flutter varsayılanı `flutter.minSdkVersion` (`app/android/app/build.gradle.kts`; Flutter 3.50.3 için API 24, Android 7.0) | Mevcut ayar, onay bekliyor |
 | NFR-13 | Para doğruluğu | Kuruş tamsayı, en çok 2 ondalık; kuruş altı yarım yukarı | Karar |
-| NFR-14 | Gizli bilgi | Tohum, anahtar, Firebase/imza dosyaları commit edilmez | Karar (`CLAUDE.md`) |
+| NFR-14 | Gizli bilgi | Tohum, anahtar, imza dosyaları ve Supabase servis anahtarı commit edilmez | Karar (`CLAUDE.md`; Supabase: [ADR-0008](adr/0008-supabase-instead-of-firebase.md)) |
 
 Ölçüm yöntemleri NFR-01, 02, 04, 09 için Faz 4 planında yazılır; ölçülmeden NFR kapatılmaz.
 
@@ -183,12 +183,10 @@ Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 3. **Gecikme toleransı (NFR-05):** ≥ 6 sa öneri. Pencere 12 sa ve her çalışma yeniler (`plan.md`); 6 sa hedefinin tanımı (en kötü çalıştırma boşluğu mu?) onaylanmalı.
 4. **Desteklenen en eski Android (NFR-12):** şimdilik Flutter varsayılanı (`flutter.minSdkVersion`); bilinçli bir karar verilmedi.
 5. **Erişilebilirlik (NFR-09):** %200 yazı ölçeği hedefi öneri; ekran okuyucu ve kontrast oranı kapsamı belirsiz.
-6. **Yetersiz nakit (FR-04):** `tasarim.md` yetersiz bakiyede davranışı yazmıyor; reddetme önerildi.
-7. **AL ekranında risk göstergesi ve büyük alımda "Emin misin?" (`tasarim.md` > öneri):** karar değil; eşik değeri yok. FR'ye alınmadı.
-8. **"Sen yokken" özetinin kapsamı ve 2 dakikalık turun içeriği (`tasarim.md` > öneri):** FR-15 yalnızca asgari davranışı yazar.
-9. **Seviye atlama şartları ve unvanlar (FR-12):** issue #20'de karar bekliyor.
-10. **Zarar kes tetiği kapalıyken (FR-05):** "geriye dönük" uygulama kararı var, ama tetik anındaki fiyatın dosyada bulunma süresi (pencere 2 gün) uzun bir kapalılıkta yetmeyebilir; sınır davranışı Faz 5 planında yazılmalı.
-11. **Sinyalin tanımı (FR-10):** neyin "sinyal" sayıldığı (haberin yön ipucu mu, ayrı bir gösterge mi) Faz 6 planında netleşmeli.
-12. **Firebase mi Supabase mı:** `tasarim.md` Firebase önerir, plan Faz 7'de Supabase kullanır; FR-13/14 sağlayıcıdan bağımsız yazıldı.
+6. **AL ekranında risk göstergesi ve büyük alımda "Emin misin?" (`tasarim.md` > öneri):** karar değil; eşik değeri yok. FR'ye alınmadı.
+7. **"Sen yokken" özetinin kapsamı ve 2 dakikalık turun içeriği (`tasarim.md` > öneri):** FR-15 yalnızca asgari davranışı yazar.
+8. **Seviye atlama şartları ve unvanlar (FR-12):** issue #20'de karar bekliyor.
+9. **Zarar kes tetiği kapalıyken (FR-05):** "geriye dönük" uygulama kararı var, ama tetik anındaki fiyatın dosyada bulunma süresi (pencere 2 gün) uzun bir kapalılıkta yetmeyebilir; sınır davranışı Faz 5 planında yazılmalı.
+10. **Sinyalin tanımı (FR-10):** neyin "sinyal" sayıldığı (haberin yön ipucu mu, ayrı bir gösterge mi) Faz 6 planında netleşmeli.
 
 2. aşama özellikleri (kaldıraç, açığa satış, halka arz, opsiyon, fiyat etkisi, bulmaca, lig, bildirimler) bu dokümanın kapsamı dışındadır; fiyat etkisi için motor yapısı hazırdır (`test_simulator.py::test_no_impact_equals_default`, `::test_constant_impact_raises_prices`).
