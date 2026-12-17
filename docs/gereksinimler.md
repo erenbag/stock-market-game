@@ -110,7 +110,7 @@ Kaynak: Teknik yapı (yayın). Faz 3.
 | NFR-01 | Monitöre geçiş süresi | ≤ 0,5 sn | Karar (`tasarim.md`) |
 | NFR-02 | Uygulama açılışı (orta segment Android) | ≤ 3 sn | Öneri |
 | NFR-03 | İnternetsiz çalışma | Son veriyle tüm yerel özellikler çalışır | Karar (Faz 4) |
-| NFR-04 | İlk indirme boyutu | ≤ 2 MB (1 yıllık geçmiş dahil) | Öneri |
+| NFR-04 | İlk indirme boyutu | ≤ 2 MB (1 yıllık geçmiş dahil); ölçülen 815 KiB (2026-12-17) | Öneri |
 | NFR-05 | Yayın hattı gecikme toleransı | ≥ 6 sa (pencere 12 sa, her çalışmada yenilenir) | Öneri |
 | NFR-06 | Determinizm | Aynı tohum ve girdi aynı çıktı; bölünmüş ve tek seferlik ilerleme aynı | Karar |
 | NFR-07 | Kişisel veri en az | Misafir anonim; hesapta yalnızca giriş kimliği ve ilerleme | Karar |
@@ -162,7 +162,7 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 | NFR-01 | 4 (#28) | — |
 | NFR-02 | 4 | — |
 | NFR-03 | 4 (#30) | — |
-| NFR-04 | 3-4 | — |
+| NFR-04 | 3-4 | Canlıda ölçüldü (`fetch`, 2026-12-17): 12 dosya, 834.648 bayt; uygulama tarafı Faz 4 |
 | NFR-05 | 3 (#22, #25) | — |
 | NFR-06 | 2 | `test_golden.py::test_golden_genesis_and_first_window`, `test_rng.py::test_golden_values`, `test_simulator.py::test_split_advance_equals_single`, `::test_mixed_step_deterministic_and_split_invariant`, `test_cli.py::test_split_advance_equals_single_advance`, `test_publish.py::test_publish_bytes_deterministic`, `test_state.py::test_resume_equals_uninterrupted`; çapraz işletim sistemi: #11 |
 | NFR-07 | 7 (#43, #46) | `test_state.py::test_state_stores_fingerprint_not_seed` (yalnız motor tarafı) |
@@ -179,7 +179,7 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 
 1. **Uygulama açılış süresi (NFR-02):** ≤ 3 sn hedefi karar değil; "orta segment" cihaz tanımı yok. Referans cihaz ve ölçüm yöntemi Faz 4 planında belirlenmeli.
-2. **İlk indirme boyutu (NFR-04):** ≤ 2 MB hedefi öneri; 1 yıllık geçmişin gzip boyutu Faz 3'te ölçülmeli (canlıya almada, birleştirmeden sonra ölçülecek; sayı henüz yok) (APK boyutu bu sayıya dahil mi, ayrı mı?).
+2. **İlk indirme boyutu (NFR-04):** ≤ 2 MB hedefi öneri; canlıya almada ölçüldü: 1 yıllık geçmiş ve 3 tick penceresiyle 834.648 bayt (815 KiB; en büyüğü `candles/1m.json.gz` 292 KiB) (APK boyutu bu sayıya dahil mi, ayrı mı?).
 3. **Gecikme toleransı (NFR-05):** ≥ 6 sa öneri. Pencere 12 sa ve her çalışma yeniler (`plan.md`); 6 sa hedefinin tanımı (en kötü çalıştırma boşluğu mu?) onaylanmalı.
 4. **Desteklenen en eski Android (NFR-12):** şimdilik Flutter varsayılanı (`flutter.minSdkVersion`); bilinçli bir karar verilmedi.
 5. **Erişilebilirlik (NFR-09):** %200 yazı ölçeği hedefi öneri; ekran okuyucu ve kontrast oranı kapsamı belirsiz.

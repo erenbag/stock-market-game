@@ -124,9 +124,42 @@ def test_engine_commands_parse_with_the_real_cli(path):
 @pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
 def test_deploy_before_state_commit(path):
     wf = load(path)
-    assert step_index(wf, is_deploy) < step_index(wf, is_state_commit)
-    commit = steps(wf)[step_index(wf, is_state_commit)]
-    assert commit.get("if") == "success()"
+    all_steps = steps(wf)
+    commit_at = step_index(wf, is_state_commit)
+    deploys = [i for i, s in enumerate(all_steps) if is_deploy(s)]
+    assert deploys and all(i < commit_at for i in deploys)
+    assert all_steps[commit_at].get("if") == "success()"
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_deploy_retries_once_after_a_pause(path):
+    # actions/deploy-pages#451: right after upload-pages-artifact in the same
+    # job, deploy-pages can intermittently find no "github-pages" artifact.
+    all_steps = steps(load(path))
+    deploys = [i for i, s in enumerate(all_steps) if is_deploy(s)]
+    assert len(deploys) == 2
+    first, retry = (all_steps[i] for i in deploys)
+    assert first["id"] == "deployment"
+    assert first.get("continue-on-error") is True
+    assert "if" not in first
+    failed = "steps.deployment.outcome == 'failure'"
+    assert retry["id"] == "deployment-retry"
+    assert retry.get("if") == failed
+    assert "continue-on-error" not in retry
+    assert retry["uses"] == first["uses"]
+    pauses = all_steps[deploys[0] + 1 : deploys[1]]
+    assert len(pauses) == 1
+    assert pauses[0].get("if") == failed
+    assert re.fullmatch(r"sleep \d+", pauses[0]["run"].strip())
+    assert 10 <= int(pauses[0]["run"].split()[1]) <= 60
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_environment_url_falls_back_to_the_retry(path):
+    env = next(j["environment"] for j in load(path)["jobs"].values() if "environment" in j)
+    assert env["url"] == (
+        "${{ steps.deployment-retry.outputs.page_url || steps.deployment.outputs.page_url }}"
+    )
 
 
 @pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
