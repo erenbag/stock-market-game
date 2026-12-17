@@ -1,0 +1,93 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import 'data/market_repository.dart';
+import 'data/market_snapshot.dart';
+import 'data/market_source.dart';
+import 'domain/market_playback.dart';
+
+enum MarketStatus { loading, live, stale, empty }
+
+/// Owns the current market snapshot and keeps it fresh: loads the cache on
+/// start, refreshes right after, when the app returns to the foreground and
+/// every [refreshEvery].
+class MarketController extends ChangeNotifier with WidgetsBindingObserver {
+  MarketController({
+    required MarketSource source,
+    this.refreshEvery = const Duration(minutes: 30),
+  }) : _source = source; // ignore: prefer_initializing_formals
+
+  final MarketSource _source;
+  final Duration refreshEvery;
+
+  MarketSnapshot? _snapshot;
+  MarketPlayback? _playback;
+  int? _lastRefresh;
+  bool _settled = false;
+  bool _disposed = false;
+  Timer? _timer;
+
+  MarketSnapshot? get snapshot => _snapshot;
+  MarketPlayback? get playback => _playback;
+
+  /// Server time (ms) of the last successful refresh; null before the first.
+  int? get lastRefresh => _lastRefresh;
+
+  /// Server-estimated "now" in epoch ms.
+  int nowMs() => _source.clock.nowMs();
+
+  MarketStatus get status {
+    final playback = _playback;
+    if (playback == null) {
+      return _settled ? MarketStatus.empty : MarketStatus.loading;
+    }
+    return playback.status(nowMs()) == PlaybackStatus.stale
+        ? MarketStatus.stale
+        : MarketStatus.live;
+  }
+
+  Future<void> start() async {
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
+    _setSnapshot(await _source.loadCached());
+    await refreshNow();
+  }
+
+  Future<void> refreshNow() async {
+    final result = await _source.refresh();
+    if (_disposed) return;
+    if (result.status == RefreshStatus.updated) {
+      final fresh = await _source.loadCached();
+      if (_disposed) return;
+      if (fresh != null) _snapshot = fresh;
+      _lastRefresh = nowMs();
+    } else if (result.status == RefreshStatus.unchanged) {
+      _lastRefresh = nowMs();
+    }
+    _settled = true;
+    _setSnapshot(_snapshot);
+  }
+
+  void _setSnapshot(MarketSnapshot? snapshot) {
+    if (_disposed) return;
+    if (!identical(snapshot, _snapshot) || _playback == null) {
+      _snapshot = snapshot;
+      _playback = snapshot == null ? null : MarketPlayback(snapshot);
+    }
+    notifyListeners();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(refreshNow());
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+}

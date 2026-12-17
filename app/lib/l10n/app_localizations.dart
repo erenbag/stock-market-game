@@ -100,6 +100,102 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Kurgusal borsada oynayarak öğren'**
   String get appTagline;
+
+  /// No description provided for @officeLevelChip.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviye 1 · Stajyer · Ev masası'**
+  String get officeLevelChip;
+
+  /// No description provided for @officeMonitorLabel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Monitör'**
+  String get officeMonitorLabel;
+
+  /// No description provided for @tabOffice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ofis'**
+  String get tabOffice;
+
+  /// No description provided for @tabLearn.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eğitim'**
+  String get tabLearn;
+
+  /// No description provided for @tabProfile.
+  ///
+  /// In tr, this message translates to:
+  /// **'Profil'**
+  String get tabProfile;
+
+  /// No description provided for @learnComingSoon.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dersler yakında'**
+  String get learnComingSoon;
+
+  /// No description provided for @profileTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Profil'**
+  String get profileTitle;
+
+  /// No description provided for @monitorBack.
+  ///
+  /// In tr, this message translates to:
+  /// **'← Ofis'**
+  String get monitorBack;
+
+  /// No description provided for @monitorCash.
+  ///
+  /// In tr, this message translates to:
+  /// **'Nakit'**
+  String get monitorCash;
+
+  /// No description provided for @monitorTabMarket.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa'**
+  String get monitorTabMarket;
+
+  /// No description provided for @monitorTabNews.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haber'**
+  String get monitorTabNews;
+
+  /// No description provided for @monitorTabPortfolio.
+  ///
+  /// In tr, this message translates to:
+  /// **'Portföy'**
+  String get monitorTabPortfolio;
+
+  /// No description provided for @marketPlaceholder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa listesi hazırlanıyor'**
+  String get marketPlaceholder;
+
+  /// No description provided for @newsComingSoon.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haberler yakında'**
+  String get newsComingSoon;
+
+  /// No description provided for @portfolioTotalValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Toplam değer'**
+  String get portfolioTotalValue;
+
+  /// No description provided for @portfolioEmpty.
+  ///
+  /// In tr, this message translates to:
+  /// **'Henüz hissen yok. Piyasa sekmesinden bir hisseye bakabilirsin.'**
+  String get portfolioEmpty;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,20 @@
 {
   "@@locale": "en",
-  "appTagline": "Learn by playing a fictional stock market"
+  "appTagline": "Learn by playing a fictional stock market",
+  "officeLevelChip": "Level 1 · Intern · Home desk",
+  "officeMonitorLabel": "Monitor",
+  "tabOffice": "Office",
+  "tabLearn": "Learn",
+  "tabProfile": "Profile",
+  "learnComingSoon": "Lessons coming soon",
+  "profileTitle": "Profile",
+  "monitorBack": "← Office",
+  "monitorCash": "Cash",
+  "monitorTabMarket": "Market",
+  "monitorTabNews": "News",
+  "monitorTabPortfolio": "Portfolio",
+  "marketPlaceholder": "Market list is being prepared",
+  "newsComingSoon": "News coming soon",
+  "portfolioTotalValue": "Total value",
+  "portfolioEmpty": "You don't own any stocks yet. Browse the Market tab to look at one."
 }

@@ -18,6 +18,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/game_config.g.dart';
 import 'market_snapshot.dart';
+import 'market_source.dart';
 import 'schema.dart';
 import 'server_clock.dart';
 import 'site_verifier.dart';
@@ -53,7 +54,7 @@ class _FetchException implements Exception {
 const String _manifestName = 'manifest.json';
 const String _sigName = 'manifest.sig';
 
-class MarketRepository {
+class MarketRepository implements MarketSource {
   MarketRepository({
     required http.Client client,
     required Directory cacheDir,
@@ -82,6 +83,7 @@ class MarketRepository {
   final http.Client _client;
   final Directory _root;
   final SiteVerifier _verifier;
+  @override
   final ServerClock clock;
   final String _userAgent;
   final Duration _timeout;
@@ -102,6 +104,7 @@ class MarketRepository {
 
   /// The verified cached snapshot, or null when there is none or it is
   /// damaged. Never throws.
+  @override
   Future<MarketSnapshot?> loadCached() async {
     try {
       _restoreClock();
@@ -207,6 +210,7 @@ class MarketRepository {
   /// Fetches the manifest and updates the cache. Never throws.
   ///
   /// Overlapping calls share one run (single flight).
+  @override
   Future<RefreshResult> refresh() {
     final running = _inFlight;
     if (running != null) return running;

@@ -2,16 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:stockgame/main.dart';
+import 'package:stockgame/market_controller.dart';
+
+import 'ui/app_shell_test.dart' show FakeSource;
 
 void main() {
-  testWidgets('shows game name and tagline in English', (tester) async {
-    await tester.pumpWidget(const StockGameApp(locale: Locale('en')));
+  testWidgets('opens on the office in English', (tester) async {
+    final controller = MarketController(source: FakeSource());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+        StockGameApp(controller: controller, locale: const Locale('en')));
     await tester.pumpAndSettle();
 
-    expect(find.text('borsa-oyunu'), findsOneWidget);
-    expect(find.text('Learn by playing a fictional stock market'), findsOneWidget);
+    expect(find.text('Level 1 · Intern · Home desk'), findsOneWidget);
 
-    final context = tester.element(find.byType(Scaffold));
+    final context = tester.element(find.byType(Scaffold).first);
     expect(Localizations.localeOf(context), const Locale('en'));
   });
 }

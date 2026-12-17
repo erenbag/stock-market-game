@@ -1,6 +1,22 @@
 {
   "@@locale": "tr",
   "appTagline": "Kurgusal borsada oynayarak öğren",
+  "officeLevelChip": "Seviye 1 · Stajyer · Ev masası",
+  "officeMonitorLabel": "Monitör",
+  "tabOffice": "Ofis",
+  "tabLearn": "Eğitim",
+  "tabProfile": "Profil",
+  "learnComingSoon": "Dersler yakında",
+  "profileTitle": "Profil",
+  "monitorBack": "← Ofis",
+  "monitorCash": "Nakit",
+  "monitorTabMarket": "Piyasa",
+  "monitorTabNews": "Haber",
+  "monitorTabPortfolio": "Portföy",
+  "marketPlaceholder": "Piyasa listesi hazırlanıyor",
+  "newsComingSoon": "Haberler yakında",
+  "portfolioTotalValue": "Toplam değer",
+  "portfolioEmpty": "Henüz hissen yok. Piyasa sekmesinden bir hisseye bakabilirsin.",
   "@appTagline": {
     "description": "Short tagline shown under the game name on the home screen."
   }
