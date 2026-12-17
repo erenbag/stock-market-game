@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:stockgame/data/market_repository.dart';
-import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/server_clock.dart';
 import 'package:stockgame/data/site_verifier.dart';
 
@@ -243,11 +242,6 @@ void main() {
       File('${current().path}/$k').deleteSync();
       before = readTree(current());
       var chunks = 0;
-      overrides[k] = () {
-        // Never reached through MockClient's non-streaming handler; use a
-        // huge Content-Length-less body via a streamed response below.
-        throw StateError('replaced');
-      };
       final big = MockClient.streaming((req, body) async {
         final rel = req.url.path.substring('/data/'.length);
         if (rel == k) {
@@ -388,7 +382,61 @@ void main() {
     );
   });
 
-  test('MarketSnapshot type is exported', () {
-    expect(MarketSnapshot, isNotNull);
+  test('concurrent refresh calls are single-flight and leave a valid cache',
+      () async {
+    final gate = Completer<void>();
+    final k = (site.keys.where((k) => k.startsWith('ticks/')).toList()..sort())
+        .last;
+    final bytes = site[k]!;
+    overrides[k] = () async {
+      await gate.future;
+      return http.Response.bytes(bytes, 200);
+    };
+    final f1 = repo.refresh();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final f2 = repo.refresh();
+    gate.complete();
+    final results = await Future.wait([f1, f2]);
+    expect(results.map((r) => r.status),
+        everyElement(isNot(RefreshStatus.failed)));
+    expect(await repo.loadCached(), isNotNull);
+    expectSameTree(readTree(current()), site);
+  });
+
+  test('unchanged does not mask a damaged cache', () async {
+    await repo.refresh();
+    final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+    File('${current().path}/$k').deleteSync();
+    expect(await makeRepo().loadCached(), isNull);
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.updated, reason: r.reason);
+    expect(await repo.loadCached(), isNotNull);
+  });
+
+  test('timeout covers the whole request, not idle time between chunks',
+      () async {
+    final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+    await repo.refresh();
+    File('${current().path}/$k').deleteSync();
+    File('${current().path}/manifest.json')
+        .writeAsBytesSync([...site['manifest.json']!, 0x20]);
+    client = MockClient.streaming((req, body) async {
+      final rel = req.url.path.substring('/data/'.length);
+      if (rel == k) {
+        Stream<List<int>> drip() async* {
+          for (var i = 0; i < 1000; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            yield [0];
+          }
+        }
+
+        return http.StreamedResponse(drip(), 200);
+      }
+      return http.StreamedResponse(Stream.value(site[rel]!), 200,
+          headers: rel == 'manifest.json' ? {'date': dateHeader} : {});
+    });
+    repo = makeRepo(timeout: const Duration(milliseconds: 150));
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.failed);
   });
 }

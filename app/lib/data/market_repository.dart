@@ -104,23 +104,31 @@ class MarketRepository {
   /// damaged. Never throws.
   Future<MarketSnapshot?> loadCached() async {
     try {
-      _recoverPrevious();
       _restoreClock();
+      _recoverPrevious();
       if (!_current.existsSync()) return null;
-      final files = _readTree(_current);
-      final manifestBytes = files[_manifestName];
-      final sigBytes = files[_sigName];
-      if (manifestBytes == null || sigBytes == null) return null;
-      final manifest = await _verifier.verifyManifest(manifestBytes, sigBytes);
-      final data = <String, Uint8List>{
-        for (final e in files.entries)
-          if (e.key != _manifestName && e.key != _sigName) e.key: e.value,
-      };
-      _verifyAll(manifest, data);
-      return _parse(manifest, data);
+      return await _loadVerified(_current);
     } on Object {
       return null;
     }
+  }
+
+  /// Reads [dir] from disk and verifies signature, file set, hashes and
+  /// schema. Throws on any problem.
+  Future<MarketSnapshot> _loadVerified(Directory dir) async {
+    final files = _readTree(dir);
+    final manifestBytes = files[_manifestName];
+    final sigBytes = files[_sigName];
+    if (manifestBytes == null || sigBytes == null) {
+      throw IntegrityException('manifest or signature missing');
+    }
+    final manifest = await _verifier.verifyManifest(manifestBytes, sigBytes);
+    final data = <String, Uint8List>{
+      for (final e in files.entries)
+        if (e.key != _manifestName && e.key != _sigName) e.key: e.value,
+    };
+    _verifyAll(manifest, data);
+    return _parse(manifest, data);
   }
 
   void _verifyAll(Manifest manifest, Map<String, Uint8List> data) {
@@ -197,7 +205,19 @@ class MarketRepository {
   // ---------------------------------------------------------------- refresh
 
   /// Fetches the manifest and updates the cache. Never throws.
-  Future<RefreshResult> refresh() async {
+  ///
+  /// Overlapping calls share one run (single flight).
+  Future<RefreshResult> refresh() {
+    final running = _inFlight;
+    if (running != null) return running;
+    final run = _refresh().whenComplete(() => _inFlight = null);
+    _inFlight = run;
+    return run;
+  }
+
+  Future<RefreshResult>? _inFlight;
+
+  Future<RefreshResult> _refresh() async {
     Directory? staging;
     try {
       _root.createSync(recursive: true);
@@ -218,7 +238,8 @@ class MarketRepository {
       if (cachedManifest.existsSync() &&
           cachedSig.existsSync() &&
           _same(cachedManifest.readAsBytesSync(), manifestBytes) &&
-          _same(cachedSig.readAsBytesSync(), sigRes.bytes)) {
+          _same(cachedSig.readAsBytesSync(), sigRes.bytes) &&
+          await _currentIsValid()) {
         _persistClock();
         return RefreshResult.unchanged;
       }
@@ -236,10 +257,11 @@ class MarketRepository {
         data[path] = bytes;
         _write(staging, path, bytes);
       }
-      _verifyAll(manifest, data);
-      _parse(manifest, data); // schema check before anything is accepted
       _write(staging, _manifestName, manifestBytes);
       _write(staging, _sigName, sigRes.bytes);
+      // Never trust the in-memory map for what gets swapped in: verify what is
+      // actually on disk (signature, set, hashes, schema).
+      await _loadVerified(staging);
 
       _swap(staging);
       staging = null;
@@ -255,6 +277,15 @@ class MarketRepository {
       } on Object {
         // The next refresh removes it.
       }
+    }
+  }
+
+  Future<bool> _currentIsValid() async {
+    try {
+      await _loadVerified(_current);
+      return true;
+    } on Object {
+      return false;
     }
   }
 
@@ -279,6 +310,11 @@ class MarketRepository {
   }
 
   void _write(Directory dir, String rel, Uint8List bytes) {
+    // The staging root is created once; if it vanished (a concurrent cleanup)
+    // fail instead of silently recreating a partial directory.
+    if (!dir.existsSync()) {
+      throw _FetchException('staging directory disappeared');
+    }
     final file = File('${dir.path}${Platform.pathSeparator}$rel');
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(bytes, flush: true);
@@ -287,7 +323,15 @@ class MarketRepository {
   void _swap(Directory staging) {
     if (_previous.existsSync()) _previous.deleteSync(recursive: true);
     if (_current.existsSync()) _current.renameSync(_previous.path);
-    staging.renameSync(_current.path);
+    try {
+      staging.renameSync(_current.path);
+    } on Object {
+      // Roll back so the last good set stays in place.
+      if (!_current.existsSync() && _previous.existsSync()) {
+        _previous.renameSync(_current.path);
+      }
+      rethrow;
+    }
     if (_previous.existsSync()) {
       try {
         _previous.deleteSync(recursive: true);
@@ -313,7 +357,13 @@ class MarketRepository {
 
   // ------------------------------------------------------------------- http
 
-  Future<_Fetched> _get(String path) async {
+  /// One deadline for the whole request (headers and body).
+  Future<_Fetched> _get(String path) {
+    final deadline = Stopwatch()..start();
+    return _getWithin(path, deadline).timeout(_timeout);
+  }
+
+  Future<_Fetched> _getWithin(String path, Stopwatch deadline) async {
     final url = _baseUrl.resolve(path);
     if (url.scheme != 'https' ||
         url.host != _baseUrl.host ||
@@ -323,7 +373,7 @@ class MarketRepository {
     final request = http.Request('GET', url)
       ..followRedirects = false
       ..headers['User-Agent'] = _userAgent;
-    final response = await _client.send(request).timeout(_timeout);
+    final response = await _client.send(request);
     final status = response.statusCode;
     if (status != 200) {
       // Drain so the connection can be released; ignore the body.
@@ -339,7 +389,10 @@ class MarketRepository {
       throw _FetchException('response too large for $path');
     }
     final builder = BytesBuilder(copy: false);
-    await for (final chunk in response.stream.timeout(_timeout)) {
+    await for (final chunk in response.stream) {
+      if (deadline.elapsed > _timeout) {
+        throw TimeoutException('request exceeded its deadline', _timeout);
+      }
       bytesDownloaded += chunk.length;
       if (builder.length + chunk.length > maxFileBytes) {
         throw _FetchException('response too large for $path');
