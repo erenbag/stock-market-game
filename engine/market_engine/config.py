@@ -18,6 +18,7 @@ class GameConfig:
     tick_seconds: int
     window_hours: int
     signal_accuracy: float
+    market_day_start_utc_hour: int  # 0-23; 21 == 00:00 Istanbul (UTC+3, no DST)
     data_base_url: str
     data_public_key: str  # base64 of the 32-byte Ed25519 public key
 
@@ -55,6 +56,9 @@ def _check_publishing(data: dict) -> None:
     url = data.get("data_base_url")
     if isinstance(url, str) and not (url.startswith("https://") and url.endswith("/")):
         raise ValueError("config key data_base_url must start with https:// and end with /")
+    hour = data.get("market_day_start_utc_hour")
+    if isinstance(hour, int) and not isinstance(hour, bool) and not 0 <= hour <= 23:
+        raise ValueError("config key market_day_start_utc_hour must be 0-23")
     key = data.get("data_public_key")
     if isinstance(key, str):
         try:

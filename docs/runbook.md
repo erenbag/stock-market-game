@@ -213,6 +213,10 @@ Belirti: `advance` durumu çözemiyor (GCM doğrulaması, çıkış 3) ya da dos
 - Her secret/anahtar değişikliğinden sonra: `fetch`, `check` ve bir `publish` çalışması.
 - Her olaydan sonra: issue'ya neyin kırıldığı, ne yapıldığı ve bu sayfada eksik/yanlış bir şey varsa düzeltme (PR).
 
+## 13.1 Piyasa günü sınırı değişirse (piyasa sıfırlama)
+
+`config/game.json` > `market_day_start_utc_hour` (21 = Türkiye 00:00) günlük mumların ve fon NAV anının hizasını belirler. Değeri değiştirmek (ya da bu hizayı değiştiren bir motor sürümü yayımlamak) yayımlanmış günlük mumları ve `funds.json` anlarını tutarsız bırakır: yeni `genesis` (piyasa sıfırlama) gerekir. Oyuncular varsa portföy ve işlem kayıtları da yeni piyasayla uyuşmaz; bu yüzden değeri yalnızca oyuncu yokken değiştir. Adımlar 14. bölümdeki gibidir: `genesis.yml` (`confirm=GENESIS-FORCE`, `force=true`), sonra `check` ve `drill`.
+
 ## 14. İlk canlıya alma (go-live)
 
 Sıra: secret'lar (6) -> config PR'ı `main`'e merge -> aşağıdaki adımlar.

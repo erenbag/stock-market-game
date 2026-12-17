@@ -5,12 +5,20 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from market_engine.config import load_config
 from market_engine.model import CompanyState, price_kurus
 from market_engine.rng import Rng
 from market_engine.universe import Company
 
 HOUR_MS = 3_600_000
 DAY_MS = 24 * HOUR_MS
+# Market day starts at this offset into the UTC day (config; 21:00 UTC == 00:00 Istanbul).
+MARKET_DAY_OFFSET_MS = load_config().market_day_start_utc_hour * HOUR_MS
+
+
+def market_day_start_ms(t_ms: int) -> int:
+    """Start of the market day containing t_ms."""
+    return t_ms - (t_ms - MARKET_DAY_OFFSET_MS) % DAY_MS
 EPOCH_MONDAY_MS = 345_600_000  # 1970-01-05 00:00 UTC, a Monday
 
 

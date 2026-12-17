@@ -18,6 +18,7 @@ VALID = {
     "tick_seconds": 10,
     "window_hours": 12,
     "signal_accuracy": 0.7,
+    "market_day_start_utc_hour": 21,
     "data_base_url": "https://erenbag.github.io/stock-market-game/",
     "data_public_key": PLACEHOLDER_KEY,
 }
@@ -38,6 +39,7 @@ def test_load_config_reads_repo_defaults():
     assert cfg.tick_seconds == 10
     assert cfg.window_hours == 12
     assert cfg.signal_accuracy == 0.7
+    assert cfg.market_day_start_utc_hour == 21
 
 
 def test_load_config_rejects_missing_key(tmp_path):
@@ -130,3 +132,15 @@ def test_data_base_url_must_be_https_with_trailing_slash(tmp_path, url):
 def test_data_public_key_must_be_32_bytes_base64(tmp_path, key):
     with pytest.raises(ValueError, match="data_public_key"):
         load_config(_write(tmp_path, {**VALID, "data_public_key": key}))
+
+
+@pytest.mark.parametrize("bad", [-1, 24, 100, 21.0, "21", True, None])
+def test_load_config_rejects_bad_market_day_start_hour(tmp_path, bad):
+    with pytest.raises(ValueError, match="market_day_start_utc_hour"):
+        load_config(_write(tmp_path, {**VALID, "market_day_start_utc_hour": bad}))
+
+
+@pytest.mark.parametrize("ok", [0, 21, 23])
+def test_load_config_accepts_market_day_start_hour_bounds(tmp_path, ok):
+    cfg = load_config(_write(tmp_path, {**VALID, "market_day_start_utc_hour": ok}))
+    assert cfg.market_day_start_utc_hour == ok
