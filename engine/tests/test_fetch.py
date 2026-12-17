@@ -217,12 +217,14 @@ def test_http_requires_dev(site, tmp_path):
         fetch_site("http://example.com/", tmp_path / "x", PUB, allow_http=True)
 
 
-def test_default_public_key_placeholder_exits_2(site, tmp_path):
+def test_default_public_key_is_the_configured_one(site, tmp_path):
+    # the configured (real) key is used by default; the test site is signed with
+    # another key, so fetch fails as an integrity error
     with _Site(site) as s:
         code = main(
             ["fetch", "--base-url", s.url, "--out", str(tmp_path / "got"), "--dev"], env={}
         )
-    assert code == 2
+    assert code == 3
 
 
 def test_manifest_with_bad_path_is_not_requested(site, tmp_path):

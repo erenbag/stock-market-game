@@ -377,9 +377,10 @@ def test_cli_verify_detects_tampering(tmp_path):
 
 
 def test_cli_verify_defaults_to_configured_public_key(tmp_path):
-    # the configured key is the all-zero placeholder: refused as a configuration error
+    # the configured (real) key is used by default; the test output is signed with
+    # another key, so verification fails as an integrity error
     assert genesis(tmp_path) == 0
-    assert main(["verify", "--out", str(tmp_path / "out")]) == 2
+    assert main(["verify", "--out", str(tmp_path / "out")]) == 3
 
 
 def test_cli_verify_garbage_public_key_exits_2(tmp_path):
