@@ -60,4 +60,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get portfolioEmpty =>
       'You don\'t own any stocks yet. Browse the Market tab to look at one.';
+
+  @override
+  String changeUp(String percent) {
+    return 'up $percent';
+  }
+
+  @override
+  String changeDown(String percent) {
+    return 'down $percent';
+  }
+
+  @override
+  String get changeFlat => 'no change';
+
+  @override
+  String get changeUnavailable => 'change unknown';
+
+  @override
+  String get priceUnavailable => 'no price';
 }

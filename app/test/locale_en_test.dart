@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
 
-import 'ui/app_shell_test.dart' show FakeSource;
+import 'support/fake_market_source.dart';
 
 void main() {
   testWidgets('opens on the office in English', (tester) async {

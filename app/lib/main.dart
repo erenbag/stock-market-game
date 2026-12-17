@@ -14,6 +14,7 @@ import 'data/site_verifier.dart';
 import 'l10n/app_localizations.dart';
 import 'market_controller.dart';
 import 'ui/app_shell.dart';
+import 'ui/stock/stock_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -61,6 +62,18 @@ class StockGameApp extends StatelessWidget {
           ...GlobalMaterialLocalizations.delegates,
         ],
         home: const AppShell(),
+        onGenerateRoute: (settings) {
+          if (settings.name == StockScreen.routeName) {
+            final id = settings.arguments;
+            if (id is String) {
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => StockScreen(companyId: id),
+              );
+            }
+          }
+          return null;
+        },
       ),
     );
   }

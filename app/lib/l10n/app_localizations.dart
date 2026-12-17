@@ -196,6 +196,36 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Henüz hissen yok. Piyasa sekmesinden bir hisseye bakabilirsin.'**
   String get portfolioEmpty;
+
+  /// No description provided for @changeUp.
+  ///
+  /// In tr, this message translates to:
+  /// **'yükseliş {percent}'**
+  String changeUp(String percent);
+
+  /// No description provided for @changeDown.
+  ///
+  /// In tr, this message translates to:
+  /// **'düşüş {percent}'**
+  String changeDown(String percent);
+
+  /// No description provided for @changeFlat.
+  ///
+  /// In tr, this message translates to:
+  /// **'değişim yok'**
+  String get changeFlat;
+
+  /// No description provided for @changeUnavailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'değişim bilinmiyor'**
+  String get changeUnavailable;
+
+  /// No description provided for @priceUnavailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'fiyat yok'**
+  String get priceUnavailable;
 }
 
 class _AppLocalizationsDelegate

@@ -17,6 +17,13 @@
   "newsComingSoon": "Haberler yakında",
   "portfolioTotalValue": "Toplam değer",
   "portfolioEmpty": "Henüz hissen yok. Piyasa sekmesinden bir hisseye bakabilirsin.",
+  "changeUp": "yükseliş {percent}",
+  "@changeUp": {"placeholders": {"percent": {"type": "String"}}},
+  "changeDown": "düşüş {percent}",
+  "@changeDown": {"placeholders": {"percent": {"type": "String"}}},
+  "changeFlat": "değişim yok",
+  "changeUnavailable": "değişim bilinmiyor",
+  "priceUnavailable": "fiyat yok",
   "@appTagline": {
     "description": "Short tagline shown under the game name on the home screen."
   }

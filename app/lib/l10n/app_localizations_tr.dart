@@ -60,4 +60,23 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get portfolioEmpty =>
       'Henüz hissen yok. Piyasa sekmesinden bir hisseye bakabilirsin.';
+
+  @override
+  String changeUp(String percent) {
+    return 'yükseliş $percent';
+  }
+
+  @override
+  String changeDown(String percent) {
+    return 'düşüş $percent';
+  }
+
+  @override
+  String get changeFlat => 'değişim yok';
+
+  @override
+  String get changeUnavailable => 'değişim bilinmiyor';
+
+  @override
+  String get priceUnavailable => 'fiyat yok';
 }
