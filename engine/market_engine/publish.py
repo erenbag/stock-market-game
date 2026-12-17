@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import gzip
+import hashlib
 import io
 import json
 import os
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from market_engine.corporate import DAY_MS, DividendEvent, EarningsReport
 from market_engine.funds import FundNav
 from market_engine.history import Candle, Genesis, aggregate, merge_candles, trim
 from market_engine.model import price_kurus
 from market_engine.news import HOUR_MS, NewsEvent
+from market_engine.signing import IntegrityError, parse_public_key, sign, verify
 from market_engine.simulator import MarketState, Simulator
 from market_engine.universe import Universe
 
@@ -239,6 +246,17 @@ def tick_path(start_ms: int) -> str:
     return f"ticks/{start_ms}.json.gz"
 
 
+def tick_bytes(universe: Universe, w: TickWindow) -> bytes:
+    """The exact published bytes of a tick window file."""
+    doc = {
+        "start_ms": w.start_ms,
+        "step_ms": w.step_ms,
+        "companies": [c.id for c in universe.companies],
+        "prices": w.prices,
+    }
+    return gzip_bytes(canonical_json(doc))
+
+
 def _tick_files(out_dir: Path) -> dict[int, Path]:
     """Tick window files (``ticks/<digits>.json.gz``) by start time."""
     ticks_dir = Path(out_dir) / "ticks"
@@ -257,8 +275,10 @@ def clear_ticks(out_dir: Path) -> None:
         p.unlink()
 
 
+MANIFEST = "manifest.json"
+SIGNATURE = "manifest.sig"
 PUBLIC_FILES = (
-    "manifest.json",
+    MANIFEST,
     "universe.json",
     "candles/1m.json.gz",
     "candles/1h.json.gz",
@@ -276,18 +296,18 @@ def write_outputs(
     windows: list[TickWindow],
     now_ms: int,
     tick_seconds: int,
+    signing_key: Ed25519PrivateKey | None = None,
 ) -> list[str]:
-    """Write all public files; returns the published files (sorted relative paths)."""
+    """Write all public files; returns the published files (sorted relative paths).
+
+    Order: data files, then ``manifest.json`` (with the SHA-256 of every other file),
+    then ``manifest.sig``. Without ``signing_key`` (dev only) no signature is written
+    and a stale one is removed.
+    """
     out_dir = Path(out_dir)
     data.trim(now_ms)
     for w in windows:
-        doc = {
-            "start_ms": w.start_ms,
-            "step_ms": w.step_ms,
-            "companies": [c.id for c in universe.companies],
-            "prices": w.prices,
-        }
-        _write(out_dir / tick_path(w.start_ms), gzip_bytes(canonical_json(doc)))
+        _write(out_dir / tick_path(w.start_ms), tick_bytes(universe, w))
 
     (out_dir / "ticks").mkdir(parents=True, exist_ok=True)
     listed: list[dict] = []
@@ -298,12 +318,6 @@ def write_outputs(
             p.unlink()
     listed.sort(key=lambda w: w["start_ms"])
 
-    manifest = {
-        "schema_version": SCHEMA_VERSION,
-        "generated_at_ms": now_ms,
-        "tick_seconds": tick_seconds,
-        "windows": listed,
-    }
     _write(out_dir / "universe.json", canonical_json(universe_doc(universe)))
     for name, _ in _INTERVALS:
         _write(
@@ -316,9 +330,25 @@ def write_outputs(
         canonical_json({"earnings": data.earnings, "dividends": data.dividends}),
     )
     _write(out_dir / "funds.json", canonical_json(data.funds))
+    data_files = sorted(
+        [*(f for f in PUBLIC_FILES if f != MANIFEST), *(w["path"] for w in listed)]
+    )
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at_ms": now_ms,
+        "tick_seconds": tick_seconds,
+        "windows": listed,
+        "files": {f: hashlib.sha256((out_dir / f).read_bytes()).hexdigest() for f in data_files},
+    }
     # manifest last: a reader that sees it can trust the files it lists
-    _write(out_dir / "manifest.json", canonical_json(manifest))
-    return sorted([*PUBLIC_FILES, *(w["path"] for w in listed)])
+    manifest_bytes = canonical_json(manifest)
+    _write(out_dir / MANIFEST, manifest_bytes)
+    if signing_key is None:
+        (out_dir / SIGNATURE).unlink(missing_ok=True)
+        return sorted([*data_files, MANIFEST])
+    sig = base64.b64encode(sign(manifest_bytes, signing_key))
+    _write(out_dir / SIGNATURE, sig)
+    return sorted([*data_files, MANIFEST, SIGNATURE])
 
 
 @dataclass(frozen=True)
@@ -356,3 +386,63 @@ def read_previous(out_dir: Path) -> Previous:
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise PublishError(f"previous output in {out_dir} is missing or unreadable: {exc}") from exc
     return Previous(data, manifest)  # type: ignore[arg-type]
+
+
+_TICK_RE = re.compile(r"ticks/[0-9]+\.json\.gz")
+_ALLOWED_FIXED = frozenset(f for f in PUBLIC_FILES if f != MANIFEST)
+
+
+def _allowed_path(rel: str) -> bool:
+    return rel in _ALLOWED_FIXED or _TICK_RE.fullmatch(rel) is not None
+
+
+def _has_symlink(out_dir: Path, rel: str) -> bool:
+    path = out_dir
+    for part in rel.split("/"):
+        path = path / part
+        if path.is_symlink():
+            return True
+    return False
+
+
+def verify_site(out_dir: Path, public_text: str) -> dict:
+    """Verify signature, per-file SHA-256 and the exact file set; returns the manifest."""
+    out_dir = Path(out_dir)
+    parse_public_key(public_text)  # configuration errors (UsageError) come first
+    try:
+        manifest_bytes = (out_dir / MANIFEST).read_bytes()
+        sig = base64.b64decode((out_dir / SIGNATURE).read_bytes().strip(), validate=True)
+    except FileNotFoundError as exc:
+        raise IntegrityError(f"{exc.filename} is missing") from exc
+    except (OSError, binascii.Error, ValueError) as exc:
+        raise IntegrityError("manifest or its signature is unreadable") from exc
+    verify(manifest_bytes, sig, public_text)
+    try:
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
+        files = manifest["files"]
+        if not isinstance(files, dict):
+            raise TypeError("files")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise IntegrityError("manifest has no valid files table") from exc
+    for rel, digest in files.items():
+        if not _allowed_path(rel) or _has_symlink(out_dir, rel):
+            raise IntegrityError(f"manifest lists an invalid path: {rel!r}")
+        try:
+            actual = hashlib.sha256((out_dir / rel).read_bytes()).hexdigest()
+        except OSError as exc:
+            raise IntegrityError(f"listed file {rel} is missing or unreadable") from exc
+        if actual != digest:
+            raise IntegrityError(f"file {rel} does not match its hash")
+    missing = _ALLOWED_FIXED - set(files)
+    try:
+        listed = {w["path"] for w in manifest.get("windows", [])}
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise IntegrityError("manifest has a malformed windows table") from exc
+    missing |= listed - set(files)
+    if missing:
+        raise IntegrityError(f"manifest does not list required files: {sorted(missing)}")
+    present = {p.relative_to(out_dir).as_posix() for p in out_dir.rglob("*") if p.is_file()}
+    extra = present - set(files) - {MANIFEST, SIGNATURE}
+    if extra:
+        raise IntegrityError(f"unlisted files present: {sorted(extra)}")
+    return manifest

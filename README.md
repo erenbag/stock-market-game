@@ -1,5 +1,7 @@
 # Stock Market Game (working title)
 
+![health](https://github.com/erenbag/stock-market-game/actions/workflows/health.yml/badge.svg)
+
 > The final game name will be chosen later and lives in one place: [`config/game.json`](config/game.json).
 
 **Learn how the stock market works by playing in a fully fictional one.**
@@ -71,6 +73,7 @@ All in Turkish except this file. Start with the design, then the process.
 | [`docs/test-stratejisi.md`](docs/test-stratejisi.md) | What is tested, where, when? |
 | [`docs/guvenlik.md`](docs/guvenlik.md), [`SECURITY.md`](SECURITY.md) | Threats, controls, how to report |
 | [`docs/surec.md`](docs/surec.md) | How do we work? (Ready/Done) |
+| [`docs/runbook.md`](docs/runbook.md) | The publish pipeline broke: what do I do? |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed per release? |
 
 ## Roadmap

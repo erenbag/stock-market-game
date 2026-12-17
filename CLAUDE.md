@@ -32,7 +32,7 @@ Ayrıntı ve tehdit modeli: `docs/guvenlik.md`; bildirim yolu: `SECURITY.md`.
 - Workflow'larda her `uses:` tam commit SHA'sına sabit (yorumda sürüm); `permissions` en az, `pull_request`'te secrets yok. Güncellemeyi Dependabot önerir.
 - Uygulamada yalnız `anon` anahtarı; `service_role`, tohum, `STATE_KEY` ve imza anahtarı asla commit edilmez.
 - Faz planına o fazın MASVS-L1 maddeleri (`docs/guvenlik.md`) kontrol listesi olarak girer.
-- Bilinen açık: yayın dosyalarında imza yok (Faz 3 işi, [#48](https://github.com/erenbag/stock-market-game/issues/48)).
+- Yayın hattı bozulursa: `docs/runbook.md` (olay, imza, kayıp secret, geri yükleme).
 
 ## Komutlar
 Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanılır; Flutter PATH'te değildir, tam yolla çağrılır.
@@ -41,14 +41,21 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - Lint: `engine/.venv/Scripts/python -m ruff check engine scripts`
 - Config'ten uygulamayı üret: `engine/.venv/Scripts/python scripts/sync_config.py` (CI'daki denetim: `--check`)
 - Uygulama (`app/` içinde): `/c/dev/flutter/bin/flutter pub get`, `/c/dev/flutter/bin/flutter analyze`, `/c/dev/flutter/bin/flutter test`
-- CI (`.github/workflows/ci.yml`) aynı komutları push ve pull request'te çalıştırır.
+- l10n denetimi (`app/` içinde): `/c/dev/flutter/bin/flutter gen-l10n` sonra `git add -N lib/l10n && git diff --exit-code` (üretilen dosyalar commit'li ve güncel olmalı)
+- CI (`.github/workflows/ci.yml`) aynı komutları `main`'e push'ta ve her pull request'te çalıştırır.
 - Motoru yerelde çalıştırma (deneme tohumu, şifresiz durum; `engine/out` ve `engine/state` git'e girmez; durum dosyası yayımlanan `--out` klasörünün içinde olamaz):
   `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine genesis --dev --no-encrypt --out engine/out --state engine/state/state.json --launch 2027-01-01T00:00:00Z`
   ardından `MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine advance --dev --no-encrypt --out engine/out --state engine/state/state.json --now 2027-01-01T06:30:00Z`
   (`--now` verilmezse şu anki UTC saati). Gerçekte `--dev --no-encrypt` yerine `STATE_KEY` (32 baytın base64'ü) verilir.
   `genesis` mevcut durum dosyasının üzerine yazmaz (`--force`); `--history-days N` geçmişi kısaltır (varsayılan 365).
-  Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor, `MARKET_SEED` durumun tohumuyla uyuşmuyor ya da `--out` durumun gerisinde.
+  Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor, `MARKET_SEED` durumun tohumuyla uyuşmuyor, `--out` durumun gerisinde, site erişilemez ya da imza/özet bozuk; 4 yayın bayat (`check`); 5 geri yükleme denemesi tutmadı (`drill`).
   Durum dosyası sürüm 2'dir (tohum parmak izi taşır); eski yerel durum için `genesis --force` yeniden çalıştırılır.
+- Yayın hattı komutları (imza anahtarı yalnız `advance`/`genesis` için; diğerleri açık anahtarı `config/game.json`'dan ya da `--public-key`'den alır, yerel `http://127.0.0.1` için `--dev`):
+  - `verify --out DIR`: yayın klasörünün imzası, dosya özetleri ve dosya kümesi.
+  - `fetch [--base-url URL] --out DIR`: canlı siteyi indirir, doğrular, boş klasöre yerleştirir.
+  - `check [--base-url URL] [--max-age-hours 8] [--now ISO] [--github-output FILE]`: yalnız manifest + imza; 8 saatten eskiyse 4; `generated_at_ms=N` yazar.
+  - `incident --healthy true|false --open-issues FILE [--generated-at-ms N]`: `incident` issue'su için karar (`open`/`comment N`/`close N...`/`none`); yalnız son hatadan sonra üretilmiş veri kapatır; `scripts/incident.sh` uygular.
+  - `drill --state ESKI_DURUM --site CANLI_SITE [--head-state SON_DURUM]`: son durum verilirse o zamana kadar yeniden üretilen durum onunla aynı olmalı; eski durumdan ortak tick pencerelerini bellekte yeniden üretip canlı dosyalarla bayt bayt karşılaştırır (yalnız tick); `MARKET_SEED` + `STATE_KEY` ister, imzalamaz ve dosya yazmaz.
 
 ## Durum
 - 2026-12-15: Repo düzeni, README, lisans, plan yazıldı. Açık sorular kararlaştırıldı (`docs/plan.md` > Kararlar).
@@ -59,3 +66,4 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
 - 2026-12-15: Faz 2 (fiyat motoru) `worktree-phase-2-engine` dalında tamamlandı: tohumlu, deterministik motor (sayaç tabanlı RNG, 20 şirket/5 sektör/7 fon, kesin OU fiyat modeli, haberler, bilanço ve temettü, fon NAV'ları), 1 yıllık geçmiş ve mumlar, şifreli durum ile kesintisiz devam, şema v1 dosyaları ve `genesis`/`advance` CLI. Yerelde 141 Python testi (50 tohum × 1 yıl ve altın test dahil) ve ruff temiz. Çıktı sözleşmesi ve Faz 3 notları: `docs/plan.md` > Çıktı dosyaları.
 - 2026-12-16: Faz 2b (süreç, kalite, güvenlik) `worktree-phase-2b-process` dalında: `docs/` altında süreç, gereksinimler, mimari+ADR, veri modeli (taslak), test stratejisi, güvenlik; kapsama eşiği, Dependabot ve sabitlenmiş Actions; ana plana faz kapıları ve risk kaydı eklendi.
 - Backlog GitHub'da: #3-#11 Faz 2'nin ertelenen motor işleri (#11 artık Faz 3'te), #12-#18 Faz 3'e devreden Faz 1 küçükleri, #19-#21 açık kararlar, #22-#46 faz ana işleri, #47 sıfır temettü hatası, #48 imzalı dosyalar, #49-#57 işletme işleri. Kanban panosu: https://github.com/users/erenbag/projects/2 (Backlog / Hazır / Yapılıyor ≤2 / İncelemede / Bitti).
+- 2026-12-17: Faz 3 (yayın hattı) `worktree-phase-3-pipeline` dalında tamamlandı: imzalı yayın hattı, fetch/verify/check/drill, 4 workflow, runbook ve secret betiği; 436 geçti / 1 atlandı, kapsama %98,19; secret'lar `github-pages` environment secret'ı olarak yüklendi. Birleştirmeden sonra: genesis, publish, check, drill, `engine-state` koruması (runbook 14).

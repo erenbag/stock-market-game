@@ -89,7 +89,8 @@ Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar
 
 | Dosya | İçerik | Güncellenme |
 | --- | --- | --- |
-| `manifest.json` | `schema_version` (1), `generated_at_ms`, `tick_seconds`, `windows`: `[{start_ms, end_ms, path}]` (başlangıca göre sıralı; bitişi son 2 günde olan pencereler) | her çalışma |
+| `manifest.json` | `schema_version` (1), `generated_at_ms`, `tick_seconds`, `windows`: `[{start_ms, end_ms, path}]` (başlangıca göre sıralı; bitişi son 2 günde olan pencereler), `files`: `{yol: sha256 hex}` (Faz 3) | her çalışma |
+| `manifest.sig` | `manifest.json`'un tam baytları üzerinde base64 Ed25519 imzası; açık anahtar `config/game.json` > `data_public_key` (Faz 3) | her çalışma |
 | `universe.json` | `sectors`, `companies` (`id`, `name`, `sector_id`, `shares_outstanding`, `dividend_yield`), `funds` (`id`, `name`, `kind`, `sector_id`, `risk`) | nadiren |
 | `ticks/<start_ms>.json.gz` | 6 saatlik pencere (00/06/12/18 UTC), 10 sn adım: `{start_ms, step_ms, companies: [id], prices: {id: [2160 kuruş]}}`. İndeks anlamı: `prices[id][i]` = `start_ms + i·step_ms` anındaki fiyat; pencerenin bitiş anındaki fiyat bir sonraki pencerenin 0. indeksidir | her çalışma |
 | `candles/1m.json.gz` | son 24 saat, 1 dk mumlar: `{id: [[t_ms, o, h, l, c]]}` | her çalışma |
@@ -207,14 +208,14 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Bitiş ölçütü:** dosyalar kendiliğinden yenileniyor: Actions 6 saatte bir çalışıyor, barındırmadaki `manifest.json` güncelleniyor, durum repoya şifreli yazılıyor.
 **Test yaklaşımı:** CLI uçtan uca testi (geçici klasörde iki ardışık `advance`, çakışan ticklerin eşitliği); workflow `workflow_dispatch` ile elle tetiklenip çıktı URL'den indirilerek doğrulanır; durum dosyasının şifresiz açılamadığı test edilir.
 
-- 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını korumalı `main`'e değil, korumasız `engine-state` dalına commit'le (`[skip ci]`, 60 gün kuralını da karşılar); Pages içeriği ayrıca dağıtılır ([#22](https://github.com/erenbag/stock-market-game/issues/22)).
-- 3.2 Barındırmaya yükleme (GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
-- 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş.
-- 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at_ms` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
-- 3.5 Yayınlanan dosyaları imzala, uygulamada doğrula ([#48](https://github.com/erenbag/stock-market-game/issues/48)).
-- 3.6 Başarısız yayın çalışmasında otomatik issue ([#49](https://github.com/erenbag/stock-market-game/issues/49)).
-- 3.7 Durum dosyası yedeği ve geri yükleme denemesi ([#50](https://github.com/erenbag/stock-market-game/issues/50)).
-- 3.8 Runbook: "yayın durdu, ne yaparım" ([#51](https://github.com/erenbag/stock-market-game/issues/51)).
+- ✅ 3.1 `publish.yml`: `schedule: cron "17 */6 * * *"` + `workflow_dispatch`; secrets `MARKET_SEED`, `STATE_KEY`; motoru çalıştır; şifreli `state/engine.state.enc` dosyasını korumalı `main`'e değil, korumasız `engine-state` dalına commit'le (`[skip ci]`, 60 gün kuralını da karşılar); Pages içeriği ayrıca dağıtılır ([#22](https://github.com/erenbag/stock-market-game/issues/22)).
+- ✅ 3.2 Barındırmaya yükleme (GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
+- 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş. ✅ Workflow hazır; ilk gerçek çalıştırma canlıya almada (birleştirme sonrası, açık).
+- ✅ 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at_ms` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
+- ✅ 3.5 Yayınlanan dosyaları imzala, uygulamada doğrula: motor tarafı ✅; uygulama tarafı Faz 4 ([#48](https://github.com/erenbag/stock-market-game/issues/48)).
+- ✅ 3.6 Başarısız yayın çalışmasında otomatik issue ([#49](https://github.com/erenbag/stock-market-game/issues/49)).
+- ✅ 3.7 Durum dosyası yedeği ve geri yükleme denemesi ([#50](https://github.com/erenbag/stock-market-game/issues/50)).
+- ✅ 3.8 Runbook: "yayın durdu, ne yaparım" ([#51](https://github.com/erenbag/stock-market-game/issues/51)).
 - Supabase duraklatma önlemi Faz 7'dedir (7.5, [#54](https://github.com/erenbag/stock-market-game/issues/54)).
 
 **Gereksinimler:** FR-19; NFR-04, 05, 06, 14. **Güvenlik:** `guvenlik.md` > Depo ve CI (Faz 3), STRIDE satırları Actions, durum, yayın dosyaları. **Yayın/işletme:** `publish.yml` her 6 saatte çalışır; izleme 3.4 + 3.6; geri yükleme 3.7; olay yönetimi 3.8.

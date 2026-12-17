@@ -1,0 +1,60 @@
+# Freshness check every 2 hours: the published manifest must be correctly signed
+# and at most 8 hours old (python -m market_engine check; exit 4 stale,
+# 3 unreachable or bad signature). A failure opens a single `incident` issue or
+# comments on the open one; a healthy run closes it once the data was generated
+# after the incident's last failure. Uses no secret values. The `incident`
+# concurrency group (shared with the publish incident job) serialises issue edits.
+name: Health
+
+on:
+  schedule:
+    - cron: "47 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # the incident issue only
+    concurrency:
+      group: incident
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install engine
+        run: pip install -e ./engine
+      - name: Check freshness of the published data
+        id: check
+        run: python -m market_engine check --github-output "$GITHUB_OUTPUT"
+      - name: Open or update the incident issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash scripts/incident.sh false "Health check failed: the published data is stale, unreachable or wrongly signed."
+      - name: Close the incident issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GENERATED_AT_MS: ${{ steps.check.outputs.generated_at_ms }}
+        run: |
+          bash scripts/incident.sh true "Health check passed: the published data is fresh and correctly signed."

@@ -18,6 +18,25 @@ Phase 2b: process, quality and security docs.
 - GitHub Actions pinned to commit SHAs, with least-privilege permissions and concurrency groups.
 - Repository settings: branch protection on `main`, CodeQL and private vulnerability reporting enabled.
 
+## [engine-v0.3.0] - 2026-12-17
+
+Phase 3: signed publish pipeline.
+
+### Added
+- Ed25519 signing of the manifest, per-file sha256 hashes (`manifest.files`) and a `verify` command.
+- Hardened `fetch` of the live site, `check` (freshness and signature) and automatic `incident` issues.
+- Restore drill (`drill`) that proves the `engine-state` backup restores byte for byte.
+- `publish`, `genesis`, `health` and `restore-drill` workflows.
+- `scripts/new_secrets.py` to generate and upload the secrets.
+- Operations runbook for the publish pipeline (`docs/runbook.md`), including the go-live procedure.
+- Config keys `data_base_url` and `data_public_key`.
+
+### Changed
+- CI carry-overs #11 and #15-#18 done.
+
+### Security
+- Small-order (weak) public keys are rejected.
+
 ## [engine-v0.2.0] - 2026-12-15
 
 Phase 2: price engine ([PR #2](https://github.com/erenbag/stock-market-game/pull/2)).

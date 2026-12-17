@@ -179,7 +179,7 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 
 1. **Uygulama açılış süresi (NFR-02):** ≤ 3 sn hedefi karar değil; "orta segment" cihaz tanımı yok. Referans cihaz ve ölçüm yöntemi Faz 4 planında belirlenmeli.
-2. **İlk indirme boyutu (NFR-04):** ≤ 2 MB hedefi öneri; 1 yıllık geçmişin gzip boyutu Faz 3'te ölçülmeli (APK boyutu bu sayıya dahil mi, ayrı mı?).
+2. **İlk indirme boyutu (NFR-04):** ≤ 2 MB hedefi öneri; 1 yıllık geçmişin gzip boyutu Faz 3'te ölçülmeli (canlıya almada, birleştirmeden sonra ölçülecek; sayı henüz yok) (APK boyutu bu sayıya dahil mi, ayrı mı?).
 3. **Gecikme toleransı (NFR-05):** ≥ 6 sa öneri. Pencere 12 sa ve her çalışma yeniler (`plan.md`); 6 sa hedefinin tanımı (en kötü çalıştırma boşluğu mu?) onaylanmalı.
 4. **Desteklenen en eski Android (NFR-12):** şimdilik Flutter varsayılanı (`flutter.minSdkVersion`); bilinçli bir karar verilmedi.
 5. **Erişilebilirlik (NFR-09):** %200 yazı ölçeği hedefi öneri; ekran okuyucu ve kontrast oranı kapsamı belirsiz.
