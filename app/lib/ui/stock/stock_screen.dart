@@ -100,9 +100,8 @@ class _StockScreenState extends State<StockScreen> {
         for (final x in snapshot?.universe.companies ?? const <Company>[]) {
           if (x.id == widget.companyId) company = x;
         }
-        if (company == null || snapshot == null || playback == null) {
-          return _notFound(l10n);
-        }
+        if (snapshot == null || playback == null) return _loading(l10n);
+        if (company == null) return _notFound(l10n);
         final now = c.nowMs();
         final price = playback.priceAt(company.id, now);
         final bp = playback.changeTodayBp(company.id, now);
@@ -259,6 +258,15 @@ class _StockScreenState extends State<StockScreen> {
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ),
+      );
+
+  // No snapshot yet (first download running or failed): neutral body.
+  Widget _loading(AppLocalizations l10n) => Scaffold(
+        appBar: AppBar(
+          leading: const BackButton(),
+          backgroundColor: AppColors.surface,
+        ),
+        body: Center(child: Text(l10n.stockLoading, style: AppText.body)),
       );
 
   Widget _notFound(AppLocalizations l10n) => Scaffold(

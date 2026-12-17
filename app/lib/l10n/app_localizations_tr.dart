@@ -153,4 +153,34 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get sectorHealth => 'Sağlık';
+
+  @override
+  String get learnBody =>
+      'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Şimdilik piyasayı izleyebilirsin.';
+
+  @override
+  String get profileLevelLabel => 'Seviye';
+
+  @override
+  String get profileLevelValue => '1 · Stajyer';
+
+  @override
+  String get profileLanguageLabel => 'Dil';
+
+  @override
+  String get profileLanguageValue => 'Türkçe';
+
+  @override
+  String get profileDataLabel => 'Veri';
+
+  @override
+  String get profileDataValue => 'Kurgusal piyasa · yatırım tavsiyesi değildir';
+
+  @override
+  String profileVersion(String version, String build) {
+    return 'Sürüm $version ($build)';
+  }
+
+  @override
+  String get stockLoading => 'Hisse yükleniyor…';
 }

@@ -46,5 +46,14 @@
   "sectorEnergy": "Energy",
   "sectorFood": "Food",
   "sectorTransport": "Transport",
-  "sectorHealth": "Health"
+  "sectorHealth": "Health",
+  "learnBody": "We are working on lessons that teach the stock market step by step. For now you can watch the market.",
+  "profileLevelLabel": "Level",
+  "profileLevelValue": "1 · Intern",
+  "profileLanguageLabel": "Language",
+  "profileLanguageValue": "English",
+  "profileDataLabel": "Data",
+  "profileDataValue": "Fictional market · not investment advice",
+  "profileVersion": "Version {version} ({build})",
+  "stockLoading": "Loading stock…"
 }

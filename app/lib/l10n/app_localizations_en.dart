@@ -154,4 +154,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectorHealth => 'Health';
+
+  @override
+  String get learnBody =>
+      'We are working on lessons that teach the stock market step by step. For now you can watch the market.';
+
+  @override
+  String get profileLevelLabel => 'Level';
+
+  @override
+  String get profileLevelValue => '1 · Intern';
+
+  @override
+  String get profileLanguageLabel => 'Language';
+
+  @override
+  String get profileLanguageValue => 'English';
+
+  @override
+  String get profileDataLabel => 'Data';
+
+  @override
+  String get profileDataValue => 'Fictional market · not investment advice';
+
+  @override
+  String profileVersion(String version, String build) {
+    return 'Version $version ($build)';
+  }
+
+  @override
+  String get stockLoading => 'Loading stock…';
 }

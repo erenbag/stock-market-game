@@ -49,6 +49,16 @@
   "sectorFood": "Gıda",
   "sectorTransport": "Ulaşım",
   "sectorHealth": "Sağlık",
+  "learnBody": "Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Şimdilik piyasayı izleyebilirsin.",
+  "profileLevelLabel": "Seviye",
+  "profileLevelValue": "1 · Stajyer",
+  "profileLanguageLabel": "Dil",
+  "profileLanguageValue": "Türkçe",
+  "profileDataLabel": "Veri",
+  "profileDataValue": "Kurgusal piyasa · yatırım tavsiyesi değildir",
+  "profileVersion": "Sürüm {version} ({build})",
+  "@profileVersion": {"placeholders": {"version": {"type": "String"}, "build": {"type": "String"}}},
+  "stockLoading": "Hisse yükleniyor…",
   "@appTagline": {
     "description": "Short tagline shown under the game name on the home screen."
   }

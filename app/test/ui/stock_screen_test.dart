@@ -193,6 +193,30 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
   });
 
+  testWidgets('no snapshot yet shows a loading body, not not-found',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = MarketController(source: FakeSource());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(AppScope(
+      controller: controller,
+      child: MaterialApp(
+        locale: const Locale('tr'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const StockScreen(companyId: 'A'),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('Hisse bulunamadı'), findsNothing);
+    expect(find.text('Hisse yükleniyor…'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+  });
+
   testWidgets('English strings', (tester) async {
     await _pump(tester, locale: const Locale('en'));
     expect(find.text('A · Technology'), findsOneWidget);

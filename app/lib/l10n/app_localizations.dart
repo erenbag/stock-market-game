@@ -364,6 +364,60 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Sağlık'**
   String get sectorHealth;
+
+  /// No description provided for @learnBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Şimdilik piyasayı izleyebilirsin.'**
+  String get learnBody;
+
+  /// No description provided for @profileLevelLabel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviye'**
+  String get profileLevelLabel;
+
+  /// No description provided for @profileLevelValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'1 · Stajyer'**
+  String get profileLevelValue;
+
+  /// No description provided for @profileLanguageLabel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dil'**
+  String get profileLanguageLabel;
+
+  /// No description provided for @profileLanguageValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Türkçe'**
+  String get profileLanguageValue;
+
+  /// No description provided for @profileDataLabel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Veri'**
+  String get profileDataLabel;
+
+  /// No description provided for @profileDataValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kurgusal piyasa · yatırım tavsiyesi değildir'**
+  String get profileDataValue;
+
+  /// No description provided for @profileVersion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sürüm {version} ({build})'**
+  String profileVersion(String version, String build);
+
+  /// No description provided for @stockLoading.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisse yükleniyor…'**
+  String get stockLoading;
 }
 
 class _AppLocalizationsDelegate

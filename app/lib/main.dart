@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_scope.dart';
+import 'app_version.dart';
 import 'config/game_config.g.dart';
 import 'data/market_repository.dart';
 import 'data/server_clock.dart';
@@ -21,7 +21,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final supportDir = await getApplicationSupportDirectory();
-  final info = await PackageInfo.fromPlatform();
+  final version = await loadAppVersion();
   // Exactly one MarketRepository for the whole app: its refresh() is
   // single-flight per instance, so a second instance would break that.
   final repository = MarketRepository(
@@ -29,7 +29,7 @@ Future<void> main() async {
     cacheDir: supportDir,
     verifier: SiteVerifier(GameConfig.dataPublicKey),
     clock: ServerClock(),
-    userAgent: 'stockgame/${info.version}',
+    userAgent: version.userAgent,
   );
   final controller = MarketController(source: repository);
   runApp(StockGameApp(controller: controller));

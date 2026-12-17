@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'education/education_placeholder.dart';
 import 'monitor/monitor_screen.dart';
 import 'office/office_screen.dart';
+import 'profile/profile_screen.dart';
 import 'theme.dart';
 
 class AppShell extends StatefulWidget {
@@ -25,8 +27,8 @@ class _AppShellState extends State<AppShell> {
           OfficeScreen(
             onOpenMonitor: () => Navigator.of(context).push(monitorRoute()),
           ),
-          _Placeholder(l10n.learnComingSoon),
-          _Placeholder(l10n.profileTitle),
+          const EducationPlaceholder(),
+          const ProfileScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -45,14 +47,4 @@ class _AppShellState extends State<AppShell> {
       ),
     );
   }
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      Center(child: Text(text, style: AppText.body));
 }

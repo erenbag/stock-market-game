@@ -69,11 +69,19 @@ class _MonitorScreenState extends State<MonitorScreen> {
                       child: Text(l10n.monitorBack,
                           style: const TextStyle(color: AppColors.accent)),
                     ),
-                    const Spacer(),
-                    Text(l10n.monitorCash, style: AppText.caption),
-                    const SizedBox(width: 8),
-                    Text(formatKurus(GameConfig.startingCash, locale),
-                        style: AppText.cash),
+                    // Wraps under large text instead of overflowing.
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          Text(l10n.monitorCash, style: AppText.caption),
+                          Text(formatKurus(GameConfig.startingCash, locale),
+                              style: AppText.cash),
+                        ],
+                      ),
+                    ),
                     const SizedBox(width: 8),
                   ],
                 ),

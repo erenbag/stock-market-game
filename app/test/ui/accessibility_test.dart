@@ -1,0 +1,139 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+import 'package:stockgame/main.dart';
+import 'package:stockgame/market_controller.dart';
+import 'package:stockgame/data/market_repository.dart';
+
+import '../support/fake_market_source.dart';
+import '../support/fixture_site.dart';
+import '../support/fixture_snapshot.dart';
+
+const _failed = RefreshResult.failed('offline');
+final _snap = fixtureSnapshot();
+final _end = _snap.manifest.windows.last.endMs;
+
+Future<MarketController> _pump(
+  WidgetTester tester, {
+  bool large = true,
+  bool withData = true,
+  bool stale = false,
+}) async {
+  PackageInfo.setMockInitialValues(
+      appName: 'stockgame',
+      packageName: 'io.github.erenbag.stockgame',
+      version: '0.2.0',
+      buildNumber: '2',
+      buildSignature: '');
+  await tester.binding.setSurfaceSize(const Size(360, 640));
+  tester.view.devicePixelRatio = 1.0;
+  tester.platformDispatcher.textScaleFactorTestValue = large ? 2.0 : 1.0;
+  addTearDown(() {
+    tester.binding.setSurfaceSize(null);
+    tester.view.resetDevicePixelRatio();
+    tester.platformDispatcher.clearAllTestValues();
+  });
+  final source = FakeSource(
+    cached: withData ? _snap : null,
+    results: [_failed],
+    deviceNowMs: () => stale ? _end + 5000 : FixtureSite.nowMs,
+  );
+  final c = MarketController(source: source);
+  addTearDown(c.dispose);
+  await tester.pumpWidget(StockGameApp(controller: c));
+  await c.start();
+  await tester.pumpAndSettle();
+  return c;
+}
+
+Future<void> _openMonitor(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Monitör'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _guidelines(WidgetTester tester) async {
+  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+}
+
+void main() {
+  for (final large in [true, false]) {
+    final tag = large ? '200%' : '100%';
+    group('accessibility $tag', () {
+      testWidgets('office', (tester) async {
+        final h = tester.ensureSemantics();
+        await _pump(tester, large: large);
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) await expectLater(tester, meetsGuideline(textContrastGuideline));
+        h.dispose();
+      });
+
+      for (final tab in ['Piyasa', 'Haber', 'Portföy']) {
+        testWidgets('monitor $tab', (tester) async {
+          final h = tester.ensureSemantics();
+          await _pump(tester, large: large);
+          await _openMonitor(tester);
+          await tester.tap(find.text(tab));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await _guidelines(tester);
+          if (!large) {
+            await expectLater(tester, meetsGuideline(textContrastGuideline));
+          }
+          h.dispose();
+        });
+      }
+
+      testWidgets('stock', (tester) async {
+        final h = tester.ensureSemantics();
+        await _pump(tester, large: large);
+        await _openMonitor(tester);
+        await tester.tap(find.byKey(
+            ValueKey('row-${_snap.universe.companies.first.id}')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) await expectLater(tester, meetsGuideline(textContrastGuideline));
+        h.dispose();
+      });
+
+      for (final tab in ['Eğitim', 'Profil']) {
+        testWidgets(tab, (tester) async {
+          final h = tester.ensureSemantics();
+          await _pump(tester, large: large);
+          await tester.tap(find.text(tab));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await _guidelines(tester);
+          if (!large) {
+            await expectLater(tester, meetsGuideline(textContrastGuideline));
+          }
+          h.dispose();
+        });
+      }
+
+      testWidgets('empty state', (tester) async {
+        final h = tester.ensureSemantics();
+        await _pump(tester, large: large, withData: false);
+        await _openMonitor(tester);
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) await expectLater(tester, meetsGuideline(textContrastGuideline));
+        h.dispose();
+      });
+
+      testWidgets('stale banner', (tester) async {
+        final h = tester.ensureSemantics();
+        await _pump(tester, large: large, stale: true);
+        await _openMonitor(tester);
+        expect(find.textContaining('Veri güncel değil'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) await expectLater(tester, meetsGuideline(textContrastGuideline));
+        h.dispose();
+      });
+    });
+  }
+}
