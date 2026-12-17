@@ -17,6 +17,7 @@
 - `ServerClock`, manifest yanıtının HTTP `Date` başlığından cihaz saati farkını bulur. "Şimdi" her yerde `ServerClock.now()`'dur.
 - `MarketPlayback` "şimdi"ye göre tick fiyatını, değişimi ve grafik serisini verir. Gelecek kayıtları gösterilmez, "şimdi"yi içeren mum tick'lerden yeniden kurulur (ADR-0006).
 - Durum yönetimi ek paket olmadan yapılır: `ChangeNotifier` + `ListenableBuilder`. Grafik `CustomPainter` ile çizilir, grafik kütüphanesi yok.
+- Piyasa günü herkes için aynıdır: Türkiye saatiyle 00:00 (21:00 UTC). Motor günlük mumları bu sınıra hizalar (Görev 0); uygulama "günlük değişim"i bir önceki piyasa gününün kapanışına göre gösterir. Cihazın saat dilimi gün sınırını değiştirmez (FR-01: herkes aynı şeyi görür).
 - Bu fazda yerel SQLite yok; portföy ve işlem Faz 5'te gelir.
 
 **Tech Stack:**
@@ -36,6 +37,7 @@
 
 - Fiyat telefonda üretilmez. Uygulama yalnızca dosyadaki tick, mum, haber ve fon değerlerini okur. İzin verilen tek hesap, tamamlanmış mumlardan ve tick'lerden "şimdi"ye kadar kısmi mum kurmaktır.
 - Para kuruş tamsayıdır (`int`). Ekranda `42,10` biçimi (tr) kullanılır. `double` yalnızca yüzde değişimin gösteriminde ve grafik ölçeğinde kullanılır.
+- Piyasa günü sınırı `config/game.json` > `market_day_start_utc_hour: 21` (Türkiye 00:00; Türkiye yaz saati uygulamaz). Günlük mum, günlük değişim ve fon NAV'ı bu sınırı kullanır; başka bir "gün" tanımı yazılmaz.
 - Bütün zamanlar UTC epoch ms'dir, ekranda yerel saat gösterilir. "Şimdi" = `ServerClock.now()`. Kodda `DateTime.now()` yalnız `ServerClock` içinde geçer.
 - Doğrulama kuralları motorla aynıdır (`engine/market_engine/signing.py`, `publish.py::verify_site`):
   - Ed25519 imza `manifest.json`'un ham baytları üzerindedir.
@@ -60,14 +62,36 @@
 1. **Cihaz saati yanlış ya da elle değiştirilmiş.** Beklenen: fiyat sunucu saatine göre seçilir, saat 2 saat ilerideyken de doğru tick gösterilir. `Date` başlığı yoksa ya da bozuksa fark 0 kabul edilir ve bu bir bayrakla işaretlenir. Görev 3 testleri sabitler.
 2. **Değiştirilmiş, yarım ya da Pages önbelleği yüzünden uyuşmayan indirme.** İmza yanlış, özet tutmuyor, dosya eksik ya da izin listesi dışı olabilir. Bu da 600 sn'lik CDN önbelleğinde olağandır. Beklenen: önbellek değişmez, önceki veriyle devam edilir, uygulama çökmez, bir sonraki denemede düzelir. Görev 2 ve 4 sabitler.
 3. **Uygulama uzun süre kapalı ya da veri penceresi bitmiş.** Beklenen: son fiyatta durulur, "veri güncel değil" bandı çıkar, grafik çizilir, gelecek gösterilmez. Hiç önbellek yokken ve internet de yokken anlaşılır bir boş durum gösterilir. Görev 4, 5 ve 9 sabitler.
-4. **Pencere sınırları.** Fiyat tam pencere başında, bitişinde (bir sonraki pencerenin 0. indeksi) ve iki pencere arasında doğru seçilir. Kısmi mum `h ≥ max(o,c)`, `l ≤ min(o,c)` kuralına uyar ve "şimdi"den sonraki tick'i içermez. Görev 5 sabitler.
+4. **Pencere ve gün sınırları.** Günlük değişim ve günlük mum gün sınırında (21:00 UTC) sıfırlanır; cihaz başka saat dilimindeyse de aynı değer görünür. Fiyat tam pencere başında, bitişinde (bir sonraki pencerenin 0. indeksi) ve iki pencere arasında doğru seçilir. Kısmi mum `h ≥ max(o,c)`, `l ≤ min(o,c)` kuralına uyar ve "şimdi"den sonraki tick'i içermez. Görev 5 sabitler.
 5. **Büyük yazı ve küçük ekran.** Beklenen: yazı ölçeği %200'de 360×640 dp ekranda hiçbir ekranda taşma yok; yükseliş ve düşüş renkten başka ▲▼ simgesiyle de belirtilir. Görev 11 sabitler.
 
 ---
 
 ## Görevler
 
-Sıra: önce veri ve oynatıcı (Görev 1–5, ekran tasarımına bağlı değil), sonra Figma'da ekran tasarımı ve onay (Görev 6), sonra ekranlar (Görev 7–11), en son ölçüm ve kapanış (Görev 12–13).
+Sıra: önce motorda piyasa günü (Görev 0, ayrı küçük PR; birleşince piyasa yeniden başlatılır), sonra veri ve oynatıcı (Görev 1–5, ekran tasarımına bağlı değil), sonra Figma'da ekran tasarımı ve onay (Görev 6), sonra ekranlar (Görev 7–11), en son ölçüm ve kapanış (Görev 12–13).
+
+### Task 0: Piyasa günü sınırı (motor, ayrı PR)
+
+**Neden:** Günlük mumlar 00:00 UTC'de (Türkiye 03:00), fon NAV'ı 21:00 UTC'de (Türkiye 00:00) başlıyor: motorda iki ayrı "gün" var. Mum grafikleri, günlük değişim ve temettü dersleri tek ve anlaşılır bir günlük açılış/kapanış ister.
+
+**Files:**
+- Modify: `config/game.json` (`market_day_start_utc_hour: 21`), `engine/market_engine/config.py`, `scripts/sync_config.py` → `app/lib/config/game_config.g.dart` (`marketDayStartUtcHour`).
+- Modify: `engine/market_engine/history.py` (günlük kova hizası), `engine/market_engine/publish.py` (ilerlerken günlük mum birleştirme), `engine/market_engine/funds.py` (`NAV_TIME_OF_DAY_MS` config'ten türer, değer değişmez).
+- Test: `engine/tests/test_config.py`, `test_history.py`, `test_publish.py`, altın test dosyası (yeniden üretilir, gerekçesi commit mesajında).
+- Doc: `docs/plan.md` (Çıktı dosyaları: "günlük mum 21:00 UTC'de (Türkiye 00:00) başlar"), `docs/runbook.md` (piyasa sıfırlama notu), `CHANGELOG.md`.
+
+**Interfaces — Produces:** `GameConfig.market_day_start_utc_hour: int` (0–23), `market_day_start_ms(t_ms) -> int` (t'yi içeren piyasa gününün başı). Dart: `GameConfig.marketDayStartUtcHour`.
+
+- [ ] Başarısız testler:
+  - `candles/1d` her mumun `t_ms % DAY_MS == 21·HOUR_MS`; bölünmüş ilerleme = kesintisiz ilerleme (mevcut test yeni hizayla).
+  - `market_day_start_ms`: 20:59:59.999 UTC bir önceki güne, 21:00:00.000 UTC yeni güne düşer.
+  - Fon NAV anı `market_day_start_utc_hour`'dan türer ve 21:00 UTC olarak kalır (fon çıktısı bayt bayt değişmez).
+  - Config: 0–23 dışı ya da tam sayı olmayan değer `ValueError`; `sync_config` yeni alanı Dart'a yazar.
+- [ ] Uygula. Altın test yeni hizayla yeniden üretilir; değişen tek şeyin `candles/1d.json.gz` olduğu testte doğrulanır.
+- [ ] Doğrulama: motor testleri + kapsama, ruff, `sync_config --check`, `flutter analyze`.
+- [ ] Commit: `feat(engine): align daily candles to the market day (00:00 Istanbul)`; ayrı dal ve PR, `main`'e birleşir.
+- [ ] **Birleştikten sonra (kullanıcı onayıyla):** canlı piyasa yeni hizayla yeniden başlatılır: `gh workflow run genesis.yml --ref main -f launch=<sonraki 00/06/12/18 UTC> -f confirm=GENESIS-FORCE -f force=true`, ardından `check` ve `drill` (runbook 14 adımları). Henüz oyuncu olmadığı için veri kaybı yok.
 
 ### Task 1: Bağımlılıklar, Android sertleştirme ve test fikstürleri
 
@@ -196,11 +220,12 @@ Sıra: önce veri ve oynatıcı (Görev 1–5, ekran tasarımına bağlı değil
 - `MarketPlayback(MarketSnapshot s)`:
   - `int? priceAt(String companyId, int nowMs)`.
   - `PlaybackStatus status(int nowMs)` — `live` ya da `stale` (`nowMs ≥ son pencerenin endMs` ise stale).
-  - `int? change24hBp(String companyId, int nowMs)`: baz puan (1 bp = %0,01); referans, `candles1h`'de `nowMs − 24 sa`'yi içeren kovanın `o` değeridir.
+  - `int? changeTodayBp(String companyId, int nowMs)`: baz puan (1 bp = %0,01); referans, bir önceki piyasa gününün kapanışıdır (`candles1d`'de `nowMs`'in gününden önceki son mumun `c` değeri). Gün sınırı `GameConfig.marketDayStartUtcHour`.
+  - `int marketDayStartMs(int nowMs)`: motordaki `market_day_start_ms` ile aynı kural.
 - `ChartSeries.build(MarketSnapshot s, String companyId, ChartPeriod p, int nowMs) -> List<Candle>`.
   - `ChartPeriod`: `day` (1m, 24 sa), `week` (1h, 7 gün), `month` (1h, 30 gün), `all` (1d).
   - Seçilen dosyadaki `tMs + kova ≤ nowMs` olan tamamlanmış mumlar alınır.
-  - "Şimdi"yi içeren kova, kova başından `nowMs`'e kadarki tick'lerden kurulur. `day`/`week`/`month` için böyle; `all` için günün tamamlanmış 1h mumları + son saat tick'lerden kurulur.
+  - "Şimdi"yi içeren kova, kova başından `nowMs`'e kadarki tick'lerden kurulur. `day`/`week`/`month` için böyle; `all` için piyasa gününün (21:00 UTC'den itibaren) tamamlanmış 1h mumları + son saat tick'lerden kurulur.
 - `Ticker` (`ChangeNotifier`): `tickSeconds` sınırına hizalı olarak (`nowMs` 10 000'in katına geçince) `notifyListeners()` çağırır; sahte zamanlayıcıyla test edilebilir.
 - `formatKurus(int kurus, String locale) -> String`: `4210` → `42,10` (tr), `42.10` (en). Binlik ayırıcı: `100000000` → `1.000.000,00`.
 - `formatBp(int bp)`: `310` → `%3,10`; işaret ve ▲▼ simgesi UI'da eklenir.
@@ -210,7 +235,8 @@ Sıra: önce veri ve oynatıcı (Görev 1–5, ekran tasarımına bağlı değil
   - Bilinmeyen şirket → `null`, istisna yok.
   - Kısmi mum: `o` kova başındaki tick'tir, `c` `nowMs`'teki tick'tir, `h`/`l` aradaki uçlardır. `nowMs`'ten sonraki tick'ler dahil edilmez; aynı kovanın dosyadaki (geleceği içeren) mumu kullanılmaz.
   - Her dönem için: `nowMs`'ten sonra `tMs`'li mum yok, mumlar artan ve tekrarsız, OHLC kuralı tutuyor.
-  - `change24hBp` fikstürde elle hesaplanan değere eşittir.
+  - `changeTodayBp` fikstürde elle hesaplanan değere eşittir; 20:59:59 UTC'de eski günün, 21:00:00 UTC'de yeni günün referansını kullanır.
+  - `marketDayStartMs` motorla aynı sonucu verir (fikstürdeki `candles/1d` mumlarının `tMs` değerleriyle karşılaştırılır).
   - `Ticker` 10 sn sınırında bir kez bildirir, sınır dışında bildirmez.
   - `formatKurus` ve `formatBp` tablo testleri (0, 1, 99, 100, 4210, negatif bp, 1.000.000,00).
 - [ ] Uygula. Saf Dart, Flutter içe aktarımı yok (`Ticker` hariç, o yalnız `foundation`).
@@ -376,5 +402,6 @@ Sıra: önce veri ve oynatıcı (Görev 1–5, ekran tasarımına bağlı değil
 1. **Çökme raporu (#53):** Öneri: yalnızca Play Console Android vitals. SDK yok, kişisel veri yok, gizlilik politikası basit kalır. Seçenek: kişisel veri toplamayan bir SDK; ek bağımlılık ve gizlilik metni gerektirir.
 2. **Referans cihaz (NFR-02, NFR-01):** "orta segment" tanımı yok. Öneri: sizin telefonunuz referans olsun, model ve Android sürümü kayda geçsin.
 3. **Grafik türü:** Öneri: Faz 4'te kapanış çizgisi; mum grafiği 2. seviye "Mum grafikleri" dersiyle birlikte Faz 6'da açılır (seviye kilidi). Seçenek: şimdiden mum grafiği.
-4. **Değişim yüzdesinin referansı:** Piyasa 7/24 açık, "gün sonu kapanış" yok. Öneri: son 24 saatteki değişim (`change24hBp`).
+4. **Değişim yüzdesinin referansı:** Karar verildi (2026-12-17): günlük kapanış herkes için Türkiye saatiyle 00:00 (21:00 UTC); değişim bir önceki günün kapanışına göre (`changeTodayBp`). Motor tarafı Görev 0.
+6. **Alan denetimi (görünen borsa kavramları):** fon NAV'ı Türkiye 00:00 (uyumlu); haftalık bilanço hafta içi Türkiye 09:00 ve temettü hak kullanımı açıklamadan 2 gün sonra 09:00 (gerçeğe yakın, değişmiyor); bilanço hafta sayacı Pazartesi 00:00 UTC (ekranda görünmüyor, değişmiyor). Oyunda tavan/taban (BIST günlük ±%10) yok: Faz 6 ders planında "Unutma: gerçek hayatta" notu olarak sorulacak.
 5. **Haber düğmesi:** Öneri: Faz 4'te düğme görünür, "yakında" alt sayfası açar; haber metinleri ARB şablonlarıyla Faz 6'da gelir.
