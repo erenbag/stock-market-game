@@ -56,8 +56,9 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     MarketSnapshot? cached;
     try {
       cached = await _source.loadCached();
-    } on Object {
+    } on Object catch (e, st) {
       // An unreadable cache is the same as no cache.
+      _report(e, st);
     }
     _setSnapshot(cached);
     await refreshNow();
@@ -75,12 +76,21 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
       } else if (result.status == RefreshStatus.unchanged) {
         _lastRefresh = nowMs();
       }
-    } on Object {
+    } on Object catch (e, st) {
       // The source should not throw; if it does, keep what we have.
+      _report(e, st);
     }
     if (_disposed) return;
     _settled = true;
     _setSnapshot(_snapshot);
+  }
+
+  void _report(Object error, StackTrace stack) {
+    FlutterError.reportError(FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+      library: 'market controller',
+    ));
   }
 
   void _setSnapshot(MarketSnapshot? snapshot) {

@@ -46,7 +46,7 @@ class MarketList extends StatelessWidget {
             ];
             return _MarketRow(
               company: company,
-              priceText: price == null ? '—' : formatKurus(price, locale),
+              price: price,
               bp: bp,
               closes: closes,
               l10n: l10n,
@@ -62,7 +62,7 @@ class MarketList extends StatelessWidget {
 class _MarketRow extends StatelessWidget {
   const _MarketRow({
     required this.company,
-    required this.priceText,
+    required this.price,
     required this.bp,
     required this.closes,
     required this.l10n,
@@ -70,7 +70,7 @@ class _MarketRow extends StatelessWidget {
   });
 
   final Company company;
-  final String priceText;
+  final int? price;
   final int? bp;
   final List<int> closes;
   final AppLocalizations l10n;
@@ -83,11 +83,12 @@ class _MarketRow extends StatelessWidget {
           StockScreen.routeName,
           arguments: company.id,
         );
-    final price = priceText == '—' ? l10n.priceUnavailable : priceText;
+    final priceText = price == null ? '—' : formatKurus(price!, locale);
+    final priceLabel = price == null ? l10n.priceUnavailable : priceText;
     return Semantics(
       button: true,
       onTap: open,
-      label: '${company.name}, $price, ${changeSemantics(l10n, bp, locale)}',
+      label: '${company.name}, $priceLabel, ${changeSemantics(l10n, bp, locale)}',
       excludeSemantics: true,
       child: InkWell(
         key: ValueKey('row-${company.id}'),

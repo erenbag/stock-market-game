@@ -160,7 +160,17 @@ void main() {
       expect(notified, greaterThan(0));
     });
 
-    test('a throwing source still settles to empty and notifies', () async {
+    List<FlutterErrorDetails> captureErrors() {
+      final reported = <FlutterErrorDetails>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = previous);
+      return reported;
+    }
+
+    test('a throwing source still settles to empty and reports the errors',
+        () async {
+      final reported = captureErrors();
       final source = FakeSource()
         ..loadError = StateError('disk')
         ..refreshError = StateError('net');
@@ -171,9 +181,13 @@ void main() {
       await c.start();
       expect(c.status, MarketStatus.empty);
       expect(notified, greaterThan(0));
+      expect(reported.map((d) => d.exception.toString()),
+          containsAll(['Bad state: disk', 'Bad state: net']));
+      expect(reported.every((d) => d.library == 'market controller'), isTrue);
     });
 
     test('a throwing refresh keeps the cached snapshot', () async {
+      final reported = captureErrors();
       final source = FakeSource(cached: handSnapshot())
         ..refreshError = StateError('net');
       final c = MarketController(source: source);
@@ -181,6 +195,7 @@ void main() {
       await c.start();
       expect(c.snapshot, isNotNull);
       expect(c.status, MarketStatus.live);
+      expect(reported, hasLength(1));
     });
 
     test('start is idempotent', () async {
