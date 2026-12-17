@@ -1,0 +1,394 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:stockgame/data/market_repository.dart';
+import 'package:stockgame/data/market_snapshot.dart';
+import 'package:stockgame/data/server_clock.dart';
+import 'package:stockgame/data/site_verifier.dart';
+
+import '../support/fixture_site.dart';
+
+const String dateHeader = 'Fri, 01 Jan 2027 06:30:00 GMT';
+
+void main() {
+  late Directory tmp;
+  late Map<String, Uint8List> site;
+  late List<Uri> requested;
+  late List<http.BaseRequest> requests;
+  late MockClient client;
+  late ServerClock clock;
+  late MarketRepository repo;
+  // Per-path override: return a response instead of the fixture bytes.
+  late Map<String, FutureOr<http.Response> Function()> overrides;
+  var device = 0;
+
+  Uri base = Uri.parse('https://example.test/data/');
+
+  MarketRepository makeRepo({Duration? timeout}) => MarketRepository(
+        client: client,
+        cacheDir: tmp,
+        verifier: SiteVerifier(FixtureSite.publicKey),
+        clock: clock,
+        baseUrl: base,
+        timeout: timeout ?? const Duration(seconds: 20),
+      );
+
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('market_repo_test');
+    site = Map.of(FixtureSite.load());
+    requested = [];
+    requests = [];
+    overrides = {};
+    device = 1000000;
+    clock = ServerClock(deviceNowMs: () => device);
+    client = MockClient((req) async {
+      requested.add(req.url);
+      requests.add(req);
+      final rel = req.url.path.substring('/data/'.length);
+      final o = overrides[rel];
+      if (o != null) return o();
+      final bytes = site[rel];
+      if (bytes == null) return http.Response('nope', 404);
+      return http.Response.bytes(
+        bytes,
+        200,
+        headers: rel == 'manifest.json' ? {'date': dateHeader} : {},
+      );
+    });
+    repo = makeRepo();
+  });
+
+  tearDown(() {
+    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+  });
+
+  Directory current() => Directory('${tmp.path}/market/current');
+  Directory market() => Directory('${tmp.path}/market');
+
+  Map<String, Uint8List> readTree(Directory d) {
+    final out = <String, Uint8List>{};
+    if (!d.existsSync()) return out;
+    final root = d.absolute.path.replaceAll('\\', '/');
+    for (final e in d.listSync(recursive: true)) {
+      if (e is! File) continue;
+      out[e.absolute.path.replaceAll('\\', '/').substring(root.length + 1)] =
+          e.readAsBytesSync();
+    }
+    return out;
+  }
+
+  void expectSameTree(Map<String, Uint8List> a, Map<String, Uint8List> b) {
+    expect(a.keys.toSet(), b.keys.toSet());
+    for (final k in a.keys) {
+      expect(a[k], orderedEquals(b[k]!), reason: k);
+    }
+  }
+
+  int totalSize() => site.values.fold(0, (s, b) => s + b.length);
+
+  test('empty cache: refresh updates, loadCached matches, bytes counted',
+      () async {
+    expect(await repo.loadCached(), isNull);
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.updated, reason: r.reason);
+    final snap = await repo.loadCached();
+    expect(snap, isNotNull);
+    expect(snap!.manifest.files.keys.toSet(), site.keys
+        .where((k) => k != 'manifest.json' && k != 'manifest.sig').toSet());
+    expect(snap.windows, hasLength(snap.manifest.windows.length));
+    for (var i = 1; i < snap.windows.length; i++) {
+      expect(snap.windows[i].startMs, greaterThan(snap.windows[i - 1].startMs));
+    }
+    expect(snap.universe.companies, isNotEmpty);
+    expect(snap.candles1d.byCompany, isNotEmpty);
+    expect(snap.news, isNotEmpty);
+    expect(snap.funds.byFund, isNotEmpty);
+    expect(repo.bytesDownloaded, totalSize());
+    expectSameTree(readTree(current()), site);
+    expect(Directory('${tmp.path}/market/previous').existsSync(), isFalse);
+  });
+
+  test('second refresh with the same manifest is unchanged, 2 requests',
+      () async {
+    await repo.refresh();
+    final before = repo.bytesDownloaded;
+    requested.clear();
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.unchanged);
+    expect(requested.map((u) => u.path).toList(),
+        ['/data/manifest.json', '/data/manifest.sig']);
+    expect(repo.bytesDownloaded - before,
+        site['manifest.json']!.length + site['manifest.sig']!.length);
+  });
+
+  test('only changed or missing files are downloaded', () async {
+    await repo.refresh();
+    // Simulate an older cache: drop one window file, corrupt another and make
+    // the cached manifest differ from the remote one.
+    final ticks = site.keys.where((k) => k.startsWith('ticks/')).toList()
+      ..sort();
+    File('${current().path}/${ticks.first}').deleteSync();
+    File('${current().path}/${ticks.last}').writeAsBytesSync([1, 2, 3]);
+    File('${current().path}/manifest.json').writeAsBytesSync(
+        [...site['manifest.json']!, 0x20]);
+    requested.clear();
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.updated, reason: r.reason);
+    expect(
+      requested.map((u) => u.path.substring('/data/'.length)).toSet(),
+      {'manifest.json', 'manifest.sig', ticks.first, ticks.last},
+    );
+    expectSameTree(readTree(current()), site);
+  });
+
+  group('failures keep current byte-identical', () {
+    late Map<String, Uint8List> before;
+
+    setUp(() async {
+      await repo.refresh();
+      before = readTree(current());
+      // Force a full re-download path: make the cached manifest differ.
+      File('${current().path}/manifest.json').writeAsBytesSync(
+          [...site['manifest.json']!, 0x20]);
+      before = readTree(current());
+    });
+
+    Future<void> expectFailed() async {
+      final r = await repo.refresh();
+      expect(r.status, RefreshStatus.failed);
+      expect(r.reason, isNotNull);
+      expectSameTree(readTree(current()), before);
+      // Staging is removed on failure or at the next refresh; current is
+      // what matters here.
+    }
+
+    test('hash mismatch (stale CDN file)', () async {
+      final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+      File('${current().path}/$k').deleteSync();
+      before = readTree(current());
+      overrides[k] = () => http.Response.bytes([9, 9, 9], 200);
+      await expectFailed();
+    });
+
+    test('404', () async {
+      final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+      File('${current().path}/$k').deleteSync();
+      before = readTree(current());
+      site.remove(k);
+      await expectFailed();
+    });
+
+    test('500', () async {
+      final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+      File('${current().path}/$k').deleteSync();
+      before = readTree(current());
+      overrides[k] = () => http.Response('boom', 500);
+      await expectFailed();
+    });
+
+    test('redirect', () async {
+      final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+      File('${current().path}/$k').deleteSync();
+      before = readTree(current());
+      overrides[k] = () =>
+          http.Response('', 302, headers: {'location': 'https://evil.test/x'});
+      await expectFailed();
+    });
+
+    test('redirect on the manifest', () async {
+      overrides['manifest.json'] = () =>
+          http.Response('', 301, headers: {'location': 'https://evil.test/x'});
+      await expectFailed();
+    });
+
+    test('timeout exception', () async {
+      final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+      File('${current().path}/$k').deleteSync();
+      before = readTree(current());
+      overrides[k] = () => throw TimeoutException('slow');
+      await expectFailed();
+    });
+
+    test('real timeout on a hanging request', () async {
+      repo = makeRepo(timeout: const Duration(milliseconds: 50));
+      overrides['manifest.sig'] = () => Completer<http.Response>().future;
+      await expectFailed();
+    });
+
+    test('bad signature', () async {
+      final bad = Uint8List.fromList(site['manifest.sig']!);
+      bad[10] = bad[10] == 0x41 ? 0x42 : 0x41;
+      site['manifest.sig'] = bad;
+      await expectFailed();
+    });
+
+    test('tampered manifest', () async {
+      site['manifest.json'] = Uint8List.fromList(
+          [...site['manifest.json']!.sublist(0, 5), 0x58,
+            ...site['manifest.json']!.sublist(6)]);
+      await expectFailed();
+    });
+
+    test('network exception', () async {
+      overrides['manifest.json'] = () => throw const SocketException('down');
+      await expectFailed();
+    });
+
+    test('body over the size cap is aborted', () async {
+      final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+      File('${current().path}/$k').deleteSync();
+      before = readTree(current());
+      var chunks = 0;
+      overrides[k] = () {
+        // Never reached through MockClient's non-streaming handler; use a
+        // huge Content-Length-less body via a streamed response below.
+        throw StateError('replaced');
+      };
+      final big = MockClient.streaming((req, body) async {
+        final rel = req.url.path.substring('/data/'.length);
+        if (rel == k) {
+          Stream<List<int>> gen() async* {
+            while (true) {
+              chunks++;
+              yield Uint8List(8 * 1024 * 1024);
+              if (chunks > 20) return;
+            }
+          }
+
+          return http.StreamedResponse(gen(), 200);
+        }
+        final bytes = site[rel]!;
+        return http.StreamedResponse(Stream.value(bytes), 200,
+            headers: rel == 'manifest.json' ? {'date': dateHeader} : {});
+      });
+      client = big;
+      repo = makeRepo();
+      await expectFailed();
+      expect(chunks, lessThan(10), reason: 'must abort at 50 MiB');
+    });
+  });
+
+  test('mid-staging failure leaves current intact; stale staging is cleaned',
+      () async {
+    await repo.refresh();
+    File('${current().path}/manifest.json').writeAsBytesSync(
+        [...site['manifest.json']!, 0x20]);
+    final ticks = site.keys.where((k) => k.startsWith('ticks/')).toList()
+      ..sort();
+    // Two files must be fetched; the second fails after the first is staged.
+    File('${current().path}/${ticks.first}').deleteSync();
+    File('${current().path}/${ticks.last}').deleteSync();
+    final before = readTree(current());
+    overrides[ticks.last] = () => throw const SocketException('cut');
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.failed);
+    expectSameTree(readTree(current()), before);
+
+    // A crashed run leaves a staging dir behind; the next refresh removes it.
+    final leftover = Directory('${market().path}/staging-crashed')
+      ..createSync(recursive: true);
+    File('${leftover.path}/junk').writeAsStringSync('x');
+    overrides.clear();
+    final r2 = await repo.refresh();
+    expect(r2.status, RefreshStatus.updated, reason: r2.reason);
+    expect(leftover.existsSync(), isFalse);
+    expect(
+        market()
+            .listSync()
+            .whereType<Directory>()
+            .where((d) => d.path.contains('staging-')),
+        isEmpty);
+    expectSameTree(readTree(current()), site);
+  });
+
+  test('loadCached recovers previous when current is missing', () async {
+    await repo.refresh();
+    current().renameSync('${market().path}/previous');
+    final snap = await makeRepo().loadCached();
+    expect(snap, isNotNull);
+    expect(current().existsSync(), isTrue);
+  });
+
+  test('loadCached returns null on on-disk corruption, never throws',
+      () async {
+    await repo.refresh();
+    final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
+    File('${current().path}/$k').writeAsBytesSync([0, 1, 2]);
+    expect(await makeRepo().loadCached(), isNull);
+  });
+
+  test('Date header updates the clock and clock.json survives a restart',
+      () async {
+    await repo.refresh();
+    expect(clock.synced, isTrue);
+    final serverMs = DateTime.utc(2027, 1, 1, 6, 30).millisecondsSinceEpoch;
+    expect(clock.offsetMs, serverMs + 500 - device);
+    final saved = File('${market().path}/clock.json');
+    expect(saved.existsSync(), isTrue);
+
+    final clock2 = ServerClock(deviceNowMs: () => device);
+    final repo2 = MarketRepository(
+      client: client,
+      cacheDir: tmp,
+      verifier: SiteVerifier(FixtureSite.publicKey),
+      clock: clock2,
+      baseUrl: base,
+    );
+    await repo2.loadCached();
+    expect(clock2.synced, isTrue);
+    expect(clock2.offsetMs, clock.offsetMs);
+  });
+
+  test('unchanged refresh also persists the clock', () async {
+    await repo.refresh();
+    File('${market().path}/clock.json').deleteSync();
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.unchanged);
+    expect(File('${market().path}/clock.json').existsSync(), isTrue);
+  });
+
+  test('User-Agent, URLs under baseUrl, no redirects followed', () async {
+    final custom = MarketRepository(
+      client: client,
+      cacheDir: tmp,
+      verifier: SiteVerifier(FixtureSite.publicKey),
+      clock: clock,
+      baseUrl: base,
+      userAgent: 'stockgame/1.2.3',
+    );
+    await custom.refresh();
+    expect(requests, isNotEmpty);
+    for (final r in requests) {
+      expect(r.headers['User-Agent'], startsWith('stockgame/'));
+      expect(r.headers['User-Agent'], 'stockgame/1.2.3');
+      expect(r.url.toString(), startsWith(base.toString()));
+      expect(r.followRedirects, isFalse);
+    }
+  });
+
+  test('default userAgent starts with stockgame/', () async {
+    await repo.refresh();
+    expect(requests.first.headers['User-Agent'], startsWith('stockgame/'));
+  });
+
+  test('a non-https baseUrl is rejected', () {
+    expect(
+      () => MarketRepository(
+        client: client,
+        cacheDir: tmp,
+        verifier: SiteVerifier(FixtureSite.publicKey),
+        clock: clock,
+        baseUrl: Uri.parse('http://example.test/data/'),
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('MarketSnapshot type is exported', () {
+    expect(MarketSnapshot, isNotNull);
+  });
+}
