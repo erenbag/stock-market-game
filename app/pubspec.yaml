@@ -38,9 +38,16 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.3
+  http: ^1.7.0
+  crypto: ^3.0.8
+  cryptography: ^2.9.0
+  path_provider: ^2.1.7
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
