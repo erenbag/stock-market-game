@@ -10,7 +10,7 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 | Motor (GitHub Actions) | Spoofing/Elevation: ele geçirilmiş action ya da PR'dan secrets sızması | Action'lar commit SHA'sına sabit; `permissions` en az; `pull_request`'te secrets yok; Dependabot | 2b, 3 |
 | Şifreli durum (repoda) | Information disclosure: tohum/durum okunur | AES-GCM şifreli durum, anahtar yalnız `STATE_KEY` secret'ında, durum dosyası yayınlanmaz ([ADR-0003](adr/0003-encrypted-state-in-repo.md)) | 2, 3 |
 | Şifreli durum | Tampering: durum bozulur/geri sarılır | Sürüm ve tohum parmak izi denetimi; `--out` durumun gerisindeyse motor durur | 2 |
-| Yayın dosyaları (Pages) | Tampering: dosya değiştirilir. **Bilinen açık: imza yok** | Faz 3 işi: dosya imzası/bütünlük denetimi. Takip: [#48](https://github.com/erenbag/stock-market-game/issues/48). O zamana dek istemci şema doğrular, bozuk dosyada çökmez | 3, 4 |
+| Yayın dosyaları (Pages) | Tampering: dosya değiştirilir | `manifest.json`'un ham baytları üzerinde Ed25519 imzası (`manifest.sig`) ve dosya başına SHA-256 (`manifest.files`); `fetch`, `verify` ve `check` doğrular. Uygulama tarafı doğrulama Faz 4'te ([#48](https://github.com/erenbag/stock-market-game/issues/48)); o zamana dek istemci şema doğrular, bozuk dosyada çökmez | 3, 4 |
 | Yayın dosyaları | Information disclosure: gelecek fiyat okunabilir | Gelecek veri yayınlanan dosyalardadır; istemci sunucu saatiyle düzeltilmiş zamana göre kırpar ([ADR-0006](adr/0006-future-data-in-files-client-clips.md), `plan.md` Kararlar #3). Kabul edilmiş risk: tek oyunculu oyunda yalnızca oyuncunun kendini etkiler; ligler gelince yeni ADR gerekir | 2, 3 |
 | Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; yerel hile yalnızca tek oyunculu oyunu etkiler (kabul edilmiş risk, `mimari.md`'deki gibi); ligler/sıralama eklenirse yeni ADR gerekir | 5, 7 |
 | Uygulama ağı | Man-in-the-middle | Yalnızca HTTPS, sertifika denetimi kapatılmaz | 4 |
@@ -26,7 +26,7 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 
 ## Depo ve CI
 
-- [ ] **Faz 3:** iş bazında en az `permissions`; secrets yalnızca gereken adımda; deploy yalnızca `main`'den; durum dosyası yayınlanmaz.
+- [x] **Faz 3:** iş bazında en az `permissions`; secrets yalnızca gereken adımda; deploy yalnızca `main`'den; durum dosyası yayınlanmaz.
 - Sabitlenen action'lar eski ana sürümlerde; Dependabot ana sürüm yükseltmelerini önerir, tek tek incelenir.
 
 ## Gizli bilgiler

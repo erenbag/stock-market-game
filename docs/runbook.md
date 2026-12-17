@@ -3,6 +3,8 @@
 "Yayın durdu, ne yaparım?" sorusunun cevabı. Her olay: belirti, teşhis, düzeltme, doğrulama.
 Bu sayfa var olan davranışı anlatır; kaynak: `.github/workflows/`, `scripts/incident.sh`, `engine/market_engine/` (`cli.py`, `fetch.py`, `health.py`, `drill.py`). Hattın tasarımı: [plan.md](plan.md) > Faz 3, [ADR-0003](adr/0003-encrypted-state-in-repo.md), [guvenlik.md](guvenlik.md).
 
+İlk kez canlıya alıyorsan doğrudan 14. bölüme (İlk canlıya alma) git.
+
 Komutlar depo kökünden, Git Bash'te çalışır; Python için `engine/.venv/Scripts/python` kullanılır. Gizli değerleri (`MARKET_SEED`, `STATE_KEY`, `SIGNING_KEY`) sohbete, loga ya da issue'ya yapıştırma; yalnız kendi terminalinde, parola yöneticisinden ver.
 
 ## 1. Kısa harita
@@ -61,7 +63,7 @@ Neden: `engine-state` canlı yayından ilerde (ör. canlı site eski bir sürüm
 3. Aday durumu dene (`MARKET_SEED` ve `STATE_KEY` kabuğa 6.1'deki gizli istemle verilir, iş bitince `unset`):
    `git -C state-repo show <sha>:state/engine.state.enc > candidate.enc`
    `engine/.venv/Scripts/python -m market_engine drill --state candidate.enc --site live-site` -> `ok: ... identical`.
-4. Dalı o duruma döndür (geçmişi silmeden): `git -C state-repo checkout <sha> -- state/engine.state.enc`, commit'le (`state: restore <sha>`), sonra `git -C state-repo push origin HEAD:engine-state`. (`engine-state` korumasızdır; push senin kimliğinle yapılır.)
+4. Dalı o duruma döndür (geçmişi silmeden): `git -C state-repo checkout <sha> -- state/engine.state.enc`, commit'le (`state: restore <sha>`), sonra `git -C state-repo push origin HEAD:engine-state`. (`engine-state` dalı force push ve silmeye karşı korunur (14, adım 5); normal bir commit'le geri yükleme bu korumadan etkilenmez, push senin kimliğinle yapılır.)
 5. `publish.yml`'i elle çalıştır (yukarıdaki doğrulama). Yayın ileri sarılır, motor eksik pencereleri aynı değerlerle yeniden üretir.
 
 Sorun sürerse 9'a bak; sonucu issue'ya yaz.
@@ -77,7 +79,7 @@ Belirti: `fetch`, `verify` ya da `check` çıkış 3, mesajda imza ya da özet; 
 Teşhis:
 - `curl -s https://erenbag.github.io/stock-market-game/manifest.json | head -c 300` ve `.../manifest.sig`: dosyalar var mı, imza base64 mi?
 - `engine/.venv/Scripts/python -m market_engine fetch --out live-site` hangi dosyada (özet/imza) kırılıyor?
-- `config/game.json` > `data_public_key` gerçek açık anahtar mı (başlangıçta yer tutucu `AAAA...` olabilir) ve `SIGNING_KEY` secret'ının eşi mi?
+- `config/game.json` > `data_public_key` doğru açık anahtar mı (`new_secrets.py` gerçek anahtarı yazar; yer tutucu `AAAA...` kalmamalı) ve `SIGNING_KEY` secret'ının eşi mi?
 
 Düzeltme:
 - Secret ya da config yanlışlıkla değiştiyse: doğru çifti geri koy (parola yöneticindeki kopya). Config'i değiştirdiysen `engine/.venv/Scripts/python scripts/sync_config.py` çalıştır, PR ile birleştir.
@@ -130,7 +132,7 @@ Yedek, `engine-state` dalının commit geçmişidir. `restore-drill.yml` ayda bi
 - Çıkış 3 sahte alarm olabilir: `fetch` sırasında bir `publish` dağıtım yaptıysa durum/yayın uyuşmaz; yeniden çalıştır.
 - `HEAD~N` geçmişte bir `genesis --force` yeniden tohumlamasını aşıyorsa mesaj yanıltıcı (seed mismatch, çıkış 3) olur; daha küçük `commits_back` dene.
 - Her drill çalışması `github-pages` ortamında bir dağıtım kaydı bırakır; beklenen davranıştır.
-- Elle deneme: `gh workflow run restore-drill.yml --ref main -f commits_back=4`.
+- Elle deneme: `gh workflow run restore-drill.yml --ref main -f commits_back=4`. İlk canlıya almadan hemen sonra geçmiş kısadır: `commits_back=1` kullan (14, adım 4).
 
 ## 8. `SIGNING_KEY` sızdı ya da döndürülecek
 
@@ -209,3 +211,15 @@ Belirti: `advance` durumu çözemiyor (GCM doğrulaması, çıkış 3) ya da dos
 - Her ay: Actions sekmesinde `Publish`, `Health`, `Restore drill` son çalışma tarihleri (10); drill yeşil mi (7).
 - Her secret/anahtar değişikliğinden sonra: `fetch`, `check` ve bir `publish` çalışması.
 - Her olaydan sonra: issue'ya neyin kırıldığı, ne yapıldığı ve bu sayfada eksik/yanlış bir şey varsa düzeltme (PR).
+
+## 14. İlk canlıya alma (go-live)
+
+Sıra: secret'lar (6) -> config PR'ı `main`'e merge -> aşağıdaki adımlar.
+
+1. **Beklenen gürültü:** merge ile ilk genesis arasında `health.yml` 404 nedeniyle bir `incident` issue'su açar, zamanlanmış `publish.yml` ise `engine-state` checkout'unda başarısız olur. İkisi de beklenir; genesis ve ilk yeşil publish sonrası `health` issue'yu kendisi kapatır. Bu yüzden genesis'i merge'den hemen sonra çalıştır.
+2. **Genesis:** `gh workflow run genesis.yml --ref main -f launch=<sonraki 00/06/12/18 UTC, ISO Z> -f confirm=GENESIS`. `launch` geçmişte çok uzak olmasın: ilk publish lansmandan beri her pencereyi yeniden üretir ve 30 dakikalık zaman aşımı vardır. Genesis'i 00/06/12/18 saatlerinin `:17`'sinden uzakta başlat (9, adım 4) ve Actions'ta yeşil bittiğini doğrula.
+3. **İlk publish:** `gh workflow run publish.yml --ref main`; yeşil bitince `engine/.venv/Scripts/python -m market_engine check` (çıkış 0, `ok: fresh`).
+4. **Geri yükleme denemesi:** drill, `engine-state`'te en az bir ilerleten publish commit'i ister (gerçek zaman lansmanı geçince oluşur). Sonra: `gh workflow run restore-drill.yml --ref main -f commits_back=1`. Varsayılan 4 erken biter (`engine-state has fewer than 4 earlier commits.`); genesis'ten hemen sonra `HEAD~1` yalnız başlangıç (init) commit'idir.
+5. **`engine-state` dalını koru:** force push ve silme kapalı olsun (repo ayarı; ayarı kullanıcı yapar). Normal commit'le geri yükleme (3.1, 12) bundan etkilenmez.
+6. **Bilinen:** Pages `Cache-Control: max-age=600` gönderir, önbellek kırıcı yoktur; bir dağıtımdan sonraki ~10 dakika içinde `fetch` özet (hash) uyuşmazlığı görebilir. Yeniden çalıştır.
+7. İlk indirme boyutunu (NFR-04) bu aşamada ölç ve `docs/gereksinimler.md`'ye yaz.

@@ -211,7 +211,7 @@ def main(argv=None, runner=None, root: Path | None = None) -> int:
     else:
         print("1. config/game.json ve app/lib/config/game_config.g.dart dosyalarini commit'le.")
         print("2. PR ac ve main'e merge et.")
-        print("3. Merge sonrasi genesis workflow'unu tetikle (docs/runbook.md bolum 3 ve 7).")
+        print("3. Merge sonrasi genesis workflow'unu tetikle (docs/runbook.md bolum 14).")
     return 0
 
 

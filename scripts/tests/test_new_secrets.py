@@ -269,6 +269,13 @@ def test_full_footer_has_no_pages_step_and_mentions_pr_genesis(tmp_path, capsys)
     assert "--public-key" not in tail
 
 
+def test_normal_footer_points_to_go_live_section(tmp_path, capsys):
+    root = make_root(tmp_path)
+    assert run(root, FakeRunner()) == 0
+    tail = capsys.readouterr().out.split("Sonraki adimlar")[1]
+    assert "docs/runbook.md bolum 14" in tail
+
+
 def test_signing_only_footer_warns_about_outage(tmp_path, capsys):
     root = make_root(tmp_path, key=real_key())
     assert run(root, FakeRunner(), "--signing-only") == 0
