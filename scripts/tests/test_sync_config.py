@@ -133,7 +133,8 @@ def test_writes_publishing_constants(tmp_path):
     )
     assert (
         "static const String dataPublicKey = "
-        "'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';" in dart
+        f"'{json.loads((root / 'config' / 'game.json').read_text())['data_public_key']}';"
+        in dart
     )
 
 

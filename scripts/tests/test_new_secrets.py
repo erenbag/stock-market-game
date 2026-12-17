@@ -11,6 +11,7 @@ import new_secrets
 from market_engine import signing
 
 REAL_ROOT = Path(__file__).resolve().parents[2]
+PLACEHOLDER = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 NAMES = ["MARKET_SEED", "STATE_KEY", "SIGNING_KEY"]
 
 
@@ -38,10 +39,15 @@ class FakeRunner:
 def make_root(tmp_path, key=None):
     (tmp_path / "config").mkdir()
     shutil.copy(REAL_ROOT / "config" / "game.json", tmp_path / "config" / "game.json")
-    if key:
-        p = tmp_path / "config" / "game.json"
-        p.write_text(p.read_text().replace(
-            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", key), encoding="utf-8")
+    p = tmp_path / "config" / "game.json"
+    p.write_text(
+        re.sub(
+            r'("data_public_key"\s*:\s*")[^"]*(")',
+            lambda m: m.group(1) + (key or PLACEHOLDER) + m.group(2),
+            p.read_text(encoding="utf-8"),
+        ),
+        encoding="utf-8",
+    )
     for rel in (new_secrets.sync_config.DART_REL, new_secrets.sync_config.STRINGS_REL,
                 new_secrets.sync_config.PLIST_REL):
         dst = tmp_path / rel
@@ -238,7 +244,7 @@ def test_sync_failure_still_prints_values(tmp_path, capsys, monkeypatch):
         assert captured.out.count(v) == 1
         assert v not in captured.err
     assert "sync_config.py" in captured.err
-    assert pubkey(root) != "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    assert pubkey(root) != PLACEHOLDER
 
 
 def test_repo_option(tmp_path):

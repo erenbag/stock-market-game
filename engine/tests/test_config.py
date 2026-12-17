@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from market_engine import config as config_module
+from market_engine import signing
 from market_engine.config import load_config
 
 PLACEHOLDER_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -80,7 +81,8 @@ def test_load_config_rejects_non_object(tmp_path):
 def test_load_config_reads_publishing_keys():
     cfg = load_config()
     assert cfg.data_base_url == "https://erenbag.github.io/stock-market-game/"
-    assert cfg.data_public_key == PLACEHOLDER_KEY
+    assert cfg.data_public_key != PLACEHOLDER_KEY
+    signing.parse_public_key(cfg.data_public_key)
 
 
 def test_types_derive_from_dataclass(monkeypatch):
