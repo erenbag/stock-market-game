@@ -124,6 +124,11 @@ Kaynak: Teknik yapı (yayın). Faz 3.
 
 Ölçüm yöntemleri NFR-01, 02, 04, 09 için Faz 4 planında yazılır; ölçülmeden NFR kapatılmaz.
 
+Faz 4 ölçüm kaydı (sonuçlar cihazda ölçülünce doldurulur):
+
+- NFR-01: `app/integration_test/monitor_transition_test.dart`, profil modunda; 10 ölçümün en kötüsü: ölçülecek.
+- NFR-02: sürüm derlemesinde `adb shell am start -W -S io.github.erenbag.stockgame/.MainActivity` çıktısındaki `TotalTime` (ofisin ilk karesine kadar süre; Flutter'da doğrudan `reportFullyDrawn` API'si yok, platform kanalı eklenmez); 5 çalıştırmanın ortancası: ölçülecek.
+
 Kabul ölçütleri:
 - **NFR-01.** Verilen: ofis açık. Olduğunda: monitöre dokunulur. O zaman: piyasa ekranı ≤ 0,5 sn'de tam görünür.
 - **NFR-02.** Verilen: orta segment Android cihaz, soğuk başlangıç. O zaman: ofis ≤ 3 sn'de etkileşime hazırdır.
