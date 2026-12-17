@@ -39,6 +39,13 @@ void main() {
     await verifier.verifyManifest(files['manifest.json']!, sig);
   });
 
+  test('internal whitespace in the signature is rejected', () async {
+    final t = utf8.decode(files['manifest.sig']!);
+    final bad = Uint8List.fromList(utf8.encode('${t.substring(0, 10)} ${t.substring(10)}'));
+    await expectLater(verifier.verifyManifest(files['manifest.json']!, bad),
+        throwsA(isA<IntegrityException>()));
+  });
+
   test('one flipped manifest byte fails', () async {
     await expectLater(
         verifier.verifyManifest(flip(files['manifest.json']!, 5), files['manifest.sig']!),
@@ -95,7 +102,7 @@ void main() {
           throwsA(isA<IntegrityException>()));
     });
     test('disallowed paths', () {
-      for (final p in ['../x', 'ticks/a.json.gz', 'index.html', 'manifest.json', 'ticks/1.json.gz/']) {
+      for (final p in ['../x', 'ticks/a.json.gz', 'index.html', 'manifest.json', 'ticks/1.json.gz/', 'ticks/1.json.gz/../x', 'universe.json ', 'universe.json\n', 'Universe.json', 'candles\\1m.json.gz', './universe.json', 'ticks/\u0661.json.gz']) {
         expect(() => verifier.verifyFile(m, p, Uint8List(1)),
             throwsA(isA<IntegrityException>()), reason: p);
       }

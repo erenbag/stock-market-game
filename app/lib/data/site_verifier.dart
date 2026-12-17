@@ -56,7 +56,6 @@ const List<String> _fixedFiles = [
 ];
 
 final RegExp _tickPath = RegExp(r'^ticks/[0-9]+\.json\.gz$');
-final RegExp _whitespace = RegExp(r'\s');
 
 bool _allowedPath(String rel) =>
     _fixedFiles.contains(rel) || _tickPath.hasMatch(rel);
@@ -100,7 +99,7 @@ class SiteVerifier {
   ) async {
     final String sigText;
     try {
-      sigText = utf8.decode(sigBytes).replaceAll(_whitespace, '');
+      sigText = utf8.decode(sigBytes).trim();
     } on FormatException {
       throw IntegrityException('signature is not text');
     }
@@ -167,10 +166,12 @@ class SiteVerifier {
 }
 
 class _CapSink extends ByteConversionSinkBase {
+  _CapSink(this.maxBytes);
+  final int maxBytes;
   final BytesBuilder builder = BytesBuilder(copy: false);
   @override
   void add(List<int> chunk) {
-    if (builder.length + chunk.length > maxFileBytes) {
+    if (builder.length + chunk.length > maxBytes) {
       throw IntegrityException('decompressed file exceeds the size limit');
     }
     builder.add(chunk);
@@ -182,11 +183,11 @@ class _CapSink extends ByteConversionSinkBase {
 
 /// Gunzips [bytes] and decodes the UTF-8 JSON. Aborts as soon as the output
 /// would exceed [maxFileBytes]. Throws [IntegrityException] on any failure.
-Object? gunzipJson(Uint8List bytes) {
-  if (bytes.length > maxFileBytes) {
+Object? gunzipJson(Uint8List bytes, {int maxBytes = maxFileBytes}) {
+  if (bytes.length > maxBytes) {
     throw IntegrityException('compressed file exceeds the size limit');
   }
-  final sink = _CapSink();
+  final sink = _CapSink(maxBytes);
   try {
     final input = gzip.decoder.startChunkedConversion(sink);
     const step = 64 * 1024;

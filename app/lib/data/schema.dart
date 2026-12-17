@@ -20,11 +20,10 @@ final RegExp _sha256Hex = RegExp(r'^[0-9a-f]{64}$');
 Map<String, dynamic> _map(Object? v, String what) {
   if (v is Map<String, dynamic>) return v;
   if (v is Map) {
-    try {
-      return v.cast<String, dynamic>();
-    } on TypeError {
+    if (!v.keys.every((k) => k is String)) {
       throw SchemaException('$what has non-string keys');
     }
+    return v.cast<String, dynamic>();
   }
   throw SchemaException('$what must be an object');
 }
@@ -206,10 +205,17 @@ class TickWindow {
   final Map<String, List<int>> prices;
 
   /// [ref] is the manifest's entry for this file; it fixes the window span.
-  factory TickWindow.fromJson(Object? json, TickWindowRef ref) {
+  factory TickWindow.fromJson(
+    Object? json,
+    TickWindowRef ref, {
+    required int tickSeconds,
+  }) {
     final m = _map(json, 'tick window');
     final start = _int(m['start_ms'], 'start_ms');
     final step = _int(m['step_ms'], 'step_ms');
+    if (step != tickSeconds * 1000) {
+      throw SchemaException('tick step does not match the manifest tick_seconds');
+    }
     if (start != ref.startMs) {
       throw SchemaException('tick window start does not match the manifest');
     }

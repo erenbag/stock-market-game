@@ -31,7 +31,8 @@ void main() {
   test('tick windows have the expected length for every company', () {
     final u = Universe.fromJson(_json(files['universe.json']!));
     for (final ref in manifest.windows) {
-      final w = TickWindow.fromJson(gunzipJson(files[ref.path]!), ref);
+      final w = TickWindow.fromJson(gunzipJson(files[ref.path]!), ref,
+          tickSeconds: manifest.tickSeconds);
       final n = (ref.endMs - ref.startMs) ~/ w.stepMs;
       for (final c in u.companies) {
         expect(w.prices[c.id]!.length, n, reason: '${c.id} ${ref.path}');
@@ -74,23 +75,27 @@ void main() {
         };
 
     test('good parses', () {
-      expect(TickWindow.fromJson(good(), ref).prices['A'], [100, 101, 102]);
+      expect(TickWindow.fromJson(good(), ref, tickSeconds: 10).prices['A'], [100, 101, 102]);
     });
     test('negative price', () {
       final j = good()..['prices'] = {'A': [100, -1, 102]};
-      expect(() => TickWindow.fromJson(j, ref), throwsA(isA<SchemaException>()));
+      expect(() => TickWindow.fromJson(j, ref, tickSeconds: 10), throwsA(isA<SchemaException>()));
     });
     test('non-int price', () {
       final j = good()..['prices'] = {'A': [100, 1.5, 102]};
-      expect(() => TickWindow.fromJson(j, ref), throwsA(isA<SchemaException>()));
+      expect(() => TickWindow.fromJson(j, ref, tickSeconds: 10), throwsA(isA<SchemaException>()));
     });
     test('wrong length', () {
       final j = good()..['prices'] = {'A': [100, 101]};
-      expect(() => TickWindow.fromJson(j, ref), throwsA(isA<SchemaException>()));
+      expect(() => TickWindow.fromJson(j, ref, tickSeconds: 10), throwsA(isA<SchemaException>()));
+    });
+    test('step differs from manifest tick_seconds', () {
+      expect(() => TickWindow.fromJson(good(), ref, tickSeconds: 5),
+          throwsA(isA<SchemaException>()));
     });
     test('start mismatch', () {
       final j = good()..['start_ms'] = 10000;
-      expect(() => TickWindow.fromJson(j, ref), throwsA(isA<SchemaException>()));
+      expect(() => TickWindow.fromJson(j, ref, tickSeconds: 10), throwsA(isA<SchemaException>()));
     });
   });
 
