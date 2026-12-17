@@ -488,3 +488,20 @@ def test_base_url_defaults_to_config(site, tmp_path, monkeypatch):
         )
     assert code == 0
     assert (tmp_path / "got" / "manifest.json").is_file()
+
+
+def test_fetch_placeholder_public_key_exits_2(site, tmp_path, monkeypatch):
+    import dataclasses
+
+    from market_engine import cli
+    from market_engine.config import load_config
+
+    placeholder = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    monkeypatch.setattr(
+        cli, "load_config", lambda: dataclasses.replace(load_config(), data_public_key=placeholder)
+    )
+    with _Site(site) as s:
+        code = main(
+            ["fetch", "--base-url", s.url, "--out", str(tmp_path / "got"), "--dev"], env={}
+        )
+    assert code == 2

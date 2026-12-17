@@ -393,3 +393,17 @@ def test_cli_signing_is_deterministic(tmp_path):
     a.mkdir(), b.mkdir()
     assert genesis(a) == 0 and genesis(b) == 0
     assert (a / "out" / "manifest.sig").read_bytes() == (b / "out" / "manifest.sig").read_bytes()
+
+
+def test_cli_verify_placeholder_public_key_exits_2(tmp_path, monkeypatch):
+    import dataclasses
+
+    from market_engine import cli
+    from market_engine.config import load_config
+
+    placeholder = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    monkeypatch.setattr(
+        cli, "load_config", lambda: dataclasses.replace(load_config(), data_public_key=placeholder)
+    )
+    assert genesis(tmp_path) == 0
+    assert main(["verify", "--out", str(tmp_path / "out")]) == 2
