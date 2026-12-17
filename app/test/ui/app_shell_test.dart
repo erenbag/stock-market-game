@@ -1,43 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:stockgame/config/game_config.g.dart';
 import 'package:stockgame/data/market_repository.dart';
-import 'package:stockgame/data/market_snapshot.dart';
-import 'package:stockgame/data/market_source.dart';
-import 'package:stockgame/data/server_clock.dart';
 import 'package:stockgame/domain/money.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/monitor/monitor_screen.dart';
 
+import '../support/fake_market_source.dart';
 import '../support/hand_snapshot.dart';
-
-class FakeSource implements MarketSource {
-  FakeSource({this.cached, List<RefreshResult>? results})
-      : results = results ?? [RefreshResult.unchanged];
-
-  MarketSnapshot? cached;
-  final List<RefreshResult> results;
-  int refreshCalls = 0;
-  int loadCalls = 0;
-
-  @override
-  final ServerClock clock = ServerClock(deviceNowMs: () => 1000);
-
-  @override
-  Future<MarketSnapshot?> loadCached() async {
-    loadCalls++;
-    return cached;
-  }
-
-  @override
-  Future<RefreshResult> refresh() async {
-    final i = refreshCalls < results.length ? refreshCalls : results.length - 1;
-    refreshCalls++;
-    return results[i];
-  }
-}
 
 Future<MarketController> pumpApp(
   WidgetTester tester, {
@@ -184,6 +158,64 @@ void main() {
       expect(c.status, MarketStatus.live);
       expect(c.lastRefresh, 1000);
       expect(notified, greaterThan(0));
+    });
+
+    test('a throwing source still settles to empty and notifies', () async {
+      final source = FakeSource()
+        ..loadError = StateError('disk')
+        ..refreshError = StateError('net');
+      final c = MarketController(source: source);
+      addTearDown(c.dispose);
+      var notified = 0;
+      c.addListener(() => notified++);
+      await c.start();
+      expect(c.status, MarketStatus.empty);
+      expect(notified, greaterThan(0));
+    });
+
+    test('a throwing refresh keeps the cached snapshot', () async {
+      final source = FakeSource(cached: handSnapshot())
+        ..refreshError = StateError('net');
+      final c = MarketController(source: source);
+      addTearDown(c.dispose);
+      await c.start();
+      expect(c.snapshot, isNotNull);
+      expect(c.status, MarketStatus.live);
+    });
+
+    test('start is idempotent', () async {
+      final source = FakeSource();
+      final c = MarketController(source: source);
+      addTearDown(c.dispose);
+      await c.start();
+      await c.start();
+      expect(source.refreshCalls, 1);
+      expect(source.loadCalls, 1);
+    });
+
+    test('start after dispose does nothing', () async {
+      final source = FakeSource();
+      final c = MarketController(source: source);
+      c.dispose();
+      await c.start();
+      expect(source.refreshCalls, 0);
+      expect(source.loadCalls, 0);
+    });
+
+    test('a refresh finishing after dispose neither notifies nor throws',
+        () async {
+      final gate = Completer<RefreshResult>();
+      final source = FakeSource()..refreshGate = gate;
+      final c = MarketController(source: source);
+      var notified = 0;
+      c.addListener(() => notified++);
+      final started = c.start();
+      await Future<void>.delayed(Duration.zero);
+      final before = notified;
+      c.dispose();
+      gate.complete(RefreshResult.updated);
+      await started;
+      expect(notified, before);
     });
 
     testWidgets('resumed lifecycle and the periodic timer refresh',

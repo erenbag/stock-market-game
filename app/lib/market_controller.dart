@@ -25,6 +25,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   MarketPlayback? _playback;
   int? _lastRefresh;
   bool _settled = false;
+  bool _started = false;
   bool _disposed = false;
   Timer? _timer;
 
@@ -48,23 +49,36 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> start() async {
+    if (_started || _disposed) return;
+    _started = true;
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
-    _setSnapshot(await _source.loadCached());
+    MarketSnapshot? cached;
+    try {
+      cached = await _source.loadCached();
+    } on Object {
+      // An unreadable cache is the same as no cache.
+    }
+    _setSnapshot(cached);
     await refreshNow();
   }
 
   Future<void> refreshNow() async {
-    final result = await _source.refresh();
-    if (_disposed) return;
-    if (result.status == RefreshStatus.updated) {
-      final fresh = await _source.loadCached();
+    try {
+      final result = await _source.refresh();
       if (_disposed) return;
-      if (fresh != null) _snapshot = fresh;
-      _lastRefresh = nowMs();
-    } else if (result.status == RefreshStatus.unchanged) {
-      _lastRefresh = nowMs();
+      if (result.status == RefreshStatus.updated) {
+        final fresh = await _source.loadCached();
+        if (_disposed) return;
+        if (fresh != null) _snapshot = fresh;
+        _lastRefresh = nowMs();
+      } else if (result.status == RefreshStatus.unchanged) {
+        _lastRefresh = nowMs();
+      }
+    } on Object {
+      // The source should not throw; if it does, keep what we have.
     }
+    if (_disposed) return;
     _settled = true;
     _setSnapshot(_snapshot);
   }
