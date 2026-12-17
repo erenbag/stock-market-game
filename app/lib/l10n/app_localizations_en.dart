@@ -98,4 +98,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get priceUnavailable => 'no price';
+
+  @override
+  String get stockNews => 'News';
+
+  @override
+  String get stockToday => 'today';
+
+  @override
+  String get stockPeriodDay => '1D';
+
+  @override
+  String get stockPeriodWeek => '1W';
+
+  @override
+  String get stockPeriodMonth => '1M';
+
+  @override
+  String get stockPeriodAll => 'All';
+
+  @override
+  String get stockBuy => 'BUY';
+
+  @override
+  String get stockSell => 'SELL';
+
+  @override
+  String get stockBuySemantics => 'Buy, coming soon';
+
+  @override
+  String get stockSellSemantics => 'Sell, coming soon';
+
+  @override
+  String get stockTradeSoon => 'Trading opens soon';
+
+  @override
+  String get stockNotFound => 'Stock not found';
+
+  @override
+  String stockChartSemantics(String period) {
+    return 'Price chart, $period';
+  }
+
+  @override
+  String get sectorTech => 'Technology';
+
+  @override
+  String get sectorEnergy => 'Energy';
+
+  @override
+  String get sectorFood => 'Food';
+
+  @override
+  String get sectorTransport => 'Transport';
+
+  @override
+  String get sectorHealth => 'Health';
 }

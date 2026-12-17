@@ -256,6 +256,114 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'fiyat yok'**
   String get priceUnavailable;
+
+  /// No description provided for @stockNews.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haber'**
+  String get stockNews;
+
+  /// No description provided for @stockToday.
+  ///
+  /// In tr, this message translates to:
+  /// **'bugün'**
+  String get stockToday;
+
+  /// No description provided for @stockPeriodDay.
+  ///
+  /// In tr, this message translates to:
+  /// **'1G'**
+  String get stockPeriodDay;
+
+  /// No description provided for @stockPeriodWeek.
+  ///
+  /// In tr, this message translates to:
+  /// **'1H'**
+  String get stockPeriodWeek;
+
+  /// No description provided for @stockPeriodMonth.
+  ///
+  /// In tr, this message translates to:
+  /// **'1A'**
+  String get stockPeriodMonth;
+
+  /// No description provided for @stockPeriodAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümü'**
+  String get stockPeriodAll;
+
+  /// No description provided for @stockBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'AL'**
+  String get stockBuy;
+
+  /// No description provided for @stockSell.
+  ///
+  /// In tr, this message translates to:
+  /// **'SAT'**
+  String get stockSell;
+
+  /// No description provided for @stockBuySemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Al, yakında'**
+  String get stockBuySemantics;
+
+  /// No description provided for @stockSellSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sat, yakında'**
+  String get stockSellSemantics;
+
+  /// No description provided for @stockTradeSoon.
+  ///
+  /// In tr, this message translates to:
+  /// **'Alım satım yakında açılacak'**
+  String get stockTradeSoon;
+
+  /// No description provided for @stockNotFound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisse bulunamadı'**
+  String get stockNotFound;
+
+  /// No description provided for @stockChartSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyat grafiği, {period}'**
+  String stockChartSemantics(String period);
+
+  /// No description provided for @sectorTech.
+  ///
+  /// In tr, this message translates to:
+  /// **'Teknoloji'**
+  String get sectorTech;
+
+  /// No description provided for @sectorEnergy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Enerji'**
+  String get sectorEnergy;
+
+  /// No description provided for @sectorFood.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gıda'**
+  String get sectorFood;
+
+  /// No description provided for @sectorTransport.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ulaşım'**
+  String get sectorTransport;
+
+  /// No description provided for @sectorHealth.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sağlık'**
+  String get sectorHealth;
 }
 
 class _AppLocalizationsDelegate

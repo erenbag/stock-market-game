@@ -97,4 +97,60 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get priceUnavailable => 'fiyat yok';
+
+  @override
+  String get stockNews => 'Haber';
+
+  @override
+  String get stockToday => 'bugün';
+
+  @override
+  String get stockPeriodDay => '1G';
+
+  @override
+  String get stockPeriodWeek => '1H';
+
+  @override
+  String get stockPeriodMonth => '1A';
+
+  @override
+  String get stockPeriodAll => 'Tümü';
+
+  @override
+  String get stockBuy => 'AL';
+
+  @override
+  String get stockSell => 'SAT';
+
+  @override
+  String get stockBuySemantics => 'Al, yakında';
+
+  @override
+  String get stockSellSemantics => 'Sat, yakında';
+
+  @override
+  String get stockTradeSoon => 'Alım satım yakında açılacak';
+
+  @override
+  String get stockNotFound => 'Hisse bulunamadı';
+
+  @override
+  String stockChartSemantics(String period) {
+    return 'Fiyat grafiği, $period';
+  }
+
+  @override
+  String get sectorTech => 'Teknoloji';
+
+  @override
+  String get sectorEnergy => 'Enerji';
+
+  @override
+  String get sectorFood => 'Gıda';
+
+  @override
+  String get sectorTransport => 'Ulaşım';
+
+  @override
+  String get sectorHealth => 'Sağlık';
 }
