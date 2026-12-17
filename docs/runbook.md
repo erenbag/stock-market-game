@@ -44,6 +44,7 @@ Teşhis: çalışmanın logunda hangi adım kırıldığına ve `error:` satır�
 | `advance`: durum çözülemiyor (GCM) | `STATE_KEY` yanlış/kayıp ya da durum bozuk | 5, 9 |
 | `... environment variable ... missing or empty` (çıkış 2) | Secret tanımlı değil | 6 (secret'ı ekle), sonra yeniden çalıştır |
 | Çalışma iptal (zaman aşımı) | Ağ/yarış | Yeniden çalıştır (3.2) |
+| `deployment-retry` adımı: `No artifacts named "github-pages" were found` | Pages dağıtımı yüklenen paketi iki denemede de göremedi (actions/deploy-pages#451); durum commit'lenmedi, veri kaybı yok | Yeniden çalıştır; tekrarlarsa githubstatus.com |
 
 Her düzeltmeden sonra doğrulama: `gh workflow run publish.yml --ref main`, çalışmanın yeşil bittiğini izle, sonra
 `engine/.venv/Scripts/python -m market_engine check` (çıkış 0, `ok: fresh`).
@@ -222,4 +223,4 @@ Sıra: secret'lar (6) -> config PR'ı `main`'e merge -> aşağıdaki adımlar.
 4. **Geri yükleme denemesi:** drill, `engine-state`'te en az bir ilerleten publish commit'i ister (gerçek zaman lansmanı geçince oluşur). Sonra: `gh workflow run restore-drill.yml --ref main -f commits_back=1`. Varsayılan 4 erken biter (`engine-state has fewer than 4 earlier commits.`); genesis'ten hemen sonra `HEAD~1` yalnız başlangıç (init) commit'idir.
 5. **`engine-state` dalını koru:** force push ve silme kapalı olsun (repo ayarı; ayarı kullanıcı yapar). Normal commit'le geri yükleme (3.1, 12) bundan etkilenmez.
 6. **Bilinen:** Pages `Cache-Control: max-age=600` gönderir, önbellek kırıcı yoktur; bir dağıtımdan sonraki ~10 dakika içinde `fetch` özet (hash) uyuşmazlığı görebilir. Yeniden çalıştır.
-7. İlk indirme boyutunu (NFR-04) bu aşamada ölç ve `docs/gereksinimler.md`'ye yaz.
+7. İlk indirme boyutunu (NFR-04) bu aşamada ölç ve `docs/gereksinimler.md`'ye yaz (2026-12-17: 815 KiB).
