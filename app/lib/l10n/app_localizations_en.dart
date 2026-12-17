@@ -49,7 +49,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get monitorTabPortfolio => 'Portfolio';
 
   @override
-  String get marketPlaceholder => 'Market list is being prepared';
+  String get marketLoadingTitle => 'Loading the market…';
+
+  @override
+  String get marketLoadingHint =>
+      'The first launch downloads about 1 MB of data.';
+
+  @override
+  String get offlineTitle => 'No internet connection';
+
+  @override
+  String get offlineBody =>
+      'The market data could not be downloaded yet. Check your connection and try again.';
+
+  @override
+  String get offlineRetry => 'Try again';
+
+  @override
+  String staleBanner(String time) {
+    return '⚠ Data is out of date · last update $time';
+  }
 
   @override
   String get newsComingSoon => 'News coming soon';

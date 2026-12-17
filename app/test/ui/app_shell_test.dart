@@ -30,7 +30,9 @@ Future<MarketController> pumpApp(
 Future<void> openMonitor(WidgetTester tester,
     {String label = 'Monitör'}) async {
   await tester.tap(find.bySemanticsLabel(label));
-  await tester.pumpAndSettle();
+  // Fixed pumps: the loading spinner (no data yet) never settles.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 void main() {

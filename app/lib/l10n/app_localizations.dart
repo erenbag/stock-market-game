@@ -173,11 +173,41 @@ abstract class AppLocalizations {
   /// **'Portföy'**
   String get monitorTabPortfolio;
 
-  /// No description provided for @marketPlaceholder.
+  /// No description provided for @marketLoadingTitle.
   ///
   /// In tr, this message translates to:
-  /// **'Piyasa listesi hazırlanıyor'**
-  String get marketPlaceholder;
+  /// **'Piyasa yükleniyor…'**
+  String get marketLoadingTitle;
+
+  /// No description provided for @marketLoadingHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'İlk açılışta yaklaşık 1 MB veri indirilir.'**
+  String get marketLoadingHint;
+
+  /// No description provided for @offlineTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'İnternet bağlantısı yok'**
+  String get offlineTitle;
+
+  /// No description provided for @offlineBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa verisi henüz indirilemedi. Bağlantını kontrol edip tekrar dene.'**
+  String get offlineBody;
+
+  /// No description provided for @offlineRetry.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tekrar dene'**
+  String get offlineRetry;
+
+  /// No description provided for @staleBanner.
+  ///
+  /// In tr, this message translates to:
+  /// **'⚠ Veri güncel değil · son güncelleme {time}'**
+  String staleBanner(String time);
 
   /// No description provided for @newsComingSoon.
   ///

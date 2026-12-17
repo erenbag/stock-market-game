@@ -5,8 +5,10 @@ import '../../config/game_config.g.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
+import '../../market_controller.dart';
 import '../theme.dart';
 import 'market_list.dart';
+import '../widgets/stale_banner.dart';
 import 'news_placeholder.dart';
 import 'portfolio_placeholder.dart';
 
@@ -89,6 +91,17 @@ class _MonitorScreenState extends State<MonitorScreen> {
                     Tab(text: l10n.monitorTabPortfolio),
                   ],
                 ),
+              ),
+              ListenableBuilder(
+                listenable: Listenable.merge([AppScope.of(context), _ticker!]),
+                builder: (context, _) {
+                  final c = AppScope.of(context);
+                  final end = c.playback?.dataEndMs;
+                  if (c.status != MarketStatus.stale || end == null) {
+                    return const SizedBox.shrink();
+                  }
+                  return StaleBanner(lastUpdateMs: end);
+                },
               ),
               Expanded(
                 child: TabBarView(

@@ -83,6 +83,12 @@ class MarketPlayback {
     return out;
   }
 
+  /// End of the data the user can see (exclusive); null without windows.
+  int? get dataEndMs {
+    final ws = snapshot.windows;
+    return ws.isEmpty ? null : _windowEnd(ws.last);
+  }
+
   /// `live` while the last window still covers [nowMs]; `stale` once the data
   /// has run out. With no windows there is no data yet, which is not stale.
   PlaybackStatus status(int nowMs) {

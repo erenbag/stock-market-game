@@ -28,6 +28,10 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   bool _started = false;
   bool _disposed = false;
   Timer? _timer;
+  Future<void>? _inFlight;
+
+  /// True while a refresh is running (the retry button disables itself).
+  bool get refreshing => _inFlight != null;
 
   MarketSnapshot? get snapshot => _snapshot;
   MarketPlayback? get playback => _playback;
@@ -64,7 +68,20 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     await refreshNow();
   }
 
-  Future<void> refreshNow() async {
+  /// Single-flight: a call during a running refresh joins it.
+  Future<void> refreshNow() {
+    final running = _inFlight;
+    if (running != null) return running;
+    final run = _refresh().whenComplete(() {
+      _inFlight = null;
+      if (!_disposed) notifyListeners();
+    });
+    _inFlight = run;
+    if (!_disposed) notifyListeners();
+    return run;
+  }
+
+  Future<void> _refresh() async {
     try {
       final result = await _source.refresh();
       if (_disposed) return;

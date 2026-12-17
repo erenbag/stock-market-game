@@ -49,7 +49,25 @@ class AppLocalizationsTr extends AppLocalizations {
   String get monitorTabPortfolio => 'Portföy';
 
   @override
-  String get marketPlaceholder => 'Piyasa listesi hazırlanıyor';
+  String get marketLoadingTitle => 'Piyasa yükleniyor…';
+
+  @override
+  String get marketLoadingHint => 'İlk açılışta yaklaşık 1 MB veri indirilir.';
+
+  @override
+  String get offlineTitle => 'İnternet bağlantısı yok';
+
+  @override
+  String get offlineBody =>
+      'Piyasa verisi henüz indirilemedi. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get offlineRetry => 'Tekrar dene';
+
+  @override
+  String staleBanner(String time) {
+    return '⚠ Veri güncel değil · son güncelleme $time';
+  }
 
   @override
   String get newsComingSoon => 'Haberler yakında';
