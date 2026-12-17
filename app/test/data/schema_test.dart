@@ -130,10 +130,25 @@ void main() {
     });
   });
 
-  test('gunzipJson enforces the size cap', () {
+  Matcher capError(String part) => throwsA(isA<IntegrityException>()
+      .having((e) => e.message, 'message', contains(part)));
+
+  test('gunzipJson decompressed cap fires (default 50 MiB)', () {
     final big = gzip.encode(Uint8List(60 * 1024 * 1024));
     expect(() => gunzipJson(Uint8List.fromList(big)),
-        throwsA(isA<IntegrityException>()));
+        capError('decompressed file exceeds the size limit'));
+  });
+
+  test('gunzipJson small cap fires on a high-ratio input', () {
+    final z = Uint8List.fromList(gzip.encode(Uint8List(1024 * 1024)));
+    expect(() => gunzipJson(z, maxBytes: 5000),
+        capError('decompressed file exceeds the size limit'));
+  });
+
+  test('gunzipJson compressed-size cap fires', () {
+    final z = Uint8List.fromList(gzip.encode(utf8.encode('[1,2,3]')));
+    expect(() => gunzipJson(z, maxBytes: 5),
+        capError('compressed file exceeds'));
   });
 
   test('gunzipJson rejects garbage', () {
