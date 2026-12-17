@@ -36,6 +36,19 @@ GOLDEN_BLKS_FIRST_100 = [
     8805, 8804, 8811, 8812, 8814, 8814, 8816, 8811, 8805, 8804,
 ]
 
+# SHA-256 of every other published file (the manifest is derived from these). When daily candles
+# moved to the market day (21:00 UTC) only ``candles/1d.json.gz`` changed (it was
+# afffc13b9dac894de06d654d59c57c32d3dc2d8fd661a189baae2f0dc87e04fd); the rest are unchanged.
+GOLDEN_FILE_SHA256 = {
+    "candles/1d.json.gz": "17ba8d6f0d379853d491524c7dab9b5b43f73d1af3a6e2c2da6a067970972535",
+    "candles/1h.json.gz": "fcde36dfc99b1a31df19d387e82b487ac2c8ff38f806309bac901cc567763cd1",
+    "candles/1m.json.gz": "2ede871d8cb1936c0da1a59ca283f653be6aa629e407f5397faa323f23bec743",
+    "corporate.json": "4e4302c9b083d61b0bf95cb170231ec1e21a396d6726c07db935a5bdba7028db",
+    "funds.json": "eb22a7c556e1d836944afc124bb79baf9a02fe8766e26d85673019782aaba895",
+    "news.json": "f93fc11acf4110703242bb11c34b8df13524f59c0fee02b72ed57f150938d1e9",
+    "universe.json": "8bde75f3342c3a3a606335ae11781dbce0a403245a89b13ca21a0b0c7acc7150",
+}
+
 
 def test_golden_genesis_and_first_window(tmp_path):
     u = build_universe()
@@ -52,3 +65,11 @@ def test_golden_genesis_and_first_window(tmp_path):
     assert len(windows) == 1
     assert blks == GOLDEN_BLKS_FIRST_100
     assert sha == GOLDEN_TICK_SHA256
+    files = {
+        p.relative_to(tmp_path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in tmp_path.rglob("*")
+        if p.is_file() and p.name != "manifest.json" and p.parent.name != "ticks"
+    }
+    if os.environ.get("GOLDEN_PRINT"):
+        print(f"\nGOLDEN_FILE_SHA256 = {files!r}")
+    assert files == GOLDEN_FILE_SHA256

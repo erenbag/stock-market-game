@@ -3,11 +3,12 @@
 import math
 from dataclasses import dataclass
 
+from market_engine.corporate import MARKET_DAY_OFFSET_MS
 from market_engine.rng import Rng
 from market_engine.universe import Fund, Universe
 
-# 21:00 UTC == 00:00 Istanbul (UTC+3).
-NAV_TIME_OF_DAY_MS = 21 * 3600 * 1000
+# Fund NAVs are stamped at the market day start (config; 21:00 UTC == 00:00 Istanbul).
+NAV_TIME_OF_DAY_MS = MARKET_DAY_OFFSET_MS
 
 _MM_DAILY_DRIFT = 0.10 / 365
 _MM_NOISE = 0.00002

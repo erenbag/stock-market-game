@@ -6,6 +6,9 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ## [Unreleased]
 
+### Changed
+- Daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.
+
 ### Fixed
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
 

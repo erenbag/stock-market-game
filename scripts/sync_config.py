@@ -24,6 +24,7 @@ CONFIG_KEYS = (
     "tick_seconds",
     "window_hours",
     "signal_accuracy",
+    "market_day_start_utc_hour",
     "data_base_url",
     "data_public_key",
 )
@@ -63,6 +64,7 @@ def _render_dart(config: dict) -> str:
         f"  static const int tickSeconds = {int(config['tick_seconds'])};\n"
         f"  static const int windowHours = {int(config['window_hours'])};\n"
         f"  static const double signalAccuracy = {float(config['signal_accuracy'])!r};\n"
+        f"  static const int marketDayStartUtcHour = {int(config['market_day_start_utc_hour'])};\n"
         f"  static const String dataBaseUrl = {_dart_str(config['data_base_url'])};\n"
         f"  static const String dataPublicKey = {_dart_str(config['data_public_key'])};\n"
         "}\n"

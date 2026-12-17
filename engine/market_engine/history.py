@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from market_engine.corporate import DAY_MS, DividendEvent, EarningsReport
+from market_engine.corporate import (
+    DAY_MS,
+    MARKET_DAY_OFFSET_MS,
+    DividendEvent,
+    EarningsReport,
+    market_day_start_ms,  # noqa: F401  (re-exported)
+)
 from market_engine.funds import FundNav
 from market_engine.news import HOUR_MS, NewsEvent
 from market_engine.simulator import MarketState, Simulator, initial_market_state
@@ -36,11 +42,16 @@ class Genesis:
     fund_navs: list[FundNav]
 
 
-def aggregate(prices: Iterable[tuple[int, int]], interval_ms: int) -> list[Candle]:
-    """Bucket (time, price) pairs (in time order) into OHLC candles."""
+def aggregate(
+    prices: Iterable[tuple[int, int]], interval_ms: int, offset_ms: int = 0
+) -> list[Candle]:
+    """Bucket (time, price) pairs (in time order) into OHLC candles.
+
+    Buckets start at offset_ms + k * interval_ms (UTC-aligned when offset_ms is 0).
+    """
     out: list[Candle] = []
     for t, p in prices:
-        b = t - t % interval_ms
+        b = t - (t - offset_ms) % interval_ms
         if out and out[-1].t_ms == b:
             k = out[-1]
             out[-1] = Candle(b, k.o, max(k.h, p), min(k.l, p), p)
@@ -90,7 +101,7 @@ def generate_genesis(sim: Simulator, launch_ms: int, days: int = 365) -> Genesis
             state, out = sim.advance(state, t_next, step_ms)
             for i in ids:
                 series = [(pt, p[i]) for pt, p in out.prices]
-                c1d[i] = merge_candles(c1d[i], aggregate(series, DAY_MS))
+                c1d[i] = merge_candles(c1d[i], aggregate(series, DAY_MS, MARKET_DAY_OFFSET_MS))
                 c1h[i] = merge_candles(c1h[i], trim(aggregate(series, HOUR_MS), from_1h))
                 if step_ms == MINUTE_MS:
                     c1m[i] = merge_candles(c1m[i], trim(aggregate(series, MINUTE_MS), from_1m))

@@ -391,3 +391,16 @@ def test_verify_site_refuses_small_order_public_key(genesis_dir):
 
     with pytest.raises(UsageError):
         verify_site(genesis_dir, base64.b64encode(bytes(32)).decode())
+
+
+def test_add_prices_daily_candles_use_market_day_and_split_equals_whole():
+    start = LAUNCH - 5 * HOUR
+    pts = [(start + i * 10 * 60_000, 1000 + (i * 37) % 91) for i in range(120)]  # 20 h
+    whole, split = PublicData(), PublicData()
+    whole.add_prices({"X": pts})
+    split.add_prices({"X": pts[:50]})
+    split.add_prices({"X": pts[50:]})
+    assert whole.candles_1d == split.candles_1d
+    assert all(k.t_ms % DAY == 21 * HOUR for k in whole.candles_1d["X"])
+    assert [k.t_ms for k in whole.candles_1d["X"]] == [LAUNCH - 2 * DAY + 21 * HOUR, LAUNCH - DAY + 21 * HOUR]
+    assert all(k.t_ms % HOUR == 0 for k in whole.candles_1h["X"])

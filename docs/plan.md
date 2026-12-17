@@ -100,7 +100,7 @@ Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar
 | `corporate.json` | `{earnings: [{company_id, time_ms, week_index, net_income_kurus, eps_kurus, book_value_per_share_kurus}], dividends: [{company_id, announce_ms, ex_ms, amount_per_share_kurus}]}` | her çalışma |
 | `funds.json` | `{fund_id: [[day_ms, nav_e4]]}` (`day_ms` = o günün 21:00 UTC NAV anı) | her çalışma |
 
-Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı; günlük mum 00:00 UTC'de başlar).
+Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı); günlük mum istisnadır: piyasa gününe hizalanır ve 21:00 UTC'de (Türkiye 00:00) başlar (`config/game.json` > `market_day_start_utc_hour`). Fon NAV anı da aynı sınırdır.
 
 **Uygulama için sözleşme (gelecek veri dosyada durur):** dosyalar "şimdi"den ~12 saat ilerisini içerir. `news.json`, `corporate.json` ve `funds.json` yayınlanan pencerelerin içindeki ileri tarihli kayıtları da taşır; mum dosyaları da pencerelerin sonuna kadar üretilmiş mumları içerir. Bu yüzden uygulama:
 
@@ -114,7 +114,7 @@ Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı; günlük mum 00
 - Durum dosyası yayınlanan klasörün (`--out`) dışında tutulur; CLI içerideyse reddeder.
 - `advance`, `--out` durum dosyasının gerisindeyse (son yayın gitmemiş, durum kaydedilmiş) çıkış kodu 3 ile durur; yayın önce geri yüklenmelidir. `--out`'un önde olması sorun değildir.
 - Durum dosyası tohumun parmak izini taşır; farklı `MARKET_SEED` ile `advance` çıkış kodu 3 verir.
-- `config/game.json`'daki `tick_seconds`, `window_hours` ve `signal_accuracy` piyasa yaşarken değiştirilmez (değişiklik yeni `genesis` demektir).
+- `config/game.json`'daki `tick_seconds`, `window_hours`, `signal_accuracy` ve `market_day_start_utc_hour` piyasa yaşarken değiştirilmez (değişiklik yeni `genesis` demektir).
 
 ---
 

@@ -61,6 +61,15 @@ def test_nav_time_is_midnight_istanbul():
     assert (NAV_TIME_OF_DAY_MS + 3 * HOUR) % (24 * HOUR) == 0
 
 
+def test_nav_time_derives_from_market_day_start():
+    from market_engine.config import load_config
+    from market_engine.history import market_day_start_ms
+
+    assert NAV_TIME_OF_DAY_MS == load_config().market_day_start_utc_hour * HOUR
+    d = 20_000 * 24 * HOUR + NAV_TIME_OF_DAY_MS
+    assert market_day_start_ms(d) == d
+
+
 def test_fundnav_is_frozen():
     n = FundNav("KMBR", 0, 10000)
     try:

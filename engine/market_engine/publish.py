@@ -16,7 +16,12 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from market_engine.corporate import DAY_MS, DividendEvent, EarningsReport
+from market_engine.corporate import (
+    DAY_MS,
+    MARKET_DAY_OFFSET_MS,
+    DividendEvent,
+    EarningsReport,
+)
 from market_engine.funds import FundNav
 from market_engine.history import Candle, Genesis, aggregate, merge_candles, trim
 from market_engine.model import price_kurus
@@ -32,7 +37,12 @@ MANIFEST_KEEP_MS = 2 * DAY_MS
 CANDLES_1M_KEEP_MS = DAY_MS
 CANDLES_1H_KEEP_MS = 31 * DAY_MS
 EVENTS_KEEP_MS = 30 * DAY_MS
-_INTERVALS = (("1m", MINUTE_MS), ("1h", HOUR_MS), ("1d", DAY_MS))
+# (name, bucket size, bucket offset): daily candles start at the market day, not at 00:00 UTC.
+_INTERVALS = (
+    ("1m", MINUTE_MS, 0),
+    ("1h", HOUR_MS, 0),
+    ("1d", DAY_MS, MARKET_DAY_OFFSET_MS),
+)
 
 
 class PublishError(ValueError):
@@ -130,10 +140,10 @@ class PublicData:
             self.funds[fid] = [[d, series[d]] for d in sorted(series)]
 
     def add_prices(self, series: dict[str, list[tuple[int, int]]]) -> None:
-        for name, interval in _INTERVALS:
+        for name, interval, offset in _INTERVALS:
             target = self.candles(name)
             for cid, pts in series.items():
-                target[cid] = merge_candles(target.get(cid, []), aggregate(pts, interval))
+                target[cid] = merge_candles(target.get(cid, []), aggregate(pts, interval, offset))
 
     def trim(self, now_ms: int) -> None:
         for cid in self.candles_1m:
@@ -319,7 +329,7 @@ def write_outputs(
     listed.sort(key=lambda w: w["start_ms"])
 
     _write(out_dir / "universe.json", canonical_json(universe_doc(universe)))
-    for name, _ in _INTERVALS:
+    for name, _, _ in _INTERVALS:
         _write(
             out_dir / "candles" / f"{name}.json.gz",
             gzip_bytes(canonical_json(_candles_doc(data.candles(name)))),
@@ -371,7 +381,7 @@ def read_previous(out_dir: Path) -> Previous:
         if manifest.get("schema_version") != SCHEMA_VERSION:  # type: ignore[union-attr]
             raise PublishError(f"unsupported schema_version in {out_dir / 'manifest.json'}")
         data = PublicData()
-        for name, _ in _INTERVALS:
+        for name, _, _ in _INTERVALS:
             doc = _read_json(out_dir / "candles" / f"{name}.json.gz")
             data.candles(name).update(
                 {cid: [Candle(*k) for k in ks] for cid, ks in doc.items()}  # type: ignore[union-attr]
