@@ -243,6 +243,8 @@ class _StockScreenState extends State<StockScreen> {
       );
 
   Widget _tradeButton(String label, String semantics, Color color) => Semantics(
+        button: true,
+        enabled: false,
         label: semantics,
         excludeSemantics: true,
         child: Opacity(

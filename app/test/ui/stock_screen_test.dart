@@ -193,6 +193,23 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
   });
 
+  testWidgets('AL and SAT are exposed as disabled buttons', (tester) async {
+    final h = tester.ensureSemantics();
+    await _pump(tester);
+    for (final label in ['Al, yakında', 'Sat, yakında']) {
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        matchesSemantics(
+          label: label,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+    }
+    h.dispose();
+  });
+
   testWidgets('no snapshot yet shows a loading body, not not-found',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 800));

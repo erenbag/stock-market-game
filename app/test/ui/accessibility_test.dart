@@ -57,6 +57,7 @@ Future<void> _guidelines(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 }
 
+// Contrast is scale-independent, so textContrastGuideline runs at 100% only.
 void main() {
   for (final large in [true, false]) {
     final tag = large ? '200%' : '100%';
