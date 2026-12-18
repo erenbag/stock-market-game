@@ -29,12 +29,16 @@ class FakeSource implements MarketSource {
   /// When set, [refresh] waits for it before answering.
   Completer<RefreshResult>? refreshGate;
 
+  /// When set, [loadCached] waits for it before answering.
+  Completer<void>? loadGate;
+
   @override
   final ServerClock clock;
 
   @override
   Future<MarketSnapshot?> loadCached() async {
     loadCalls++;
+    await loadGate?.future;
     final error = loadError;
     if (error != null) throw error;
     return cached;

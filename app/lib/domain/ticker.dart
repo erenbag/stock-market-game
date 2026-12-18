@@ -30,8 +30,11 @@ class Ticker extends ChangeNotifier {
     if (_disposed) return;
     final now = _nowMs();
     // A timer may fire a little before the boundary; never count one
-    // boundary twice.
-    final reached = now > _target ? now : _target;
+    // boundary twice. A larger backward jump (clock offset corrected) means
+    // the old target is stale: re-anchor on the current time instead.
+    final reached = now >= _target - _stepMs
+        ? (now > _target ? now : _target)
+        : now;
     notifyListeners();
     if (_disposed) return;
     _schedule(reached);

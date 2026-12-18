@@ -36,6 +36,7 @@ class OfficeScreen extends StatelessWidget {
                     button: true,
                     label: l10n.officeMonitorLabel,
                     excludeSemantics: true,
+                    onTap: onOpenMonitor,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: onOpenMonitor,

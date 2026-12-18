@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -401,6 +403,29 @@ void main() {
         everyElement(isNot(RefreshStatus.failed)));
     expect(await repo.loadCached(), isNotNull);
     expectSameTree(readTree(current()), site);
+  });
+
+  test('an older but validly signed manifest never rolls the cache back',
+      () async {
+    await repo.refresh();
+    final before = readTree(current());
+    // Re-sign the fixture manifest with an earlier generated_at_ms, using the
+    // fixture's TEST-ONLY key (sha256 of its documented source text).
+    final seed = (await Sha256().hash(
+            utf8.encode('TEST-ONLY stockgame app fixture signing key')))
+        .bytes;
+    final older = utf8
+        .encode(utf8.decode(site['manifest.json']!).replaceFirst(
+            '"generated_at_ms":1798785000000', '"generated_at_ms":1798784000000'));
+    expect(older, isNot(orderedEquals(site['manifest.json']!)));
+    final sig = await Ed25519()
+        .sign(older, keyPair: await Ed25519().newKeyPairFromSeed(seed));
+    site['manifest.json'] = Uint8List.fromList(older);
+    site['manifest.sig'] =
+        Uint8List.fromList(utf8.encode(base64.encode(sig.bytes)));
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.unchanged, reason: r.reason);
+    expectSameTree(readTree(current()), before);
   });
 
   test('unchanged does not mask a damaged cache', () async {

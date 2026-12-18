@@ -55,8 +55,6 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> start() async {
     if (_started || _disposed) return;
     _started = true;
-    WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
     MarketSnapshot? cached;
     try {
       cached = await _source.loadCached();
@@ -64,7 +62,11 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
       // An unreadable cache is the same as no cache.
       _report(e, st);
     }
+    if (_disposed) return;
     _setSnapshot(cached);
+    // Only now: a resume or timer refresh must not race the initial load.
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
     await refreshNow();
   }
 

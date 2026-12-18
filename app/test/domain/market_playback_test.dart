@@ -164,19 +164,15 @@ void main() {
       expect(zero.changeTodayBp('A', d2 - 1000), isNull);
     });
 
-    test('hand-computed value on the fixture', () {
+    test('literal value on the fixture', () {
       final snap = fixtureSnapshot();
       final pb = MarketPlayback(snap);
       final id = snap.universe.companies.first.id;
-      final now = FixtureSite.nowMs;
-      final dayStart = pb.marketDayStartMs(now);
-      final ref = snap.candles1d.byCompany[id]!
-          .lastWhere((c) => c.tMs < dayStart)
-          .c;
-      final price = pb.priceAt(id, now)!;
-      final num = (price - ref) * 10000;
-      final q = (num.abs() * 2 + ref) ~/ (2 * ref);
-      expect(pb.changeTodayBp(id, now), num < 0 ? -q : q);
+      expect(id, 'BLKS');
+      // Read once from the fixture: price at now = 9183 kuruş; market day
+      // starts 1798750800000, so the reference is the 1798664400000 close,
+      // 9475. (9183 - 9475) * 10000 / 9475 = -308.18 -> -308 bp.
+      expect(pb.changeTodayBp(id, FixtureSite.nowMs), -308);
     });
   });
 }

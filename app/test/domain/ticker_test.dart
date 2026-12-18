@@ -67,6 +67,48 @@ void main() {
     });
   });
 
+  test('keeps ticking every 10 s after the clock moves back 2 h', () {
+    fakeAsync((async) {
+      var skew = 0;
+      int now() => base + async.elapsed.inMilliseconds + skew;
+      final ticker = Ticker(nowMs: now);
+      var n = 0;
+      ticker.addListener(() => n++);
+      ticker.start();
+      skew = -const Duration(hours: 2).inMilliseconds;
+      // The pending timer fires, sees the jump and must re-anchor.
+      async.elapse(const Duration(milliseconds: 7000));
+      expect(n, 1);
+      async.elapse(const Duration(seconds: 30));
+      expect(n, 4);
+      ticker.dispose();
+    });
+  });
+
+  test('re-anchors when the clock offset is corrected after first sync', () {
+    fakeAsync((async) {
+      // Device clock 2 h fast; the first download corrects the offset.
+      var offset = 0;
+      int now() =>
+          base +
+          const Duration(hours: 2).inMilliseconds +
+          async.elapsed.inMilliseconds +
+          offset;
+      final ticker = Ticker(nowMs: now);
+      var n = 0;
+      ticker.addListener(() => n++);
+      ticker.start();
+      async.elapse(const Duration(seconds: 12));
+      expect(n, 1);
+      offset = -const Duration(hours: 2).inMilliseconds;
+      async.elapse(const Duration(seconds: 10));
+      final afterFix = n;
+      async.elapse(const Duration(seconds: 40));
+      expect(n - afterFix, 4);
+      ticker.dispose();
+    });
+  });
+
   test('custom step', () {
     fakeAsync((async) {
       int now() => 1000000 + async.elapsed.inMilliseconds;

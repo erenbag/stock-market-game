@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -68,6 +69,14 @@ void main() {
         expect(tester.takeException(), isNull);
         await _guidelines(tester);
         if (!large) await expectLater(tester, meetsGuideline(textContrastGuideline));
+        h.dispose();
+      });
+
+      testWidgets('office monitor exposes a tap action', (tester) async {
+        final h = tester.ensureSemantics();
+        await _pump(tester, large: large);
+        final node = tester.getSemantics(find.bySemanticsLabel('Monitör'));
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
         h.dispose();
       });
 

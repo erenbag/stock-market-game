@@ -247,6 +247,26 @@ class MarketRepository implements MarketSource {
 
       final cachedManifest = File('${_current.path}${Platform.pathSeparator}$_manifestName');
       final cachedSig = File('${_current.path}${Platform.pathSeparator}$_sigName');
+      // A CDN edge may serve a validly signed but older manifest for a while:
+      // never roll a healthy cache back to it.
+      if (cachedManifest.existsSync() && cachedSig.existsSync()) {
+        int? cachedAt;
+        try {
+          cachedAt = (await _verifier.verifyManifest(
+            cachedManifest.readAsBytesSync(),
+            cachedSig.readAsBytesSync(),
+          ))
+              .generatedAtMs;
+        } on Object {
+          cachedAt = null; // damaged cache: let the normal path repair it
+        }
+        if (cachedAt != null &&
+            manifest.generatedAtMs < cachedAt &&
+            await _currentIsValid()) {
+          _persistClock();
+          return RefreshResult.unchanged;
+        }
+      }
       if (cachedManifest.existsSync() &&
           cachedSig.existsSync() &&
           _same(cachedManifest.readAsBytesSync(), manifestBytes) &&
