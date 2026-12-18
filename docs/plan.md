@@ -212,7 +212,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 - ✅ 3.2 Barındırmaya yükleme (GitHub Pages, `actions/deploy-pages`); eski pencereleri 2 gün sonra sil.
 - 3.3 İlk "genesis" çalıştırması (1 yıllık geçmiş) ayrı bir elle tetiklenen iş. ✅ Workflow hazır; ilk gerçek çalıştırma canlıya almada (birleştirme sonrası, açık).
 - ✅ 3.4 İzleme: çalışma başarısızsa Actions e-postası; `manifest.generated_at_ms` 8 saatten eskiyse CI rozetinde kırmızı (basit kontrol işi).
-- ✅ 3.5 Yayınlanan dosyaları imzala, uygulamada doğrula: motor tarafı ✅; uygulama tarafı Faz 4 ([#48](https://github.com/erenbag/stock-market-game/issues/48)).
+- ✅ 3.5 Yayınlanan dosyaları imzala, uygulamada doğrula: motor tarafı ✅; uygulama tarafı Faz 4'te yapıldı ([#48](https://github.com/erenbag/stock-market-game/issues/48)).
 - ✅ 3.6 Başarısız yayın çalışmasında otomatik issue ([#49](https://github.com/erenbag/stock-market-game/issues/49)).
 - ✅ 3.7 Durum dosyası yedeği ve geri yükleme denemesi ([#50](https://github.com/erenbag/stock-market-game/issues/50)).
 - ✅ 3.8 Runbook: "yayın durdu, ne yaparım" ([#51](https://github.com/erenbag/stock-market-game/issues/51)).
@@ -228,17 +228,17 @@ def test_load_config_rejects_missing_key(tmp_path):
 **Bitiş ölçütü:** telefonda canlı akan piyasa görünüyor (10 sn'de bir değişen fiyatlar), internet kesilince son veriyle devam ediyor.
 **Test yaklaşımı:** veri katmanı birim testleri (sahte HTTP), `ServerClock` testi, widget testleri (sekmeler, piyasa listesi), Figma'daki ekranlarla golden testler, gerçek telefonda elle deneme.
 
-- 4.1 Veri katmanı: `MarketRepository` (manifest → pencere → mumlar/haber indir, diske önbellekle), `ServerClock` (HTTP `Date` farkı).
-- 4.2 Oynatıcı: `MarketPlayback.priceAt(companyId, DateTime now) -> int` (kuruş), 10 sn'de bir yayın.
-- 4.3 Ekranlar: alt sekmeler (Ofis, Eğitim, Profil); ofis arka planı + monitör dokunma alanı; monitör içinde Piyasa/Haber/Portföy sekmeleri, "← Ofis"; geçiş ≤ 0,5 sn.
-- 4.4 Hisse ekranı: fiyat, değişim, grafik (1G/1H/1A/Tümü), AL/SAT (bu fazda pasif), sağ üstte Haber düğmesi.
-- 4.5 Çevrimdışı: önbellekteki son veri; pencere bittiyse "veri güncel değil" bandı.
-- 4.6 Erişilebilirlik kontrolü ([#52](https://github.com/erenbag/stock-market-game/issues/52)).
-- 4.7 Uygulama sürüm numarası ([#57](https://github.com/erenbag/stock-market-game/issues/57)).
-- 4.8 Çökme raporlama kararı: kişisel veri toplamayan çözüm ya da yalnızca Play Console Android vitals; ADR ile ([#53](https://github.com/erenbag/stock-market-game/issues/53)).
+- ✅ 4.1 Veri katmanı: `MarketRepository` (manifest → pencere → mumlar/haber indir, diske önbellekle), `ServerClock` (HTTP `Date` farkı).
+- ✅ 4.2 Oynatıcı: `MarketPlayback.priceAt(companyId, DateTime now) -> int` (kuruş), 10 sn'de bir yayın.
+- ✅ 4.3 Ekranlar: alt sekmeler (Ofis, Eğitim, Profil); ofis arka planı + monitör dokunma alanı; monitör içinde Piyasa/Haber/Portföy sekmeleri, "← Ofis"; geçiş ≤ 0,5 sn.
+- ✅ 4.4 Hisse ekranı: fiyat, değişim, grafik (1G/1H/1A/Tümü), AL/SAT (bu fazda pasif), sağ üstte Haber düğmesi.
+- ✅ 4.5 Çevrimdışı: önbellekteki son veri; pencere bittiyse "veri güncel değil" bandı.
+- ✅ 4.6 Erişilebilirlik kontrolü ([#52](https://github.com/erenbag/stock-market-game/issues/52)).
+- ✅ 4.7 Uygulama sürüm numarası ([#57](https://github.com/erenbag/stock-market-game/issues/57)).
+- ✅ 4.8 Çökme raporlama kararı: kişisel veri toplamayan çözüm ya da yalnızca Play Console Android vitals; ADR ile ([#53](https://github.com/erenbag/stock-market-game/issues/53)).
 
 **Gereksinimler:** FR-01, 03, 16, 17; NFR-01, 02, 03, 04, 09, 11, 12. **Güvenlik:** MASVS Faz 4 (ağ, platform). **Yayın/işletme:** iç sürüm APK'sı; sürüm numarası Profil'de (4.7); çökme izleme yaklaşımı 4.8'e göre.
-**Kapı:** NFR-01/02/04/09 ölçüm yöntemleri bu faz planında yazılı ve ölçülmüş.
+**Kapı:** NFR-01/02/04/09 ölçüm yöntemleri bu faz planında yazılı ve ölçülmüş (kayıt: `gereksinimler.md` > Faz 4 ölçüm kaydı, Samsung Galaxy A36 5G).
 
 ## Faz 5: İşlem
 

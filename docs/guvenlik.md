@@ -10,7 +10,7 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 | Motor (GitHub Actions) | Spoofing/Elevation: ele geçirilmiş action ya da PR'dan secrets sızması | Action'lar commit SHA'sına sabit; `permissions` en az; `pull_request`'te secrets yok; Dependabot | 2b, 3 |
 | Şifreli durum (repoda) | Information disclosure: tohum/durum okunur | AES-GCM şifreli durum, anahtar yalnız `STATE_KEY` secret'ında, durum dosyası yayınlanmaz ([ADR-0003](adr/0003-encrypted-state-in-repo.md)) | 2, 3 |
 | Şifreli durum | Tampering: durum bozulur/geri sarılır | Sürüm ve tohum parmak izi denetimi; `--out` durumun gerisindeyse motor durur | 2 |
-| Yayın dosyaları (Pages) | Tampering: dosya değiştirilir | `manifest.json`'un ham baytları üzerinde Ed25519 imzası (`manifest.sig`) ve dosya başına SHA-256 (`manifest.files`); `fetch`, `verify` ve `check` doğrular. Uygulama tarafı doğrulama Faz 4'te ([#48](https://github.com/erenbag/stock-market-game/issues/48)); o zamana dek istemci şema doğrular, bozuk dosyada çökmez | 3, 4 |
+| Yayın dosyaları (Pages) | Tampering: dosya değiştirilir | `manifest.json`'un ham baytları üzerinde Ed25519 imzası (`manifest.sig`) ve dosya başına SHA-256 (`manifest.files`); `fetch`, `verify` ve `check` doğrular. Uygulama da aynı kuralları uygular (Faz 4, [#48](https://github.com/erenbag/stock-market-game/issues/48)): imza, dosya özetleri ve yol izin listesi doğrulanmadan veri önbelleğe girmez; doğrulama başarısızsa önceki veriyle devam eder, çökmez | 3, 4 |
 | Yayın dosyaları | Information disclosure: gelecek fiyat okunabilir | Gelecek veri yayınlanan dosyalardadır; istemci sunucu saatiyle düzeltilmiş zamana göre kırpar ([ADR-0006](adr/0006-future-data-in-files-client-clips.md), `plan.md` Kararlar #3). Kabul edilmiş risk: tek oyunculu oyunda yalnızca oyuncunun kendini etkiler; ligler gelince yeni ADR gerekir | 2, 3 |
 | Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; yerel hile yalnızca tek oyunculu oyunu etkiler (kabul edilmiş risk, `mimari.md`'deki gibi); ligler/sıralama eklenirse yeni ADR gerekir | 5, 7 |
 | Uygulama ağı | Man-in-the-middle | Yalnızca HTTPS, sertifika denetimi kapatılmaz | 4 |
@@ -19,8 +19,8 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 
 ## OWASP MASVS-L1 kontrol listesi (Dart için CodeQL yok, elle denetlenir)
 
-- [ ] **Faz 4 (ağ):** yalnızca HTTPS; sertifika/hostname denetimi açık; indirilen dosya şema sürümüyle doğrulanır, bozuksa çökmeden önceki veriye dönülür.
-- [ ] **Faz 4 (platform):** gereksiz izin yok; hata/günlük çıktısında gizli bilgi yok; derlemede hata ayıklama kapalı.
+- [x] **Faz 4 (ağ):** yalnızca HTTPS; sertifika/hostname denetimi açık; indirilen dosya şema sürümüyle doğrulanır, bozuksa çökmeden önceki veriye dönülür.
+- [x] **Faz 4 (platform):** gereksiz izin yok; hata/günlük çıktısında gizli bilgi yok; derlemede hata ayıklama kapalı.
 - [ ] **Faz 5 (depolama):** yerel veritabanı kişisel veri tutmaz; yedekleme kuralı yazılı.
 - [ ] **Faz 7:** RLS testleri geçer; `service_role` uygulamada yok; Play App Signing; gizlilik politikası, KVKK/GDPR veri silme isteği, yaş 13+.
 

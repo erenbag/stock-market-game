@@ -1,0 +1,27 @@
+import 'package:stockgame/data/market_snapshot.dart';
+import 'package:stockgame/data/schema.dart';
+
+/// Builds a small hand-made snapshot for exact-value tests.
+MarketSnapshot handSnapshot({
+  List<TickWindow> windows = const [],
+  Map<String, List<Candle>> c1m = const {},
+  Map<String, List<Candle>> c1h = const {},
+  Map<String, List<Candle>> c1d = const {},
+}) {
+  return MarketSnapshot(
+    manifest: const Manifest(
+      schemaVersion: 1,
+      generatedAtMs: 0,
+      tickSeconds: 10,
+      windows: [],
+      files: {},
+    ),
+    universe: const Universe(sectors: [], companies: [], funds: []),
+    windows: windows,
+    candles1m: Candles(c1m),
+    candles1h: Candles(c1h),
+    candles1d: Candles(c1d),
+    news: const [],
+    funds: const FundNav({}),
+  );
+}

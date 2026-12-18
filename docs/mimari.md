@@ -28,16 +28,33 @@ flowchart LR
     P --> I
     D -.->|Faz 7: yedek, RLS ile| S[(Supabase: Auth + Postgres)]
 ```
-Akış: motor durumu okur, ilerler, pencereleri yazar (ADR-0001, 0003, 0004); Pages dosyaları sunar (0002); uygulama indirir, saate göre kırpar (0006), işlemleri atomik olarak yerel veritabanına yazar (0007); hesap bağlanınca yedek Supabase'e gider (0008).
+Akış: motor durumu okur, ilerler, pencereleri yazar (ADR-0001, 0003, 0004); Pages dosyaları sunar (0002); uygulama indirir, saate göre kırpar (0006), işlemleri atomik olarak yerel veritabanına yazar (0007); hesap bağlanınca yedek Supabase'e gider (0008). Çökme görünürlüğü yalnızca Play Console vitals ile sağlanır, uygulamada üçüncü taraf SDK yoktur (0010).
 
 ## Veri nerede, kime güvenilir
 
 | Veri | Yer | Kim yazar | Kim okuyabilir | Güven |
 | --- | --- | --- | --- | --- |
-| Fiyat, haber, bilanço (pencere dosyaları) | Pages (herkese açık) | Motor | Herkes | Okuyan her şeyi görür; gizli iç değer yok, uygulama manifestin `schema_version` alanını ve JSON biçimini doğrular; manifest Ed25519 ile imzalı (ham bayt üzerinde `manifest.sig`) ve dosyalar SHA-256 ile bağlı; `fetch`/`verify`/`check` doğrular, uygulama tarafı doğrulama Faz 4'te ([#48](https://github.com/erenbag/stock-market-game/issues/48)) |
+| Fiyat, haber, bilanço (pencere dosyaları) | Pages (herkese açık) | Motor | Herkes | Okuyan her şeyi görür; gizli iç değer yok, uygulama manifestin `schema_version` alanını ve JSON biçimini doğrular; manifest Ed25519 ile imzalı (ham bayt üzerinde `manifest.sig`) ve dosyalar SHA-256 ile bağlı; `fetch`/`verify`/`check` doğrular, uygulama da aynı doğrulamayı yapar (Faz 4, [#48](https://github.com/erenbag/stock-market-game/issues/48)) |
 | Motor durumu (iç değerler, sayaçlar) | Repo, AES-GCM şifreli | Yalnızca Actions | Anahtarı olan | Anahtar `STATE_KEY` yalnızca Secrets'ta |
 | Tohum, `STATE_KEY` | GitHub Secrets | Geliştirici | Yalnızca iş akışı | Repoya ve günlüğe girmez |
 | Portföy, bakiye, emirler | Telefon SQLite | Uygulama | Cihaz sahibi | Cihaz kullanıcıya aittir; hile tek oyunculu oyunda kabul (liglerden önce) |
 | Hesap, ilerleme yedeği | Supabase (Faz 7) | Giriş yapmış kullanıcı | Yalnızca kendi satırı (RLS) | Sunucu tarafında yetkilendirme; `service_role` anahtarı istemciye girmez |
 
 **Güven sınırları:** (1) Pages/internet: içerik herkese açık kabul edilir, gizli bir şey konmaz. (2) Telefon: kullanıcı tarafından değiştirilebilir; oyunun adaleti buna dayanmaz, sıralama gelince bu sınır yeniden ele alınır. (3) Supabase: istemci doğrudan yazar, bu yüzden her tabloda RLS ve test zorunludur. (4) Actions: anahtar yalnızca burada bulunur.
+
+## Uygulama katmanları (Faz 4)
+
+`app/lib/` üç katmandan oluşur; fiyat hesabı yoktur, uygulama yalnızca imzalı dosyaları okur ve gösterir. Yalnızca "şimdi"ye kadar kısmi mum kurmak serbesttir (ADR-0006).
+
+| Katman | Dosyalar | Görevi |
+| --- | --- | --- |
+| `lib/data` | `schema.dart`, `site_verifier.dart`, `server_clock.dart`, `market_repository.dart`, `market_source.dart` | Şema v1 ayrıştırma ve sınırlar; Ed25519 imza, SHA-256 özet ve yol izin listesi doğrulaması; HTTP `Date` başlığından sunucu saati farkı; yalnızca HTTPS, yönlendirmesiz indirme ve doğrulanmadan önbelleğe girmeyen atomik disk önbelleği; denetleyiciye bakan arayüz |
+| `lib/domain` | `market_playback.dart`, `chart_series.dart`, `money.dart`, `ticker.dart`, `time_format.dart` | Saf Dart, Flutter'a bağımlı değil: "şimdi"ye göre tick fiyatı, günlük değişim (21:00 UTC gün sınırı) ve grafik serisi; kuruş biçimi; 10 sn'lik tick yayını; saat biçimi |
+| `lib/market_controller.dart` | | `ChangeNotifier`: kaynağı yükler, 30 dakikada bir ve uygulama öne gelince yeniler, bayat/boş durumu bildirir |
+| `lib/ui` | `app_shell`, `office`, `monitor`, `stock`, `profile`, `education`, `theme` (+ `widgets`) | Alt sekmeler, ofis, monitör (Piyasa/Haber/Portföy), hisse ekranı ve grafik, profil, eğitim yer tutucusu, tema; ekran metni ARB'den |
+
+Durum yönetimi ek paket olmadan `ChangeNotifier` + `ListenableBuilder` ile, grafik `CustomPainter` ile yapılır. "Şimdi" her yerde `ServerClock.now()`'dur; `DateTime.now()` yalnızca orada geçer.
+
+## Kararlar (ADR)
+
+0001 statik dosya ve zamanlanmış motor; 0002 GitHub Pages; 0003 repoda şifreli durum; 0004 sayaç tabanlı RNG; 0005 kuruş tamsayı; 0006 gelecek veri dosyada, istemci kırpar; 0007 cihazda SQLite (drift); 0008 Supabase (Firebase yerine); 0009 Kanban, TDD, kısa dallar; [0010](adr/0010-crash-reporting.md) çökme raporu yalnızca Play Console vitals (Kabul edildi, 2026-12-18). Ayrıntı: `docs/adr/`.

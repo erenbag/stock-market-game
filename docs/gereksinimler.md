@@ -124,6 +124,14 @@ Kaynak: Teknik yapı (yayın). Faz 3.
 
 Ölçüm yöntemleri NFR-01, 02, 04, 09 için Faz 4 planında yazılır; ölçülmeden NFR kapatılmaz.
 
+Faz 4 ölçüm kaydı (2026-12-18). Referans cihaz: Samsung Galaxy A36 5G (SM-A366B), Android 17 (API 37). Karşılaştırma: emülatör `stockgame_test` (sdk_gphone64_x86_64, API 37):
+
+- NFR-01: `app/integration_test/monitor_transition_test.dart`, profil modunda; 10 ölçümün en kötüsü: A36'da 427 ms (diğerleri 259-272 ms; ilk geçiş en yavaş), emülatörde 301 ms. Geçti.
+- NFR-02: sürüm derlemesinde `adb shell am start -W -S io.github.erenbag.stockgame/.MainActivity` çıktısındaki `TotalTime` (ofisin ilk karesine kadar süre; Flutter'da doğrudan `reportFullyDrawn` API'si yok, platform kanalı eklenmez); 5 çalıştırmanın ortancası: A36'da 480 ms (469-515 ms), emülatörde 764 ms (700-794 ms). Geçti.
+- NFR-03: uçak modunda soğuk açılış (A36 ve emülatör): son indirilen veriyle açıldı, fiyatlar 10 sn'de bir değişti. Geçti.
+- NFR-04: temiz kurulumda canlı siteden ilk indirme (`MarketRepository.bytesDownloaded`, debug günlüğü): A36'da 1.035.986 bayt, emülatörde 828.218 bayt (fark: ölçüm anındaki tick pencere sayısı). Geçti.
+- NFR-11: yatay döndürme zorlandı (`user_rotation 1`), uygulama dikey kaldı (A36 ve emülatör). Geçti.
+
 Kabul ölçütleri:
 - **NFR-01.** Verilen: ofis açık. Olduğunda: monitöre dokunulur. O zaman: piyasa ekranı ≤ 0,5 sn'de tam görünür.
 - **NFR-02.** Verilen: orta segment Android cihaz, soğuk başlangıç. O zaman: ofis ≤ 3 sn'de etkileşime hazırdır.
@@ -140,9 +148,9 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 
 | Gereksinim | Faz / issue | Test |
 | --- | --- | --- |
-| FR-01 | 2; 4 (#26, #27, #28) | `test_universe.py::test_twenty_companies_five_sectors_four_each`, `test_simulator.py::test_same_seed_same_market`, `::test_different_seed_different_market`, `::test_adding_company_does_not_change_others`; uygulama: — |
+| FR-01 | 2; 4 (#26, #27, #28) | `test_universe.py::test_twenty_companies_five_sectors_four_each`, `test_simulator.py::test_same_seed_same_market`, `::test_different_seed_different_market`, `::test_adding_company_does_not_change_others`; uygulama: `schema_test.dart::universe has 20 companies`, `fixture_site_test.dart::fixture site loads with manifest and 20 companies`, `market_list_test.dart::the fixture lists all 20 companies in universe order`, `server_clock_test.dart::device clock 2 h ahead: nowMs matches server time within 1000 ms`, `market_playback_test.dart::matches the tick at now` |
 | FR-02 | 2 | `test_model.py::test_zero_noise_converges_to_value`, `::test_floor_holds`, `::test_rumor_decays_by_half`, `::test_fundamental_is_permanent_rumor_is_not`, `test_corporate.py::test_earnings_time_weekday`, `::test_net_income_follows_fundamental_value`, `test_simulator.py::test_fifty_seeds_one_year_stay_in_bounds` |
-| FR-03 | 2; 4 (#27, #29) | `test_history.py::test_aggregate_ohlc`, `::test_ohlc_invariant`, `::test_genesis_shapes`, `test_publish.py::test_tick_window_shape`, `::test_tick_windows_are_continuous_with_candles`; oynatma ve grafik: — |
+| FR-03 | 2; 4 (#27, #29) | `test_history.py::test_aggregate_ohlc`, `::test_ohlc_invariant`, `::test_genesis_shapes`, `test_publish.py::test_tick_window_shape`, `::test_tick_windows_are_continuous_with_candles`; oynatma ve grafik: `market_playback_test.dart::window start, mid-step and last ms of a step`, `::ms after the end of a window is index 0 of the next window`, `ticker_test.dart::notifies once per 10 s boundary and never in between`, `market_list_test.dart::advancing the clock 10 s updates the price`, `chart_series_test.dart::ranges`, `stock_screen_test.dart::changing period passes that period to the series builder` |
 | FR-04 | 5 (#31, #32, #37) | — |
 | FR-05 | 5 (#33) | — |
 | FR-06 | 2; 5 (#34) | `test_funds.py::test_sector_nav_tracks_members`, `::test_money_market_never_falls_and_grows_about_10pct`, `::test_nav_time_is_midnight_istanbul`, `test_universe.py::test_seven_funds`, `::test_risk_in_range`; işlem: — |
@@ -155,21 +163,21 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 | FR-13 | 7 (#43) | — |
 | FR-14 | 7 (#43, #44) | — |
 | FR-15 | 7 (#45) | — |
-| FR-16 | 4 (#28) | — |
-| FR-17 | 4 (#30) | — |
+| FR-16 | 4 (#28) | `app_shell_test.dart::opens on the office with bottom tabs and level chip`, `::bottom tabs switch to learn and profile placeholders`, `::tapping the monitor opens it; "← Ofis" returns`, `::Android back returns from the monitor to the office`, `::monitor tabs show their bodies`; `integration_test/monitor_transition_test.dart` |
+| FR-17 | 4 (#30) | `offline_test.dart::cache + failed refresh inside the window: list, no banner`, `::clock past the last window: banner, last prices, no crash`, `::banner appears when time crosses the window end, no refresh`, `::reconnect with fresh data removes the banner`, `::no cache + failed refresh: empty state, retry calls refresh`, `market_repository_test.dart::mid-staging failure leaves current intact; stale staging is cleaned`; cihazda elle (NFR-03) |
 | FR-18 | 2 | `test_state.py::test_resume_equals_uninterrupted`, `::test_roundtrip_exact`, `::test_tampered_file_rejected`, `test_cli.py::test_cli_corrupted_state_exits_3`, `::test_cli_advance_twice_same_now_is_idempotent`, `::test_advance_refuses_output_behind_state` |
 | FR-19 | 3 (#22, #23, #24, #25) | `test_publish.py::test_expected_files_exist`, `::test_window_seam_matches_uninterrupted_run`, `test_cli.py::test_manifest_drops_old_windows`; iş akışı: — |
-| NFR-01 | 4 (#28) | — |
-| NFR-02 | 4 | — |
-| NFR-03 | 4 (#30) | — |
-| NFR-04 | 3-4 | Canlıda ölçüldü (`fetch`, 2026-12-17): 12 dosya, 834.648 bayt; uygulama tarafı Faz 4 |
+| NFR-01 | 4 (#28) | `integration_test/monitor_transition_test.dart` (A36: 427 ms) |
+| NFR-02 | 4 | `am start -W` elle ölçüm (A36: ortanca 480 ms) |
+| NFR-03 | 4 (#30) | Cihazda elle (2026-12-18) |
+| NFR-04 | 3-4 | Canlıda ölçüldü (`fetch`, 2026-12-17): 12 dosya, 834.648 bayt; uygulamada A36 temiz kurulum 1.035.986 bayt (2026-12-18) |
 | NFR-05 | 3 (#22, #25) | — |
 | NFR-06 | 2 | `test_golden.py::test_golden_genesis_and_first_window`, `test_rng.py::test_golden_values`, `test_simulator.py::test_split_advance_equals_single`, `::test_mixed_step_deterministic_and_split_invariant`, `test_cli.py::test_split_advance_equals_single_advance`, `test_publish.py::test_publish_bytes_deterministic`, `test_state.py::test_resume_equals_uninterrupted`; çapraz işletim sistemi: #11 |
 | NFR-07 | 7 (#43, #46) | `test_state.py::test_state_stores_fingerprint_not_seed` (yalnız motor tarafı) |
 | NFR-08 | 7 (#46) | — |
-| NFR-09 | 4+ | — |
+| NFR-09 | 4 (#52) | `accessibility_test.dart` (grup `accessibility 200%` ve `accessibility 100%`: ofis, monitör sekmeleri, hisse, boş durum, bant), `market_list_test.dart::semantics read the phrase, not the arrow`; TalkBack elle: `erisilebilirlik-kontrol.md` |
 | NFR-10 | 2; 4 | `test_news.py::test_templates_valid`, `test_publish.py::test_news_has_template_ids_only`; ARB: #15, #16 |
-| NFR-11 | 1 (yapıldı); 4 | Faz 1'de emülatörde elle doğrulandı; otomatik test: — |
+| NFR-11 | 1 (yapıldı); 4 | Faz 1'de emülatörde ve Faz 4'te A36'da elle doğrulandı; manifestte `screenOrientation="portrait"` ve `main.dart` `setPreferredOrientations`; otomatik test: — |
 | NFR-12 | 4, 7 (#46) | — |
 | NFR-13 | 2; 5 | `test_model.py::test_price_kurus_rounding`; komisyon yuvarlama: — |
 | NFR-14 | 2, 3 | `test_state.py::test_encrypted_file_hides_plaintext`, `::test_state_stores_fingerprint_not_seed`, `test_publish.py::test_published_files_hide_internal_values` |
@@ -178,7 +186,7 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 
 Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 
-1. **Uygulama açılış süresi (NFR-02):** ≤ 3 sn hedefi karar değil; "orta segment" cihaz tanımı yok. Referans cihaz ve ölçüm yöntemi Faz 4 planında belirlenmeli.
+1. **Uygulama açılış süresi (NFR-02):** ≤ 3 sn hedefi karar değil; "orta segment" cihaz tanımı yok. Faz 4'te referans cihaz Samsung Galaxy A36 5G seçildi ve ölçüldü (ortanca 480 ms); hedef hâlâ öneri.
 2. **İlk indirme boyutu (NFR-04):** ≤ 2 MB hedefi öneri; canlıya almada ölçüldü: 1 yıllık geçmiş ve 3 tick penceresiyle 834.648 bayt (815 KiB; en büyüğü `candles/1m.json.gz` 292 KiB) (APK boyutu bu sayıya dahil mi, ayrı mı?).
 3. **Gecikme toleransı (NFR-05):** ≥ 6 sa öneri. Pencere 12 sa ve her çalışma yeniler (`plan.md`); 6 sa hedefinin tanımı (en kötü çalıştırma boşluğu mu?) onaylanmalı.
 4. **Desteklenen en eski Android (NFR-12):** şimdilik Flutter varsayılanı (`flutter.minSdkVersion`); bilinçli bir karar verilmedi.

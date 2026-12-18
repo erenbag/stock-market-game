@@ -1,0 +1,27 @@
+# Erişilebilirlik elle kontrol listesi (TalkBack)
+
+Otomatik testler `app/test/ui/accessibility_test.dart` içindedir (360×640 dp, yazı %200: taşma yok; dokunma hedefi ≥ 48 dp; etiketli dokunma hedefi; metin kontrastı). Bu liste cihazda elle doğrulanır (Faz 4, Görev 12). Sonuç sütunları cihazda doldurulur.
+
+Hazırlık: Ayarlar > Erişilebilirlik > TalkBack açık; Ayarlar > Ekran > Yazı boyutu en büyük (ya da Görüntü boyutu büyük). Cihaz, sürüm ve tarih rapora yazılır.
+
+| Ekran | Kontrol | Sonuç (G/K) | Not |
+|---|---|---|---|
+| Ofis | Odak sırası: seviye çipi, Monitör | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Ofis | "Monitör, düğme" okunur; çift dokunuş monitörü açar | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Ofis | Alt sekmeler (Ofis, Eğitim, Profil) seçili durumu söylenir | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Monitör | Odak sırası: "← Ofis", nakit, sekmeler, liste | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Monitör | Satır "Şirket, fiyat, yükseliş/düşüş yüzde" diye okunur; ▲▼ ayrıca okunmaz | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Monitör | Haber ve Portföy sekmeleri okunur, boş durum metni anlaşılır | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Hisse | Odak sırası: geri, Haber, ad, fiyat, değişim, grafik, dönem, AL/SAT | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Hisse | Değişim "yükseliş %x" / "düşüş %x" diye okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Hisse | Grafik "Fiyat grafiği, 1G" diye okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Hisse | Dönem düğmeleri seçili durumu söyler | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Hisse | AL ve SAT "Al, yakında" / "Sat, yakında" diye, devre dışı olarak okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Eğitim | "Dersler yakında" ve açıklama okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Profil | Seviye, Dil, Veri ve sürüm satırı sırayla okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Bayat bant | "Veri güncel değil · son güncelleme SS:DD" okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Boş durum | Başlık, açıklama ve "Tekrar dene" okunur; yenileme sürerken düğme devre dışı | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Hepsi | Yazı %200: hiçbir ekranda taşma, kesilmiş fiyat yok; liste kaydırılır | G | Otomatik testte (`accessibility_test.dart`); cihazda en büyük yazı boyutu ayrıca denenmedi |
+| Hepsi | Dikey ekran; yatay çevirme zorlansa da dikey kalır | G | A36, Android 17, 2026-12-18 (`user_rotation 1`) |
+
+G: geçti, K: kaldı. Kalan madde için issue açılır.

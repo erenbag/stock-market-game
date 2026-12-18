@@ -1,0 +1,124 @@
+/// Pure Dart view of a [MarketSnapshot] at a given "now".
+///
+/// "Now" always comes from the caller (the server clock); nothing here reads
+/// the device clock. No price is computed: values are only looked up.
+library;
+
+import '../config/game_config.g.dart';
+import '../data/market_snapshot.dart';
+import '../data/schema.dart';
+
+const int hourMs = 3600000;
+const int dayMs = 86400000;
+
+enum PlaybackStatus { live, stale }
+
+class MarketPlayback {
+  MarketPlayback(this.snapshot);
+
+  final MarketSnapshot snapshot;
+
+  /// Start of the market day containing [nowMs] (same rule as the engine's
+  /// `market_day_start_ms`).
+  int marketDayStartMs(int nowMs) => marketDayStart(nowMs);
+
+  static int marketDayStart(int nowMs) {
+    const offset = GameConfig.marketDayStartUtcHour * hourMs;
+    return nowMs - (nowMs - offset) % dayMs;
+  }
+
+  /// End of [w] (exclusive); every company has the same number of ticks.
+  static int _windowEnd(TickWindow w) {
+    final n = w.prices.values.isEmpty ? 0 : w.prices.values.first.length;
+    return w.startMs + n * w.stepMs;
+  }
+
+  /// Index of the last window starting at or before [t], or -1.
+  int _windowIndex(int t) {
+    final ws = snapshot.windows;
+    var lo = 0;
+    var hi = ws.length - 1;
+    var found = -1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (ws[mid].startMs <= t) {
+        found = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return found;
+  }
+
+  /// The price (kurus) at [nowMs]: the tick that is current at that time.
+  /// Before the first window it is null; after the last it stays at the last
+  /// price. Unknown companies give null.
+  int? priceAt(String companyId, int nowMs) {
+    final k = _windowIndex(nowMs);
+    if (k < 0) return null;
+    final w = snapshot.windows[k];
+    final series = w.prices[companyId];
+    if (series == null || series.isEmpty) return null;
+    final i = (nowMs - w.startMs) ~/ w.stepMs;
+    return i < series.length ? series[i] : series.last;
+  }
+
+  /// Every tick price of [companyId] whose time is in (fromMs, toMs], in
+  /// order. Only ticks that exist in the windows are returned.
+  List<int> ticksAfter(String companyId, int fromMs, int toMs) {
+    final out = <int>[];
+    for (final w in snapshot.windows) {
+      final series = w.prices[companyId];
+      if (series == null || series.isEmpty) continue;
+      // First index with time > fromMs, last index with time <= toMs.
+      final first = fromMs < w.startMs ? 0 : (fromMs - w.startMs) ~/ w.stepMs + 1;
+      if (toMs < w.startMs) continue;
+      var last = (toMs - w.startMs) ~/ w.stepMs;
+      if (last >= series.length) last = series.length - 1;
+      for (var i = first; i <= last; i++) {
+        out.add(series[i]);
+      }
+    }
+    return out;
+  }
+
+  /// End of the data the user can see (exclusive); null without windows.
+  int? get dataEndMs {
+    final ws = snapshot.windows;
+    return ws.isEmpty ? null : _windowEnd(ws.last);
+  }
+
+  /// `live` while the last window still covers [nowMs]; `stale` once the data
+  /// has run out. With no windows there is no data yet, which is not stale.
+  PlaybackStatus status(int nowMs) {
+    final ws = snapshot.windows;
+    if (ws.isEmpty) return PlaybackStatus.live;
+    return nowMs >= _windowEnd(ws.last)
+        ? PlaybackStatus.stale
+        : PlaybackStatus.live;
+  }
+
+  /// Change since the previous market day's close, in basis points (integer,
+  /// rounded to nearest, half away from zero). Null without a price, without
+  /// a reference close, or when the reference is 0.
+  int? changeTodayBp(String companyId, int nowMs) {
+    final price = priceAt(companyId, nowMs);
+    if (price == null) return null;
+    final dayStart = marketDayStart(nowMs);
+    final candles = snapshot.candles1d.byCompany[companyId];
+    if (candles == null) return null;
+    int? ref;
+    for (final c in candles) {
+      if (c.tMs < dayStart) {
+        ref = c.c;
+      } else {
+        break;
+      }
+    }
+    if (ref == null || ref == 0) return null;
+    final num = (price - ref) * 10000;
+    final q = (num.abs() * 2 + ref) ~/ (2 * ref);
+    return num < 0 ? -q : q;
+  }
+}

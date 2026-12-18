@@ -65,6 +65,9 @@ def test_writes_dart_constants(tmp_path):
     )
     assert "static const String gameName = 'borsa-oyunu';" in dart
     assert "static const int startingCash = 100000;" in dart
+    assert "static const int startingCashKurus = 10000000;" in dart
+    assert "whole TL" in dart
+    assert "kuru" in dart
     assert "static const double commissionRate = 0.001;" in dart
     assert "static const int marketDayStartUtcHour = 21;" in dart
 
