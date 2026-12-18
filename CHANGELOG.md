@@ -47,6 +47,7 @@ Phase 4: Flutter skeleton (live market on the phone).
 ### Fixed
 - App: starting cash is shown in kuruş with the lira sign (the config value is whole TL; the generator now emits `startingCashKurus`).
 - App: Buy and Sell are exposed to screen readers as disabled buttons.
+- App: prices keep moving after server time jumps back (device clock corrected or set back); an older signed manifest no longer replaces a newer cache; the first cache load no longer races a resume refresh; the office monitor has a screen-reader tap action.
 
 ### Security
 - App: HTTPS only, redirects refused, files capped at 50 MiB, `INTERNET` is the only permission and cleartext traffic is off; requests carry only `User-Agent: stockgame/<version>`.
