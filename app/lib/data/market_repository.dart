@@ -214,7 +214,15 @@ class MarketRepository implements MarketSource {
   Future<RefreshResult> refresh() {
     final running = _inFlight;
     if (running != null) return running;
-    final run = _refresh().whenComplete(() => _inFlight = null);
+    final run = _refresh().whenComplete(() {
+      _inFlight = null;
+      // NFR-04 measurement: one line in debug builds only, no personal data.
+      assert(() {
+        // ignore: avoid_print
+        print('market refresh done: bytesDownloaded=$bytesDownloaded');
+        return true;
+      }());
+    });
     _inFlight = run;
     return run;
   }
