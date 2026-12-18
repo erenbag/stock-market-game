@@ -6,12 +6,6 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ## [Unreleased]
 
-### Changed
-- Daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.
-
-- App: profile screen (level, language, data note, version) and an education placeholder; the version comes from one `AppVersion` that also feeds the `User-Agent`. App version is now `0.2.0+2`.
-- App: the monitor header wraps instead of overflowing at 200% text scale; accessibility tests (tap target, labels, contrast, large text) cover every screen. Manual TalkBack list in `docs/erisilebilirlik-kontrol.md`.
-
 ### Fixed
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
 
@@ -26,6 +20,34 @@ Phase 2b: process, quality and security docs.
 ### Changed
 - GitHub Actions pinned to commit SHAs, with least-privilege permissions and concurrency groups.
 - Repository settings: branch protection on `main`, CodeQL and private vulnerability reporting enabled.
+
+## [app-v0.2.0] - 2026-12-18
+
+Phase 4: Flutter skeleton (live market on the phone).
+
+### Added
+- App: signed data verification (Ed25519 manifest signature, per-file SHA-256, path allowlist, `schema_version` 1, small-order key rejection) and an atomic on-disk cache; unverified data never enters the cache (#26, #48).
+- App: `ServerClock` from the HTTP `Date` header, so prices follow server time even when the device clock is wrong (#26).
+- App: `MarketPlayback` and chart series built from ticks and candles up to "now" (no future data shown), 10 s ticker, money formatting in kuruş (#27).
+- App: office, bottom tabs (Office, Education, Profile) and the monitor with Market, News and Portfolio tabs (#28).
+- App: offline continuation with the last verified data and a "data is not current" banner (#30).
+- App: stock screen with price, change, 1D/1W/1M/All chart and passive Buy/Sell buttons (#29).
+- App: profile screen (level, language, data note, version) and an education placeholder; the version comes from one `AppVersion` that also feeds the `User-Agent` (#57).
+- App: accessibility tests (tap target, labels, contrast, 200% text) over every screen and a manual TalkBack list in `docs/erisilebilirlik-kontrol.md` (#52).
+- App: monitor transition integration test (NFR-01).
+- ADR-0010: crash reporting through Google Play Console vitals only, no third-party SDK (#53).
+
+### Changed
+- Daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.
+- App version is now `0.2.0+2`.
+- App: the monitor header wraps instead of overflowing at 200% text scale.
+
+### Fixed
+- App: starting cash is shown in kuruş with the lira sign (the config value is whole TL; the generator now emits `startingCashKurus`).
+- App: Buy and Sell are exposed to screen readers as disabled buttons.
+
+### Security
+- App: HTTPS only, redirects refused, files capped at 50 MiB, `INTERNET` is the only permission and cleartext traffic is off; requests carry only `User-Agent: stockgame/<version>`.
 
 ## [engine-v0.3.0] - 2026-12-17
 
@@ -70,6 +92,8 @@ Phase 1: setup ([PR #1](https://github.com/erenbag/stock-market-game/pull/1)).
 - `scripts/sync_config.py` (generates app config from `config/game.json`, `--check` mode).
 - CI workflow (`.github/workflows/ci.yml`).
 
-[Unreleased]: https://github.com/erenbag/stock-market-game/compare/engine-v0.2.0...HEAD
+[Unreleased]: https://github.com/erenbag/stock-market-game/compare/app-v0.2.0...HEAD
+[app-v0.2.0]: https://github.com/erenbag/stock-market-game/compare/app-v0.1.0...app-v0.2.0
+[engine-v0.3.0]: https://github.com/erenbag/stock-market-game/compare/engine-v0.2.0...engine-v0.3.0
 [engine-v0.2.0]: https://github.com/erenbag/stock-market-game/compare/engine-v0.1.0...engine-v0.2.0
 [engine-v0.1.0, app-v0.1.0]: https://github.com/erenbag/stock-market-game/releases/tag/engine-v0.1.0
