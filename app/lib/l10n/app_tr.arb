@@ -9,6 +9,8 @@
   "learnComingSoon": "Dersler yakında",
   "profileTitle": "Profil",
   "monitorBack": "← Ofis",
+  "moneyTl": "₺{amount}",
+  "@moneyTl": {"placeholders": {"amount": {"type": "String"}}},
   "monitorCash": "Nakit",
   "monitorTabMarket": "Piyasa",
   "monitorTabNews": "Haber",

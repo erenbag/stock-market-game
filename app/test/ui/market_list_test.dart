@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:stockgame/config/game_config.g.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/market_playback.dart';
@@ -158,8 +157,15 @@ void main() {
 
     testWidgets('header shows the starting cash', (tester) async {
       await pumpMonitor(tester);
-      expect(find.text(formatKurus(GameConfig.startingCash, 'tr')),
-          findsWidgets);
+      expect(find.text('₺100.000,00'), findsOneWidget);
+    });
+
+    testWidgets('portfolio total shows the starting cash with the lira sign',
+        (tester) async {
+      await pumpMonitor(tester);
+      await tester.tap(find.text('Portföy'));
+      await tester.pumpAndSettle();
+      expect(find.text('₺100.000,00'), findsNWidgets(2)); // header + total card
     });
 
     testWidgets('English uses its own phrases and number format',

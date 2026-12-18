@@ -149,6 +149,12 @@ abstract class AppLocalizations {
   /// **'← Ofis'**
   String get monitorBack;
 
+  /// No description provided for @moneyTl.
+  ///
+  /// In tr, this message translates to:
+  /// **'₺{amount}'**
+  String moneyTl(String amount);
+
   /// No description provided for @monitorCash.
   ///
   /// In tr, this message translates to:

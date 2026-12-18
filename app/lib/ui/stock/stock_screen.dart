@@ -130,7 +130,9 @@ class _StockScreenState extends State<StockScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          price == null ? '—' : formatKurus(price, locale),
+                          price == null
+                              ? '—'
+                              : l10n.moneyTl(formatKurus(price, locale)),
                           style: AppText.price,
                         ),
                         Row(

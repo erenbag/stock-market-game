@@ -6,7 +6,6 @@ import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/chart_series.dart';
 import 'package:stockgame/domain/market_playback.dart';
-import 'package:stockgame/domain/money.dart';
 import 'package:stockgame/l10n/app_localizations.dart';
 import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/stock/price_chart.dart';
@@ -103,7 +102,7 @@ void main() {
     await _pump(tester);
     expect(find.text('Alfa'), findsOneWidget);
     expect(find.text('A · Teknoloji'), findsOneWidget);
-    expect(find.text(formatKurus(10310, 'tr')), findsOneWidget);
+    expect(find.text('₺103,10'), findsOneWidget);
     expect(find.text('▲ %3,10'), findsOneWidget);
     expect(find.text('bugün'), findsOneWidget);
     for (final t in ['1G', '1H', '1A', 'Tümü']) {
@@ -163,12 +162,12 @@ void main() {
   testWidgets('10 s later the price and the last chart point update',
       (tester) async {
     final env = await _pump(tester);
-    expect(find.text(formatKurus(10310, 'tr')), findsOneWidget);
+    expect(find.text('₺103,10'), findsOneWidget);
     final newNow = _t0 + 11000;
     env.setNow(newNow);
     await tester.pump(const Duration(seconds: 10));
-    expect(find.text(formatKurus(10310, 'tr')), findsNothing);
-    expect(find.text(formatKurus(10500, 'tr')), findsOneWidget);
+    expect(find.text('₺103,10'), findsNothing);
+    expect(find.text('₺105,00'), findsOneWidget);
     expect(env.calls.last.nowMs, newNow);
     final chart = tester.widget<PriceChart>(find.byType(PriceChart));
     expect(chart.closes.last, 100 + newNow % 1000);

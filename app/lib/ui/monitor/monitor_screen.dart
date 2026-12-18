@@ -77,7 +77,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                         spacing: 8,
                         children: [
                           Text(l10n.monitorCash, style: AppText.caption),
-                          Text(formatKurus(GameConfig.startingCash, locale),
+                          Text(l10n.moneyTl(formatKurus(GameConfig.startingCashKurus, locale)),
                               style: AppText.cash),
                         ],
                       ),

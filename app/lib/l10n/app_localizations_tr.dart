@@ -37,6 +37,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get monitorBack => '← Ofis';
 
   @override
+  String moneyTl(String amount) {
+    return '₺$amount';
+  }
+
+  @override
   String get monitorCash => 'Nakit';
 
   @override

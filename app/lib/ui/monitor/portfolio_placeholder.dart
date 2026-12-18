@@ -28,7 +28,7 @@ class PortfolioPlaceholder extends StatelessWidget {
               children: [
                 Text(l10n.portfolioTotalValue, style: AppText.caption),
                 const SizedBox(height: 4),
-                Text(formatKurus(GameConfig.startingCash, locale),
+                Text(l10n.moneyTl(formatKurus(GameConfig.startingCashKurus, locale)),
                     style: AppText.title),
               ],
             ),

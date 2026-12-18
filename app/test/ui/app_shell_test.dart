@@ -3,9 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:stockgame/config/game_config.g.dart';
 import 'package:stockgame/data/market_repository.dart';
-import 'package:stockgame/domain/money.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/monitor/monitor_screen.dart';
@@ -66,8 +64,7 @@ void main() {
       expect(find.text('Haber'), findsOneWidget);
       expect(find.text('Portföy'), findsOneWidget);
       expect(find.text('Nakit'), findsOneWidget);
-      expect(find.text(formatKurus(GameConfig.startingCash, 'tr')),
-          findsWidgets);
+      expect(find.text('₺100.000,00'), findsWidgets);
 
       await tester.tap(find.text('← Ofis'));
       await tester.pumpAndSettle();
@@ -111,8 +108,7 @@ void main() {
       expect(find.text('News'), findsOneWidget);
       expect(find.text('Portfolio'), findsOneWidget);
       expect(find.text('Cash'), findsOneWidget);
-      expect(find.text(formatKurus(GameConfig.startingCash, 'en')),
-          findsWidgets);
+      expect(find.text('₺100,000.00'), findsWidgets);
     });
   });
 

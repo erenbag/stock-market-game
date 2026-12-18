@@ -9,6 +9,8 @@
   "learnComingSoon": "Lessons coming soon",
   "profileTitle": "Profile",
   "monitorBack": "← Office",
+  "moneyTl": "₺{amount}",
+  "@moneyTl": {"placeholders": {"amount": {"type": "String"}}},
   "monitorCash": "Cash",
   "monitorTabMarket": "Market",
   "monitorTabNews": "News",

@@ -3,7 +3,10 @@
 abstract final class GameConfig {
   static const String gameName = 'borsa-oyunu';
   static const String currency = 'TRY';
+  /// Starting cash in whole TL (as written in config/game.json).
   static const int startingCash = 100000;
+  /// Starting cash in kuruş (1 TL = 100 kuruş); the unit the app's money formatting expects.
+  static const int startingCashKurus = 10000000;
   static const double commissionRate = 0.001;
   static const int tickSeconds = 10;
   static const int windowHours = 12;
