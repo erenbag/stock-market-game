@@ -124,10 +124,13 @@ Kaynak: Teknik yapı (yayın). Faz 3.
 
 Ölçüm yöntemleri NFR-01, 02, 04, 09 için Faz 4 planında yazılır; ölçülmeden NFR kapatılmaz.
 
-Faz 4 ölçüm kaydı (sonuçlar cihazda ölçülünce doldurulur):
+Faz 4 ölçüm kaydı (2026-12-18). Referans cihaz: Samsung Galaxy A36 5G (SM-A366B), Android 17 (API 37). Karşılaştırma: emülatör `stockgame_test` (sdk_gphone64_x86_64, API 37):
 
-- NFR-01: `app/integration_test/monitor_transition_test.dart`, profil modunda; 10 ölçümün en kötüsü: ölçülecek.
-- NFR-02: sürüm derlemesinde `adb shell am start -W -S io.github.erenbag.stockgame/.MainActivity` çıktısındaki `TotalTime` (ofisin ilk karesine kadar süre; Flutter'da doğrudan `reportFullyDrawn` API'si yok, platform kanalı eklenmez); 5 çalıştırmanın ortancası: ölçülecek.
+- NFR-01: `app/integration_test/monitor_transition_test.dart`, profil modunda; 10 ölçümün en kötüsü: A36'da 427 ms (diğerleri 259-272 ms; ilk geçiş en yavaş), emülatörde 301 ms. Geçti.
+- NFR-02: sürüm derlemesinde `adb shell am start -W -S io.github.erenbag.stockgame/.MainActivity` çıktısındaki `TotalTime` (ofisin ilk karesine kadar süre; Flutter'da doğrudan `reportFullyDrawn` API'si yok, platform kanalı eklenmez); 5 çalıştırmanın ortancası: A36'da 480 ms (469-515 ms), emülatörde 764 ms (700-794 ms). Geçti.
+- NFR-03: uçak modunda soğuk açılış (A36 ve emülatör): son indirilen veriyle açıldı, fiyatlar 10 sn'de bir değişti. Geçti.
+- NFR-04: temiz kurulumda canlı siteden ilk indirme (`MarketRepository.bytesDownloaded`, debug günlüğü): A36'da 1.035.986 bayt, emülatörde 828.218 bayt (fark: ölçüm anındaki tick pencere sayısı). Geçti.
+- NFR-11: yatay döndürme zorlandı (`user_rotation 1`), uygulama dikey kaldı (A36 ve emülatör). Geçti.
 
 Kabul ölçütleri:
 - **NFR-01.** Verilen: ofis açık. Olduğunda: monitöre dokunulur. O zaman: piyasa ekranı ≤ 0,5 sn'de tam görünür.
@@ -164,10 +167,10 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 | FR-17 | 4 (#30) | — |
 | FR-18 | 2 | `test_state.py::test_resume_equals_uninterrupted`, `::test_roundtrip_exact`, `::test_tampered_file_rejected`, `test_cli.py::test_cli_corrupted_state_exits_3`, `::test_cli_advance_twice_same_now_is_idempotent`, `::test_advance_refuses_output_behind_state` |
 | FR-19 | 3 (#22, #23, #24, #25) | `test_publish.py::test_expected_files_exist`, `::test_window_seam_matches_uninterrupted_run`, `test_cli.py::test_manifest_drops_old_windows`; iş akışı: — |
-| NFR-01 | 4 (#28) | — |
-| NFR-02 | 4 | — |
-| NFR-03 | 4 (#30) | — |
-| NFR-04 | 3-4 | Canlıda ölçüldü (`fetch`, 2026-12-17): 12 dosya, 834.648 bayt; uygulama tarafı Faz 4 |
+| NFR-01 | 4 (#28) | `integration_test/monitor_transition_test.dart` (A36: 427 ms) |
+| NFR-02 | 4 | `am start -W` elle ölçüm (A36: ortanca 480 ms) |
+| NFR-03 | 4 (#30) | Cihazda elle (2026-12-18) |
+| NFR-04 | 3-4 | Canlıda ölçüldü (`fetch`, 2026-12-17): 12 dosya, 834.648 bayt; uygulamada A36 temiz kurulum 1.035.986 bayt (2026-12-18) |
 | NFR-05 | 3 (#22, #25) | — |
 | NFR-06 | 2 | `test_golden.py::test_golden_genesis_and_first_window`, `test_rng.py::test_golden_values`, `test_simulator.py::test_split_advance_equals_single`, `::test_mixed_step_deterministic_and_split_invariant`, `test_cli.py::test_split_advance_equals_single_advance`, `test_publish.py::test_publish_bytes_deterministic`, `test_state.py::test_resume_equals_uninterrupted`; çapraz işletim sistemi: #11 |
 | NFR-07 | 7 (#43, #46) | `test_state.py::test_state_stores_fingerprint_not_seed` (yalnız motor tarafı) |
@@ -183,7 +186,7 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 
 Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 
-1. **Uygulama açılış süresi (NFR-02):** ≤ 3 sn hedefi karar değil; "orta segment" cihaz tanımı yok. Referans cihaz ve ölçüm yöntemi Faz 4 planında belirlenmeli.
+1. **Uygulama açılış süresi (NFR-02):** ≤ 3 sn hedefi karar değil; "orta segment" cihaz tanımı yok. Faz 4'te referans cihaz Samsung Galaxy A36 5G seçildi ve ölçüldü (ortanca 480 ms); hedef hâlâ öneri.
 2. **İlk indirme boyutu (NFR-04):** ≤ 2 MB hedefi öneri; canlıya almada ölçüldü: 1 yıllık geçmiş ve 3 tick penceresiyle 834.648 bayt (815 KiB; en büyüğü `candles/1m.json.gz` 292 KiB) (APK boyutu bu sayıya dahil mi, ayrı mı?).
 3. **Gecikme toleransı (NFR-05):** ≥ 6 sa öneri. Pencere 12 sa ve her çalışma yeniler (`plan.md`); 6 sa hedefinin tanımı (en kötü çalıştırma boşluğu mu?) onaylanmalı.
 4. **Desteklenen en eski Android (NFR-12):** şimdilik Flutter varsayılanı (`flutter.minSdkVersion`); bilinçli bir karar verilmedi.

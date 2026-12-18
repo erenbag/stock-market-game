@@ -22,6 +22,6 @@ Hazırlık: Ayarlar > Erişilebilirlik > TalkBack açık; Ayarlar > Ekran > Yaz�
 | Bayat bant | "Veri güncel değil · son güncelleme SS:DD" okunur | | |
 | Boş durum | Başlık, açıklama ve "Tekrar dene" okunur; yenileme sürerken düğme devre dışı | | |
 | Hepsi | Yazı %200: hiçbir ekranda taşma, kesilmiş fiyat yok; liste kaydırılır | | |
-| Hepsi | Dikey ekran; yatay çevirme zorlansa da dikey kalır | | |
+| Hepsi | Dikey ekran; yatay çevirme zorlansa da dikey kalır | G | A36, Android 17, 2026-12-18 (`user_rotation 1`) |
 
 G: geçti, K: kaldı. Kalan madde için issue açılır.
