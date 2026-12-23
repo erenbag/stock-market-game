@@ -62,7 +62,7 @@ Yabancı anahtarlar tek yönlüdür: işlem emrine bağlanır, emir işleme bağ
 
 ## 4. Tablolar (SQLite DDL)
 
-Bu bölümdeki iki SQL bloğu `app/lib/data/ledger/ledger.drift` dosyasının metnidir. Bağlantı drift `NativeDatabase.createInBackground(file, setup: …)` ile kurulur; `setup` her açılışta `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;` çalıştırır. Uygulamada **tek bağlantı** vardır; bütün yazmalar ondan sırayla geçer. SQL her zaman parametrelidir.
+Bu bölümdeki iki SQL bloğu `app/lib/data/ledger/ledger.drift` dosyasının metnidir. Bağlantı drift `NativeDatabase.createInBackground(file, setup: …)` ile kurulur; `setup` her açılışta `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;` çalıştırır. `recursive_triggers` olmadan `INSERT OR REPLACE` eski satırı silme tetikleyicilerini çalıştırmadan siler. Uygulamada **tek bağlantı** vardır; bütün yazmalar ondan sırayla geçer. SQL her zaman parametrelidir. Bütün tablolar `STRICT`'tir: `INTEGER` sütuna `0.5` ya da sayı olmayan metin yazılamaz.
 
 ```sql
 -- Single row: install identity (random, not personal) and schema mirror.
@@ -72,13 +72,13 @@ CREATE TABLE meta (
   install_id          TEXT    NOT NULL,                              -- UUID v4
   created_ms          INTEGER NOT NULL,                              -- market time
   starting_cash_kurus INTEGER NOT NULL CHECK (starting_cash_kurus > 0)
-);
+) STRICT;
 
 -- Last tick up to which market events have been applied. Never moves back.
 CREATE TABLE market_cursor (
   id         INTEGER PRIMARY KEY CHECK (id = 1),
   applied_ms INTEGER NOT NULL
-);
+) STRICT;
 
 CREATE TABLE stop_orders (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,7 +90,7 @@ CREATE TABLE stop_orders (
   created_ms          INTEGER NOT NULL,
   closed_ms           INTEGER,
   CHECK ((status = 'active') = (closed_ms IS NULL))
-);
+) STRICT;
 CREATE UNIQUE INDEX one_active_stop ON stop_orders(instrument_id) WHERE status = 'active';
 
 -- Fund orders wait for the first NAV after created_ms.
@@ -107,7 +107,7 @@ CREATE TABLE fund_orders (
   CHECK ((side = 'buy')  = (amount_kurus IS NOT NULL)),
   CHECK ((side = 'sell') = (qty IS NOT NULL)),
   CHECK ((status = 'pending') = (closed_ms IS NULL))
-);
+) STRICT;
 
 CREATE TABLE trades (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -130,7 +130,7 @@ CREATE TABLE trades (
   CHECK ((instrument_kind = 'fund') = (fund_order_id IS NOT NULL)),
   CHECK ((source = 'stop_loss') = (stop_order_id IS NOT NULL)),
   CHECK (source = 'user' OR (side = 'sell' AND instrument_kind = 'stock'))
-);
+) STRICT;
 
 -- One row per processed dividend event; 'skipped' = zero amount, recorded for idempotency.
 CREATE TABLE dividend_payouts (
@@ -143,7 +143,7 @@ CREATE TABLE dividend_payouts (
   amount_kurus           INTEGER NOT NULL CHECK (amount_kurus = qty_held * amount_per_share_kurus),
   CHECK ((status = 'paid') = (amount_kurus > 0)),
   UNIQUE (company_id, ex_ms)                    -- one dividend is processed at most once
-);
+) STRICT;
 
 CREATE TABLE cash_ledger (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -159,7 +159,7 @@ CREATE TABLE cash_ledger (
   CHECK ((kind = 'dividend') = (dividend_id IS NOT NULL)),
   CHECK ((kind = 'reversal') = (reverses_id IS NOT NULL)),
   CHECK (kind <> 'initial' OR amount_kurus > 0)
-);
+) STRICT;
 CREATE UNIQUE INDEX one_initial ON cash_ledger(kind) WHERE kind = 'initial';
 CREATE UNIQUE INDEX one_row_per_trade_kind ON cash_ledger(trade_id, kind) WHERE trade_id IS NOT NULL;
 
@@ -170,20 +170,20 @@ CREATE TABLE positions (
   qty              INTEGER NOT NULL CHECK (qty >= 0),      -- oversell guard (2nd layer)
   cost_basis_kurus INTEGER NOT NULL CHECK (cost_basis_kurus >= 0),
   CHECK (qty > 0 OR cost_basis_kurus = 0)
-);
+) STRICT;
 
 CREATE TABLE progress (
   id    INTEGER PRIMARY KEY CHECK (id = 1),
   level INTEGER NOT NULL CHECK (level >= 1)
-);
+) STRICT;
 CREATE TABLE lesson_progress (
   lesson_id    TEXT    PRIMARY KEY,
   completed_ms INTEGER NOT NULL
-);
+) STRICT;
 CREATE TABLE settings (           -- device-local preferences, never synced
   "key" TEXT PRIMARY KEY,
   value TEXT NOT NULL
-);
+) STRICT;
 ```
 
 **Tetikleyiciler:**
@@ -218,6 +218,30 @@ BEGIN SELECT RAISE(ABORT, 'ledger_time_backwards'); END;
 CREATE TRIGGER market_cursor_monotonic BEFORE UPDATE ON market_cursor
 WHEN NEW.applied_ms < OLD.applied_ms
 BEGIN SELECT RAISE(ABORT, 'cursor_backwards'); END;
+CREATE TRIGGER market_cursor_no_delete BEFORE DELETE ON market_cursor
+BEGIN SELECT RAISE(ABORT, 'cursor_no_delete'); END;
+
+-- A trade that fills an order must be what that order asked for, and the order still open.
+CREATE TRIGGER trades_match_fund_order BEFORE INSERT ON trades
+WHEN NEW.fund_order_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM fund_orders o
+  WHERE o.id = NEW.fund_order_id AND o.status = 'pending'
+    AND o.fund_id = NEW.instrument_id AND o.side = NEW.side
+    AND ((o.side = 'buy'  AND NEW.gross_kurus = o.amount_kurus)
+      OR (o.side = 'sell' AND NEW.qty = o.qty))
+    AND NEW.time_ms > o.created_ms
+    AND NEW.client_order_id = 'fund:' || o.id)
+BEGIN SELECT RAISE(ABORT, 'trade_order_mismatch'); END;
+
+CREATE TRIGGER trades_match_stop_order BEFORE INSERT ON trades
+WHEN NEW.stop_order_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM stop_orders s
+  WHERE s.id = NEW.stop_order_id AND s.status = 'active'
+    AND s.instrument_id = NEW.instrument_id AND NEW.side = 'sell'
+    AND NEW.qty <= s.qty AND NEW.price_kurus <= s.trigger_price_kurus
+    AND NEW.time_ms > s.created_ms
+    AND NEW.client_order_id = 'stop:' || s.id)
+BEGIN SELECT RAISE(ABORT, 'trade_order_mismatch'); END;
 
 -- Trade rows: amount and time must be what the referenced trade implies.
 CREATE TRIGGER cash_ledger_matches_trade BEFORE INSERT ON cash_ledger
@@ -273,7 +297,7 @@ BEGIN SELECT RAISE(ABORT, 'fund_orders_no_delete'); END;
 
 ## 5. Değişmezler ve denetim sorguları
 
-Her değişmezin bir denetim sorgusu (A-n) vardır; sağlıklı veritabanında **hiç satır döndürmez**. T-02 ve T-17 bütün A-1…A-12 sorgularını çalıştırır; diğer testler sonunda aynı seti çalıştırır.
+Her değişmezin bir denetimi (A-n) vardır: A-1…A-12 SQL sorgusu, A-13 Dart'ta yeniden hesaplama. Sağlıklı veritabanında **hiçbiri bulgu vermez**. T-02 ve T-17 bütün A-1…A-13 denetimlerini çalıştırır; diğer testler sonunda aynı seti çalıştırır.
 
 | # | Değişmez | Veritabanı uygulaması | Denetim |
 | --- | --- | --- | --- |
@@ -284,11 +308,12 @@ Her değişmezin bir denetim sorgusu (A-n) vardır; sağlıklı veritabanında *
 | I-5 | Her işlemin tam bir `buy`/`sell` satırı ve komisyon > 0 ise tam bir `commission` satırı vardır; tutarları işlemden gelir | `one_row_per_trade_kind`, `cash_ledger_matches_trade` | A-5 |
 | I-6 | Defter, işlemler ve temettü kayıtları silinmez, değişmez | `*_no_update`, `*_no_delete` | A-6 |
 | I-7 | Bir emir tek kez uygulanır | `trades.client_order_id UNIQUE` | A-7 |
-| I-8 | Ödenen temettünün tam bir defter satırı vardır, atlananın yoktur; tetiklenen zarar kesin ve gerçekleşen (`filled`) fon emrinin tam bir işlemi vardır, diğer durumdakilerin yoktur | `UNIQUE(company_id, ex_ms)`, `dividend_id UNIQUE`, `stop_order_id UNIQUE`, `fund_order_id UNIQUE`, `cash_ledger_matches_dividend` | A-8 |
+| I-8 | Ödenen temettünün tam bir defter satırı vardır, atlananın yoktur; tetiklenen zarar kesin ve gerçekleşen (`filled`) fon emrinin tam bir işlemi vardır, diğer durumdakilerin yoktur; işlem emriyle uyuşur ve `closed_ms` = işlemin `time_ms`'i | `UNIQUE(company_id, ex_ms)`, `dividend_id UNIQUE`, `stop_order_id UNIQUE`, `fund_order_id UNIQUE`, `cash_ledger_matches_dividend`, `trades_match_fund_order`, `trades_match_stop_order` | A-8 |
 | I-9 | Defterde piyasa zamanı geri gitmez | `cash_ledger_monotonic` | A-9 |
 | I-10 | İlk satır tek `initial` satırıdır ve `meta.starting_cash_kurus`'a eşittir | `one_initial` + ilk açılış işlemi (§6) | A-10 |
-| I-11 | İmleç vardır, geri gitmez ve hiçbir defter satırı imleçten ileride değildir | `market_cursor_monotonic` | A-11 |
+| I-11 | İmleç vardır, geri gitmez ve hiçbir defter satırı imleçten ileride değildir | `market_cursor_monotonic`, `market_cursor_no_delete` | A-11 |
 | I-12 | Bloke nakit bakiyeyi, bekleyen satış payı pozisyonu aşmaz | §6 denetimleri | A-12 |
+| I-13 | `positions` satırları (adet, maliyet, tür) işlemlerden yeniden hesaplananla aynıdır | §6 adım 5 | A-13 |
 
 Hisse başına tek etkin zarar kes `one_active_stop` indeksiyle sağlanır.
 
@@ -333,7 +358,17 @@ SELECT 'stop', s.id FROM stop_orders s
 WHERE (s.status = 'triggered') <> EXISTS (SELECT 1 FROM trades t WHERE t.stop_order_id = s.id)
 UNION ALL
 SELECT 'fund', f.id FROM fund_orders f
-WHERE (f.status = 'filled') <> EXISTS (SELECT 1 FROM trades t WHERE t.fund_order_id = f.id);
+WHERE (f.status = 'filled') <> EXISTS (SELECT 1 FROM trades t WHERE t.fund_order_id = f.id)
+UNION ALL
+SELECT 'stop_match', s.id FROM trades t JOIN stop_orders s ON s.id = t.stop_order_id
+WHERE s.closed_ms IS NOT t.time_ms OR s.instrument_id <> t.instrument_id OR t.side <> 'sell'
+   OR t.qty > s.qty OR t.price_kurus > s.trigger_price_kurus OR t.time_ms <= s.created_ms
+   OR t.client_order_id <> 'stop:' || s.id
+UNION ALL
+SELECT 'fund_match', o.id FROM trades t JOIN fund_orders o ON o.id = t.fund_order_id
+WHERE o.closed_ms IS NOT t.time_ms OR o.fund_id <> t.instrument_id OR o.side <> t.side
+   OR (o.side = 'buy' AND t.gross_kurus <> o.amount_kurus) OR (o.side = 'sell' AND t.qty <> o.qty)
+   OR t.time_ms <= o.created_ms OR t.client_order_id <> 'fund:' || o.id;
 -- A-9 time order
 SELECT id FROM (SELECT id, time_ms, LAG(time_ms) OVER (ORDER BY id) AS prev FROM cash_ledger)
 WHERE time_ms < prev;
@@ -357,6 +392,8 @@ WHERE o.status = 'pending' AND o.side = 'sell'
 GROUP BY o.fund_id HAVING SUM(o.qty) > COALESCE(MAX(p.qty), 0);
 ```
 
+**A-13 (Dart, `audit.dart`):** SQL'de yuvarlama tekrarlanmaz; denetim `trades`'i `id` sırasıyla yeniden oynatır. Alış: adet `+qty`, maliyet `+gross + commission`. Satış: düşen maliyet §2'deki `removed_cost` (aynı `half_up` işlevi), adet `−qty`. Sonuç her araç için `positions` satırıyla (`qty`, `cost_basis_kurus`, `instrument_kind`) aynı olmalıdır. Bulgu sayılır: işlemi olan aracın satırı yoksa, işlemi olmayan aracın satırında adet ya da maliyet 0 değilse, ya da aynı aracın işlemlerinde tür karışıksa.
+
 ## 6. İşlem sınırları (transaction)
 
 Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca kendi `transaction()` çağrılarını sıraya koyar, bu yüzden elle `BEGIN` yazılmaz (aradaki başka sorgular işleme karışabilir). drift 2.34'ten beri SQLite işlemini `BEGIN IMMEDIATE` ile açar. İşlev içinde istisna → drift `ROLLBACK` yapar, veritabanı değişmez.
@@ -365,66 +402,77 @@ Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca 
 
 **İlk açılış:** `meta` satırı yoksa, veri yerleştikten ve sunucu saati eşitlendikten sonra tek işlemde çalışır: `INSERT meta` → `INSERT cash_ledger (initial, +starting_cash_kurus)` → `INSERT market_cursor` → `INSERT progress (level 1)`. `meta.created_ms`, `initial` satırının `time_ms`'i ve `applied_ms` aynı piyasa anıdır: o anda eldeki veride yayımlanmış, `now`'ı geçmeyen son tick. Veri yoksa ilk açılış bekler. Yarım kalırsa hiçbiri yoktur ve sonraki açılış yeniden dener.
 
+**Ortak başlangıç (bütün emir ve iptaller).** Hisse AL/SAT, zarar kes, fon emri, `cancelStop` ve `cancelFundOrder` tek bir `transaction` içinde, önce şu adımları bu sırayla çalıştırır:
+
+- a. Aynı `client_order_id` varsa hiçbir şey yazılmaz, var olan işlem ya da emir sonuç olarak döner (hata değil). İptallerde bu adım yoktur.
+- b. `now < applied_ms` → `clockBehind`.
+- c. `now`'ı kapsayan tick yoksa → `noPrice` (veri bitince işlem kapalıdır, FR-17).
+- d. Bekleyen olaylar bu tick anına kadar uygulanır ve imleç yazılır (§7).
+- e. Uygulanamayan olay kaldıysa → `eventsPending`.
+
+İptaller de **bilerek** bu hatalarla reddedilir: görülmemiş veride tetiklenmiş olabilecek bir zarar kesi ya da gerçekleşmiş olabilecek bir fon emrini kimse iptal edemez. Kullanıcı eyleminin `created_ms` ve `closed_ms` değeri `now`'dır. Sonra akışın kendi adımları gelir.
+
 **Hisse AL / SAT:** emir kimliği (`client_order_id`, UUID v4) onay penceresi açılırken üretilir; çift dokunuş aynı kimliği gönderir.
 
-1. `transaction` başlar (2-10 adımları onun içindedir).
-2. `client_order_id` ile işlem varsa hiçbir şey yazılmaz, var olan işlem sonuç olarak döner (hata değil).
-3. `now < applied_ms` → `clockBehind`. `now`'ı kapsayan tick yoksa → `noPrice` (veri bitince işlem kapalıdır, FR-17).
-4. Bekleyen olaylar bu tick anına kadar uygulanır ve imleç yazılır (§7). Uygulanamayan olay kalırsa → `eventsPending`.
-5. `gross_kurus`, `commission_kurus` hesaplanır (§2).
-6. `qty ≤ 0` → `invalidQty`. AL: `bakiye − bloke < gross + commission` → `insufficientCash` (FR-04). SAT: `positions.qty < qty` ya da satır yok → `insufficientQty`.
-7. `INSERT INTO trades …` (`time_ms` = tick anı).
-8. `INSERT INTO cash_ledger` AL: `buy −gross`, sonra `commission −commission_kurus` (yalnızca > 0); SAT: `sell +gross`, sonra `commission`. `balance_after_kurus` bir önceki satırdan hesaplanır; tutarı tetikleyici yeniden denetler.
-9. Pozisyon: AL `INSERT … ON CONFLICT(instrument_id) DO UPDATE SET qty = qty + ?, cost_basis_kurus = cost_basis_kurus + gross + commission`; SAT `UPDATE positions SET qty = qty − ?, cost_basis_kurus = cost_basis_kurus − removed_cost WHERE instrument_id = ? AND qty >= ?`. SAT'ta `changes()` tam 1 değilse istisna.
-10. SAT sonrası adet 0 ise o hissenin etkin zarar kes emri aynı işlemde `cancelled` olur (`closed_ms` = tick anı). Kısmi satışta emir kalır.
+1. `gross_kurus`, `commission_kurus` hesaplanır (§2); sığmazsa `overflow`.
+2. `qty ≤ 0` → `invalidQty`. AL: `bakiye − bloke < gross + commission` → `insufficientCash` (FR-04). SAT: satılabilir adet yetmiyorsa ya da satır yoksa → `insufficientQty`.
+3. `INSERT INTO trades …` (`time_ms` = tick anı).
+4. `INSERT INTO cash_ledger` AL: `buy −gross`, sonra `commission −commission_kurus` (yalnızca > 0); SAT: `sell +gross`, sonra `commission`. `balance_after_kurus` bir önceki satırdan hesaplanır; tutarı tetikleyici yeniden denetler.
+5. Pozisyon: AL `INSERT … ON CONFLICT(instrument_id) DO UPDATE SET qty = qty + ?, cost_basis_kurus = cost_basis_kurus + gross + commission`; SAT `UPDATE positions SET qty = qty − ?, cost_basis_kurus = cost_basis_kurus − removed_cost WHERE instrument_id = ? AND qty >= ?`. SAT'ta `changes()` tam 1 değilse istisna.
+6. SAT sonrası adet 0 ise o hissenin etkin zarar kes emri aynı işlemde `cancelled` olur (`closed_ms = now`). Kısmi satışta emir kalır.
 
 Satış komisyonu brütü aşamaz (oran `< 1` olduğundan); satış nakdi eksiye düşüremez.
 
-**Zarar kes emri** (hisse başına tek etkin emir): tek işlemde, önce §7. Aynı kimlik varsa var olan emir döner. `qty ≤ 0` → `invalidQty`; `qty > positions.qty` → `insufficientQty`; etkin emir varsa → `stopExists`; tetik güncel fiyattan düşük değilse → `triggerNotBelowPrice`. `created_ms = now`.
+**Zarar kes emri** (hisse başına tek etkin emir): `qty ≤ 0` → `invalidQty`; `qty > positions.qty` → `insufficientQty`; etkin emir varsa → `stopExists`; tetik güncel fiyattan düşük değilse → `triggerNotBelowPrice`. `INSERT stop_orders (active, created_ms = now)`.
 
-**Fon emri** (ADR-0011): tek işlemde, önce §7. Aynı kimlik varsa var olan emir döner. AL: `amount_kurus + komisyon ≤ bakiye − bloke`, değilse `insufficientCash`; tutar bilinen son NAV'da 0 paya düşüyorsa `amountTooSmall`. SAT: `qty ≤ positions.qty − bekleyen satış payı`, değilse `insufficientQty`; bilinen son NAV'da brüt 0 ise `amountTooSmall`. `INSERT fund_orders (pending, created_ms = now)`. Nakit ve pozisyon NAV gelene kadar değişmez.
+**Fon emri** (ADR-0011): `amount_kurus ≤ 0` (AL) ya da `qty ≤ 0` (SAT) → `invalidQty`. AL: `amount_kurus + komisyon ≤ bakiye − bloke`, değilse `insufficientCash`; tutar bilinen son NAV'da 0 paya düşüyorsa `amountTooSmall`. SAT: `qty ≤ positions.qty − bekleyen satış payı`, değilse `insufficientQty`; bilinen son NAV'da brüt 0 ise `amountTooSmall`. `INSERT fund_orders (pending, created_ms = now)`. Nakit ve pozisyon NAV gelene kadar değişmez.
 
-**İptal** (zarar kes ve fon emri): tek işlemde, önce §7; olmuş bir olay iptal edilemez. Emir hâlâ açıksa `status = 'cancelled'`, `closed_ms = now`; değilse iptal `false` döner.
+**İptal** (zarar kes ve fon emri): emir hâlâ açıksa `status = 'cancelled'`, `closed_ms = now`; değilse `alreadyClosed` (adım d'de gerçekleşen olay da yazılmış kalır).
 
 ## 7. Piyasa olayları (zarar kes, temettü, fon emri)
 
-Uygulama açılışında, her yeni tick'te ve bütün emir ve iptal işlemlerinin başında aynı yordam çalışır. Bütün yakalama **tek transaction**'dır ve imleci de yazar (emirlerde emrin transaction'ı içindedir).
+Uygulama açılışında, her yeni tick'te ve bütün emir ve iptal işlemlerinin başında (§6 adım d) aynı yordam çalışır. Bütün yakalama **tek transaction**'dır (emirlerde emrin transaction'ı içindedir).
 
 1. Olay aralığı `(applied_ms, hedef]`; hedef = `now`'ı ve yayımlanmış son tick'i geçmeyen son tick. `hedef ≤ applied_ms` ise hiçbir şey yapılmaz.
 2. Aday olaylar:
    - **Temettü:** `ex_ms` aralıkta olan ve o anda elde hisse bulunan şirketler. Hak adedi `trades.time_ms < ex_ms` olan işlemlerden hesaplanır (FR-07; ex tick'inde alınan hisse hak kazanmaz).
    - **Fon emri:** her `pending` emir için `day_ms > created_ms` olan ilk NAV, `day_ms` aralıktaysa. (Tam NAV anında verilen emir ertesi günü bekler.)
    - **Zarar kes:** her `active` emir için aralıktaki ilk tetik (FR-05): tick fiyatı `≤ trigger_price_kurus` ve tick anı `> created_ms`; satış fiyatı o tick'in fiyatı. Tick'in kapsamadığı geçmiş için mum yedeği (aşağıda).
-3. Olaylar `(time_ms, tür, emir id)` sırasıyla tek tek uygulanır; tür sırası temettü, fon emri, zarar kes. Her olay bir sonrakinin durumunu belirler.
+3. Her olayın anahtarı `(time_ms, tür, kimlik)`'tir; tür sırası temettü < fon emri < zarar kes, kimlik temettüde `company_id`, emirlerde emir `id`'si. Döngü her adımda son işlenen anahtardan büyük en küçük olayı seçip uygular; başlangıç "imleçten sonraki her şey"dir (`time_ms > applied_ms`). Kalıcı imleç döngü sırasında değişmez, sonda bir kez yazılır. Böylece aynı milisaniyedeki olayların hepsi uygulanır, hiçbiri iki kez uygulanmaz. Her olay bir sonrakinin durumunu belirler.
 4. **Temettü:** `INSERT INTO dividend_payouts (…) ON CONFLICT DO NOTHING RETURNING id`. Satır dönmezse olay zaten işlenmiştir. `amount_per_share_kurus = 0` ise `status = 'skipped'`, defter satırı yazılmaz; değilse `status = 'paid'` ve `cash_ledger dividend` satırı (`time_ms = ex_ms`).
-5. **Fon emri:** `qty` ve `gross_kurus` §2'den. Pay ya da brüt 0 ise (ya da beklenmedik biçimde nakit veya pay yetmiyorsa) `status = 'void'`; bloke çözülür. Değilse `INSERT INTO trades … ON CONFLICT DO NOTHING RETURNING id` (`client_order_id = 'fund:<id>'`, `time_ms = day_ms`, `source = 'user'`, `fund_order_id = id`), sonra §6 adım 8-9, `status = 'filled'`, `closed_ms = day_ms`.
-6. **Zarar kes:** satılan adet = `min(stop.qty, o andaki qty)`; 0 ise `status = 'void'`. Değilse `INSERT INTO trades … ON CONFLICT DO NOTHING RETURNING id` (`client_order_id = 'stop:<id>'`, `source = 'stop_loss'`, `stop_order_id = id`), sonra §6 adım 8-9, `status = 'triggered'`, `closed_ms` = olay anı.
-7. **İmleç:** `applied_ms = hedef`. Etkin bir zarar kesin fiyatı ne tick'te ne mum yedeğinde bulunabilen bir boşluk varsa hedef boşluktan önceki son ana çekilir: o ana kadarki olaylar uygulanır, imleç boşluğu geçmez, AL/SAT `eventsPending` ile reddedilir ("veri bekleniyor"), veri inince yeniden denenir.
+5. **Fon emri:** `qty` ve `gross_kurus` §2'den. Pay ya da brüt 0 ise (ya da beklenmedik biçimde nakit veya pay yetmiyorsa) `status = 'void'`, `closed_ms = day_ms`; bloke çözülür. Değilse `INSERT INTO trades … ON CONFLICT DO NOTHING RETURNING id` (`client_order_id = 'fund:<id>'`, `time_ms = day_ms`, `source = 'user'`, `fund_order_id = id`), sonra §6 adım 4-5, `status = 'filled'`, `closed_ms = day_ms`.
+6. **Zarar kes:** satılan adet = `min(stop.qty, o andaki qty)`; 0 ise `status = 'void'`, `closed_ms` = olay anı. Değilse `INSERT INTO trades … ON CONFLICT DO NOTHING RETURNING id` (`client_order_id = 'stop:<id>'`, `source = 'stop_loss'`, `stop_order_id = id`), sonra §6 adım 4-5 (adım 6 uygulanmaz: pozisyon sıfırlansa da bu emir `cancelled` değil `triggered` olur), `status = 'triggered'`, `closed_ms` = olay anı.
+7. **İmleç:** `applied_ms = hedef`. Etkin bir zarar kesin fiyatı ne tick'te ne mum yedeğinde bulunabilen bir boşluk varsa hedef boşluktan önceki son ana çekilir: o ana kadarki olaylar uygulanır, imleç boşluğu geçmez, bütün emir ve iptaller `eventsPending` ile reddedilir ("veri bekleniyor"), veri inince yeniden denenir.
+
+**İmlecin yazılma sıklığı:** olay uygulanan yakalama ve emir/iptal işlemi imleci her zaman aynı transaction'da yazar. Olaysız arka plan yakalamasında imleç tembel yazılabilir: dakikada en çok bir kez ve uygulama arka plana geçerken.
+
+**Hata:** açık bir emrin işleminde `RETURNING` satır dönmezse bu iç hatadır: istisna fırlatılır, bütün transaction geri alınır. Yakalama içinde taşma ya da başka bir istisna da aynıdır: hiçbir olay ve imleç yazılmaz, hesap durumu `storageError` olur (işlem kapalı, piyasa ekranları çalışır), hiçbir şey silinmez ve sıfırlanmaz.
 
 **Mum yedeği:** her an için o anı kapsayan en ince kaynak kullanılır: tick (son 2 gün), 1 sa mum (31 gün), 1 gün mum (tümü). 1 sa mumların başladığı piyasa günü yarım kalacağından o gün günlük mumdan okunur; böylece kaynaklar arasında boşluk ve çakışma olmaz. 1 dk mum kullanılmaz.
 
 - Tetik: `low ≤ tetik` olan ilk kova. Fiyat: `open ≤ tetik` ise `open`, değilse tetik fiyatı. Olay anı: kovanın son tick'i.
-- İmlecin ya da emrin verildiği anın içinde kaldığı kovada düşük, o andan önce olmuş olabilir: yalnız `close ≤ tetik` ise tetiklenir, fiyat `close`.
+- Kova, son tick'i olay aralığında ve `created_ms`'ten sonraysa adaydır; satış fiyatı böylece her zaman `≤ tetik` ve anı `> created_ms` olur (`trades_match_stop_order`).
+- İmlecin (`applied_ms`) ya da emrin verildiği anın içinde kaldığı kovada düşük, o andan önce olmuş olabilir: yalnız `close ≤ tetik` ise tetiklenir, fiyat `close`.
 
-Tekrar çalışma güvenlidir: yinelenen olay `ON CONFLICT DO NOTHING` ile sessizce atlanır (istisna yakalanmaz); imleç uygulanmış olayları aralığın dışında bırakır. Temettü dosyada 400 gün durur; daha uzun kapalılıkta kaçan temettü bulunamaz.
+Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışında bırakır, kapanmış emir aday olmaz (kapalı emre ikinci işlem `trade_order_mismatch` ile reddedilir), yinelenen temettü `ON CONFLICT DO NOTHING` ile atlanır. Temettü dosyada 400 gün durur; daha uzun kapalılıkta kaçan temettü bulunamaz.
 
 ## 8. Şema göçleri
 
 - drift `schemaVersion` = `PRAGMA user_version`; `meta.schema_version` aynı değeri taşır, açılışta karşılaştırılır (uyuşmazlık → yazma yok, hata ekranı). İlk sürüm 1'dir.
 - Göç `MigrationStrategy.onUpgrade` + `stepByStep`, sürüm başına bir adım, tek işlem içinde. Göçten önce `VACUUM INTO` ile aynı özel klasöre yedek alınır; başarılı açılıştan sonra silinir.
-- Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-12 boş döner.
+- Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-13 boş döner.
 - Göç asla satır silmez; `cash_ledger`, `trades`, `dividend_payouts` satırları göçten önce ve sonra aynıdır (T-16).
 - Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz, güncelleme istenir.
 - Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
 
 ## 9. Faz 5 test listesi
 
-Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, tekrar yazmaz. Her test sonunda A-1…A-12 çalışır.
+Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, tekrar yazmaz. Her test sonunda A-1…A-13 çalışır.
 
 | # | Test | Beklenen |
 | --- | --- | --- |
-| T-01 | `trade_exception_mid_transaction_rolls_back` | 8. adımdan sonra hata fırlatılır; `trades`, `cash_ledger`, `positions`, `market_cursor` değişmez |
-| T-02 | `killed_process_mid_trade_keeps_invariants` | Ayrı süreç döngüde işlem yazarken öldürülür (SIGKILL); yeniden açılışta A-1…A-12 boş, son işlem ya tam vardır ya yoktur |
+| T-01 | `trade_exception_mid_transaction_rolls_back` | Defter adımından (§6 hisse adım 4) sonra hata fırlatılır; `trades`, `cash_ledger`, `positions`, `market_cursor` değişmez |
+| T-02 | `killed_process_mid_trade_keeps_invariants` | Ayrı süreç döngüde işlem yazarken öldürülür (SIGKILL); yeniden açılışta A-1…A-13 boş, son işlem ya tam vardır ya yoktur |
 | T-03 | `buy_writes_trade_ledger_position_consistently` | FR-04 örneği: 100.000,00 TL, 10 × 42,10 → nakit 9.957.858 kuruş, adet 10, maliyet 42.142 |
 | T-04 | `duplicate_client_order_id_applies_once` | Aynı kimlikle iki gönderim → tek `trades` satırı, ikinci çağrı ilk işlemi döner |
 | T-05 | `commission_rounding_boundaries` | brüt 42.500 → 43 (0,425 → 0,43); 42.400 → 42 (0,424 → 0,42); 500 → 1; 499 → 0; 1 → 0 |
@@ -433,23 +481,26 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-08 | `oversell_rejected` | Eldekinden fazla SAT ya da bekleyen satıştaki payı yeniden satma → `insufficientQty`; `changes() = 0` → `ROLLBACK`; doğrudan SQL ile `qty < 0` reddedilir |
 | T-09 | `retroactive_stop_loss_applied_once` | Kapalıyken tetik; yordam iki kez → tek satış, tetik tick'inin fiyatından, `status = 'triggered'` |
 | T-10 | `dividend_applied_once_with_qty_at_ex` | Yordam iki kez → tek ödeme; ex anında alınan hisse hak kazanmaz |
-| T-11 | `append_only_tables_reject_update_delete` | `cash_ledger`, `trades`, `dividend_payouts` üzerinde `UPDATE`/`DELETE` → `*_append_only` |
+| T-11 | `append_only_tables_reject_update_delete` | `cash_ledger`, `trades`, `dividend_payouts` üzerinde `UPDATE`/`DELETE` ve `INSERT OR REPLACE` → `*_append_only` |
 | T-12 | `events_applied_in_time_order` | Zarar kes ex'ten önce tetiklenirse temettü ödenmez, sonra ise ödenir; geri giden zaman `ledger_time_backwards` |
-| T-13 | `ledger_rows_must_match_source` | Yanlış `balance_after_kurus` → `ledger_balance_mismatch`; işlemle uyuşmayan tutar/zaman → `ledger_trade_mismatch`; temettüyle uyuşmayan → `ledger_dividend_mismatch`; `initial`, `buy`, `sell` ya da `commission` satırının tersi → `reversal_mismatch` |
+| T-13 | `ledger_rows_must_match_source` | Yanlış `balance_after_kurus` → `ledger_balance_mismatch`; işlemle uyuşmayan tutar/zaman → `ledger_trade_mismatch`; temettüyle uyuşmayan → `ledger_dividend_mismatch`; `initial`, `buy`, `sell` ya da `commission` satırının tersi → `reversal_mismatch`; emriyle uyuşmayan ya da kapalı emre yazılan işlem (araç, yön, tutar/adet, fiyat > tetik, zaman ≤ `created_ms`, yanlış kimlik) → `trade_order_mismatch` |
 | T-14 | `fund_round_trip_never_gains` | Sabit tohumlu tutar ve NAV: aynı NAV'da al-sat geliri ≤ ödenen tutar |
 | T-15 | `overflow_uses_bigint_or_rejects` | Çok büyük pay × NAV doğru hesaplanır ya da reddedilir, sessiz taşma yok |
 | T-16 | `migration_vN_to_vN+1_preserves_ledger` | Her göç için; `SchemaVerifier` + değişmez tablolar aynı |
-| T-17 | `random_operation_sequences_keep_invariants` | Tohumlu rastgele AL/SAT/zarar kes/fon/temettü/hata dizileri (≥ 1.000 adım); her adımdan sonra A-1…A-12 boş |
-| T-18 | `order_transition_rules` | Kapanmış zarar kes ya da fon emri değişmez ve silinmez; tetik fiyatı, tutar ve pay değiştirilemez |
+| T-17 | `random_operation_sequences_keep_invariants` | Tohumlu rastgele AL/SAT/zarar kes/fon/temettü/hata dizileri (≥ 1.000 adım); her adımdan sonra A-1…A-13 boş |
+| T-18 | `order_transition_rules` | Kapanmış zarar kes ya da fon emri değişmez ve silinmez (`INSERT OR REPLACE` dahil); tetik fiyatı, tutar ve pay değiştirilemez |
 | T-19 | `rounding_vectors_match_engine` | Ortak test vektörleri Dart ve Python'da aynı sonucu verir (ADR-0005) |
 | T-20 | `zero_dividend_skipped_once` | `amount_per_share_kurus = 0` → `skipped` satırı, defter satırı yok; yordam iki kez → tek satır |
-| T-21 | `trade_rejected_while_event_unapplied` | Etkin zarar keste fiyat boşluğu → AL/SAT `eventsPending`, defter değişmez, imleç boşluğu geçmez; veri gelince olay sonra işlem uygulanır |
+| T-21 | `trade_rejected_while_event_unapplied` | Etkin zarar keste fiyat boşluğu → hisse AL/SAT, zarar kes, fon emri ve iki iptal `eventsPending`; emir yazılmaz, imleç boşluğu geçmez; veri gelince olay sonra işlem uygulanır |
 | T-22 | `first_run_is_atomic` | İlk açılış işleminin ortasında hata → `meta`, `cash_ledger`, `market_cursor` boş; yeniden açılış hepsini birlikte yazar |
-| T-23 | `cursor_never_moves_back` | Geri giden imleç `cursor_backwards`; `now < applied_ms` → `clockBehind`, satır yazılmaz |
+| T-23 | `cursor_never_moves_back` | Geri giden, silinen ya da `REPLACE` edilen imleç reddedilir; `now < applied_ms` → hisse AL/SAT, zarar kes, fon emri ve iki iptal `clockBehind`, satır yazılmaz |
 | T-24 | `fund_order_fills_at_next_nav` | NAV'dan 1 sn önce verilen emir o NAV'dan, tam NAV anında verilen ertesi günden; o zamana kadar nakit değişmez, tutar bloke; gerçekleşen emir iptal edilemez |
 | T-25 | `full_sale_cancels_stop` | Tamamı satılan hissenin emri `cancelled`; yeniden alınan hisseyi satmaz; ikinci etkin emir reddedilir |
 | T-26 | `stop_candle_fallback` | Tick'in kapsamadığı düşüş saatlik ya da günlük mumdan bulunur; emirden önceki düşük tetiklemez |
 | T-27 | `newer_schema_is_not_opened` | Daha yeni `user_version` → `LedgerTooNew`, dosya değişmez |
+| T-28 | `non_integer_values_rejected` | `INTEGER` sütuna `0.5` ya da `'abc'` yazmak (`STRICT`) reddedilir |
+| T-29 | `replay_audit_catches_wrong_cost` | Maliyeti ya da türü bozulmuş pozisyon A-13 bulgusu verir |
+| T-30 | `same_instant_events_all_applied_once` | Aynı `ex_ms`'te iki temettü ve aynı anda fon gerçekleşmesi → üçü de uygulanır, yordam yeniden çalışınca hiçbiri yinelenmez |
 
 ## 10. Supabase (Faz 7, taslak)
 
@@ -498,7 +549,7 @@ create policy snapshots_update_own on public.progress_snapshots
 | --- | --- |
 | `meta` (`install_id` hariç), `cash_ledger`, `trades`, `positions`, `stop_orders`, `fund_orders`, `market_cursor`, `dividend_payouts`, `progress`, `lesson_progress`, `schema_version` | `settings`, `install_id`, indirilen fiyat dosyaları, cihaz bilgisi, konum, iletişim bilgisi; `profiles`'ta takma ad dışında kişisel veri yok (NFR-07) |
 
-Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-12'den biri satır döndürürse geri alınır. RLS testleri yerel Supabase CLI ile: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
+Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-13'ten biri bulgu verirse geri alınır. RLS testleri yerel Supabase CLI ile: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
 
 ## Karara bağlanan noktalar (2026-12-23)
 

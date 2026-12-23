@@ -10,7 +10,7 @@ Alttan üste: çok, hızlı ve saf testler; üstte az, yavaş ve geniş testler.
 | Birim (en çok) | Model, RNG, haber, bilanço, fon, durum (`test_model.py`, `test_rng.py` ...) | Alan modeli: `Portfolio`, `TradeService` |
 | Özellik tabanlı | `hypothesis` (`test_properties.py`): mum OHLC sınırları, `merge_candles` birleşme, durum gidiş-dönüş | Faz 5: elle üretilmiş tablolar ya da `glados` |
 | Deterministiklik | Altın test, bölünmüş çalışma = kesintisiz çalışma, 50 tohum × 1 yıl | Ortak yuvarlama vektörleri (ADR-0005) |
-| Entegrasyon | CLI uçtan uca (`test_cli.py`, `test_publish.py`) | Gerçek SQLite ile veri katmanı: `docs/veri-modeli.md` §9 listesi (T-01...T-27); burada tekrar yazılmaz |
+| Entegrasyon | CLI uçtan uca (`test_cli.py`, `test_publish.py`) | Gerçek SQLite ile veri katmanı: `docs/veri-modeli.md` §9 listesi (T-01...T-30); burada tekrar yazılmaz |
 | Widget ve golden (az) | - | Figma ekranları, Faz 4 sonrası |
 | Güvenlik | - | Supabase RLS testleri yerel Supabase CLI ile, Faz 7 |
 | Elle (en az) | - | Cihaz denemesi, faz sonunda kontrol listesiyle |

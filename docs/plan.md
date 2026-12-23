@@ -253,7 +253,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 - 5.6 Portföy ekranı: maliyet, kâr/zarar, dağılım.
 - 5.7 Yerel kayıt (öneri: `drift`/sqlite) + şema sürümü.
 
-Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinleşti; uzun kapalılıkta zarar kes mum yedeğiyle bulunur). Göç testleri (§8, `SchemaVerifier`) ve defter değişmezlik testleri (T-01...T-27, A-1...A-12) ayrı iş olarak planlanır; ayrı issue açılmaz, #31-#37'nin kabul ölçütüne girer.
+Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinleşti; uzun kapalılıkta zarar kes mum yedeğiyle bulunur). Göç testleri (§8, `SchemaVerifier`) ve defter değişmezlik testleri (T-01...T-30, A-1...A-13) ayrı iş olarak planlanır; ayrı issue açılmaz, #31-#37'nin kabul ölçütüne girer.
 
 **Gereksinimler:** FR-04, 05, 06, 07, 08; NFR-13. **Güvenlik:** MASVS Faz 5 (depolama). **Yayın/işletme:** iç sürüm; şema sürümü ve göç yedeği (`VACUUM INTO`) cihazda.
 
