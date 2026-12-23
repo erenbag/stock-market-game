@@ -115,6 +115,14 @@ CREATE TABLE lesson_progress (
   lesson_id    TEXT    PRIMARY KEY,
   completed_ms INTEGER NOT NULL
 ) STRICT AS LessonProgressRow;
+CREATE TABLE level_events (            -- one row per title earned
+  level       INTEGER PRIMARY KEY CHECK (level >= 2),
+  attained_ms INTEGER NOT NULL         -- market time
+) STRICT AS LevelEventRow;
+CREATE TABLE lesson_popups (           -- shown once, opened or skipped
+  lesson_id TEXT    PRIMARY KEY,
+  seen_ms   INTEGER NOT NULL
+) STRICT AS LessonPopupRow;
 CREATE TABLE settings (           -- device-local preferences, never synced
   "key" TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -133,6 +141,18 @@ CREATE TRIGGER dividend_payouts_no_update BEFORE UPDATE ON dividend_payouts
 BEGIN SELECT RAISE(ABORT, 'payouts_append_only'); END;
 CREATE TRIGGER dividend_payouts_no_delete BEFORE DELETE ON dividend_payouts
 BEGIN SELECT RAISE(ABORT, 'payouts_append_only'); END;
+CREATE TRIGGER level_events_no_update BEFORE UPDATE ON level_events
+BEGIN SELECT RAISE(ABORT, 'levels_append_only'); END;
+CREATE TRIGGER level_events_no_delete BEFORE DELETE ON level_events
+BEGIN SELECT RAISE(ABORT, 'levels_append_only'); END;
+CREATE TRIGGER lesson_progress_no_update BEFORE UPDATE ON lesson_progress
+BEGIN SELECT RAISE(ABORT, 'lessons_append_only'); END;
+CREATE TRIGGER lesson_progress_no_delete BEFORE DELETE ON lesson_progress
+BEGIN SELECT RAISE(ABORT, 'lessons_append_only'); END;
+CREATE TRIGGER lesson_popups_no_update BEFORE UPDATE ON lesson_popups
+BEGIN SELECT RAISE(ABORT, 'popups_append_only'); END;
+CREATE TRIGGER lesson_popups_no_delete BEFORE DELETE ON lesson_popups
+BEGIN SELECT RAISE(ABORT, 'popups_append_only'); END;
 
 -- Running balance must equal previous balance + amount.
 CREATE TRIGGER cash_ledger_balance BEFORE INSERT ON cash_ledger
@@ -224,3 +244,14 @@ WHEN OLD.status <> 'pending' OR NEW.status = 'pending'
 BEGIN SELECT RAISE(ABORT, 'fund_order_transition'); END;
 CREATE TRIGGER fund_orders_no_delete BEFORE DELETE ON fund_orders
 BEGIN SELECT RAISE(ABORT, 'fund_orders_no_delete'); END;
+
+-- Levels are earned one at a time, and only after their event is recorded.
+CREATE TRIGGER level_events_in_order BEFORE INSERT ON level_events
+WHEN NEW.level IS NOT (SELECT level + 1 FROM progress WHERE id = 1)
+BEGIN SELECT RAISE(ABORT, 'level_order'); END;
+CREATE TRIGGER progress_transition BEFORE UPDATE ON progress
+WHEN NEW.id IS NOT OLD.id OR NEW.level IS NOT OLD.level + 1
+  OR NOT EXISTS (SELECT 1 FROM level_events e WHERE e.level = NEW.level)
+BEGIN SELECT RAISE(ABORT, 'level_transition'); END;
+CREATE TRIGGER progress_no_delete BEFORE DELETE ON progress
+BEGIN SELECT RAISE(ABORT, 'progress_no_delete'); END;

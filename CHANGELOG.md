@@ -8,6 +8,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ### Added
 - Config: the conditions for reaching a level are in the new `config/levels.json`; `sync_config` validates the file strictly and generates `app/lib/config/level_rules.g.dart` (#20). No level can be reached yet.
+- App: ledger schema v2 stores earned levels and shown lesson pop-ups. An existing ledger is migrated in one transaction after a backup, which is removed only when the audit of the migrated ledger is clean (#40).
 
 ### Changed
 - Engine test suite runs in parallel (`pytest-xdist`, one worker per test file); same tests and coverage gate.

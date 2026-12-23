@@ -112,9 +112,20 @@ UNION ALL
 SELECT o.fund_id FROM fund_orders o LEFT JOIN positions p ON p.instrument_id = o.fund_id
 WHERE o.status = 'pending' AND o.side = 'sell'
 GROUP BY o.fund_id HAVING SUM(o.qty) > COALESCE(MAX(p.qty), 0)''',
+  // The level follows its events; no progress is ahead of the cursor.
+  'A-14': '''
+SELECT 'level' WHERE (SELECT level FROM progress) IS NOT 1 + (SELECT COUNT(*) FROM level_events)
+UNION ALL
+SELECT 'event' FROM (SELECT level, attained_ms, ROW_NUMBER() OVER (ORDER BY level) AS n,
+                            LAG(attained_ms) OVER (ORDER BY level) AS prev FROM level_events)
+WHERE level <> n + 1 OR attained_ms < prev
+UNION ALL
+SELECT 'time' WHERE (SELECT applied_ms FROM market_cursor) < (SELECT MAX(attained_ms) FROM level_events)
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(completed_ms) FROM lesson_progress)
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(seen_ms) FROM lesson_popups)''',
 };
 
-/// Returns the codes of the audits that found something, `A-1` to `A-13` in
+/// Returns the codes of the audits that found something, `A-1` to `A-14` in
 /// order; empty for a healthy ledger. Changes nothing.
 ///
 /// An audit whose SQL fails with the generic `SQLITE_ERROR` (1), such as a sum
@@ -131,6 +142,10 @@ Future<List<String>> runAudit(
   return db.transaction(() async {
     final findings = <String>[];
     for (final MapEntry(key: code, value: sql) in auditQueries.entries) {
+      // The only one that is not SQL has its place in the order too.
+      if (code == 'A-14' && !await _positionsMatchReplay(db)) {
+        findings.add('A-13');
+      }
       try {
         final rows = await db.customSelect(sql, variables: [
           if (sql.contains(':commission_ppm')) Variable.withInt(commissionPpm),
@@ -144,7 +159,6 @@ Future<List<String>> runAudit(
         findings.add(code);
       }
     }
-    if (!await _positionsMatchReplay(db)) findings.add('A-13');
     return findings;
   });
 }

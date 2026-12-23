@@ -9,7 +9,9 @@ import 'package:drift/native.dart';
 import 'package:meta/meta.dart';
 
 import '../../config/game_config.g.dart';
+import 'audit.dart';
 import 'ledger_backup.dart';
+import 'ledger_steps.dart';
 import 'uuid.dart';
 
 part 'ledger_database.g.dart';
@@ -98,14 +100,15 @@ class LedgerDatabase extends _$LedgerDatabase {
   ///
   /// Throws [LedgerTooNew] or [LedgerVersionMismatch], and SQLite's own errors
   /// for an unreadable file. A migration first writes a backup next to [file]
-  /// and does not start without it; a successful open removes it. If [file] is
+  /// and does not start without it. An open removes it if [runAudit] finds
+  /// nothing; otherwise the ledger still opens and the backup stays. If [file] is
   /// new, a backup next to it is of a lost ledger and is kept under another
   /// name. A file that cannot be opened is never deleted or reset.
   static Future<LedgerDatabase> open(File file) =>
       openWith(file, LedgerDatabase.new);
 
-  /// [open] for a subclass with a later schema, so that the migration path can
-  /// be tested before the app has a second version.
+  /// [open] for a test's subclass or executor, such as one with a later schema
+  /// or one that fails.
   @visibleForTesting
   static Future<T> openWith<T extends LedgerDatabase>(
       File file, T Function(QueryExecutor executor) create) async {
@@ -113,7 +116,11 @@ class LedgerDatabase extends _$LedgerDatabase {
     try {
       // drift opens lazily; the first query runs the version check.
       await db.customSelect('SELECT 1').get();
-      await deleteLedgerBackups(file);
+      // Not only after a migration: a backup that an earlier open kept, or that
+      // an app killed before its audit left, must not go unchecked.
+      if (!await hasLedgerBackup(file) || await _isSound(db)) {
+        await deleteLedgerBackups(file);
+      }
       return db;
     } catch (error, stackTrace) {
       await db.close();
@@ -121,8 +128,18 @@ class LedgerDatabase extends _$LedgerDatabase {
     }
   }
 
+  /// Whether the audit ran and found nothing. One that cannot run does not stop
+  /// the open: whatever needs the damaged part reports it.
+  static Future<bool> _isSound(LedgerDatabase db) async {
+    try {
+      return (await runAudit(db)).isEmpty;
+    } on Object {
+      return false;
+    }
+  }
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -158,8 +175,23 @@ class LedgerDatabase extends _$LedgerDatabase {
   /// Changes the tables of schema version [from] into those of [to]. Runs in
   /// the migration's transaction; rows of the ledger are never removed.
   @protected
-  Future<void> migrateSchema(Migrator m, int from, int to) async =>
-      throw StateError('no migration from schema version $from');
+  Future<void> migrateSchema(Migrator m, int from, int to) => stepByStep(
+        // Titles and lesson pop-ups. v1 never raised the level and never
+        // recorded a lesson, so there is nothing to carry over.
+        from1To2: (m, schema) async {
+          await m.createTable(schema.levelEvents);
+          await m.createTable(schema.lessonPopups);
+          await m.createTrigger(schema.levelEventsNoUpdate);
+          await m.createTrigger(schema.levelEventsNoDelete);
+          await m.createTrigger(schema.lessonProgressNoUpdate);
+          await m.createTrigger(schema.lessonProgressNoDelete);
+          await m.createTrigger(schema.lessonPopupsNoUpdate);
+          await m.createTrigger(schema.lessonPopupsNoDelete);
+          await m.createTrigger(schema.levelEventsInOrder);
+          await m.createTrigger(schema.progressTransition);
+          await m.createTrigger(schema.progressNoDelete);
+        },
+      )(m, from, to);
 
   String? _journalMode;
 

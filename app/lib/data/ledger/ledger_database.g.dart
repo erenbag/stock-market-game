@@ -4251,6 +4251,431 @@ class LessonProgressCompanion extends UpdateCompanion<LessonProgressRow> {
   }
 }
 
+class LevelEvents extends Table with TableInfo<LevelEvents, LevelEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LevelEvents(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  late final GeneratedColumn<int> level = GeneratedColumn<int>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'PRIMARY KEY CHECK (level >= 2)',
+  );
+  static const VerificationMeta _attainedMsMeta = const VerificationMeta(
+    'attainedMs',
+  );
+  late final GeneratedColumn<int> attainedMs = GeneratedColumn<int>(
+    'attained_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [level, attainedMs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'level_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LevelEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    }
+    if (data.containsKey('attained_ms')) {
+      context.handle(
+        _attainedMsMeta,
+        attainedMs.isAcceptableOrUnknown(data['attained_ms']!, _attainedMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_attainedMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {level};
+  @override
+  LevelEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LevelEventRow(
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}level'],
+      )!,
+      attainedMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attained_ms'],
+      )!,
+    );
+  }
+
+  @override
+  LevelEvents createAlias(String alias) {
+    return LevelEvents(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LevelEventRow extends DataClass implements Insertable<LevelEventRow> {
+  /// one row per title earned
+  final int level;
+  final int attainedMs;
+  const LevelEventRow({required this.level, required this.attainedMs});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['level'] = Variable<int>(level);
+    map['attained_ms'] = Variable<int>(attainedMs);
+    return map;
+  }
+
+  LevelEventsCompanion toCompanion(bool nullToAbsent) {
+    return LevelEventsCompanion(
+      level: Value(level),
+      attainedMs: Value(attainedMs),
+    );
+  }
+
+  factory LevelEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LevelEventRow(
+      level: serializer.fromJson<int>(json['level']),
+      attainedMs: serializer.fromJson<int>(json['attained_ms']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'level': serializer.toJson<int>(level),
+      'attained_ms': serializer.toJson<int>(attainedMs),
+    };
+  }
+
+  LevelEventRow copyWith({int? level, int? attainedMs}) => LevelEventRow(
+    level: level ?? this.level,
+    attainedMs: attainedMs ?? this.attainedMs,
+  );
+  LevelEventRow copyWithCompanion(LevelEventsCompanion data) {
+    return LevelEventRow(
+      level: data.level.present ? data.level.value : this.level,
+      attainedMs: data.attainedMs.present
+          ? data.attainedMs.value
+          : this.attainedMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LevelEventRow(')
+          ..write('level: $level, ')
+          ..write('attainedMs: $attainedMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(level, attainedMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LevelEventRow &&
+          other.level == this.level &&
+          other.attainedMs == this.attainedMs);
+}
+
+class LevelEventsCompanion extends UpdateCompanion<LevelEventRow> {
+  final Value<int> level;
+  final Value<int> attainedMs;
+  const LevelEventsCompanion({
+    this.level = const Value.absent(),
+    this.attainedMs = const Value.absent(),
+  });
+  LevelEventsCompanion.insert({
+    this.level = const Value.absent(),
+    required int attainedMs,
+  }) : attainedMs = Value(attainedMs);
+  static Insertable<LevelEventRow> custom({
+    Expression<int>? level,
+    Expression<int>? attainedMs,
+  }) {
+    return RawValuesInsertable({
+      if (level != null) 'level': level,
+      if (attainedMs != null) 'attained_ms': attainedMs,
+    });
+  }
+
+  LevelEventsCompanion copyWith({Value<int>? level, Value<int>? attainedMs}) {
+    return LevelEventsCompanion(
+      level: level ?? this.level,
+      attainedMs: attainedMs ?? this.attainedMs,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (level.present) {
+      map['level'] = Variable<int>(level.value);
+    }
+    if (attainedMs.present) {
+      map['attained_ms'] = Variable<int>(attainedMs.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LevelEventsCompanion(')
+          ..write('level: $level, ')
+          ..write('attainedMs: $attainedMs')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class LessonPopups extends Table with TableInfo<LessonPopups, LessonPopupRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LessonPopups(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _lessonIdMeta = const VerificationMeta(
+    'lessonId',
+  );
+  late final GeneratedColumn<String> lessonId = GeneratedColumn<String>(
+    'lesson_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'PRIMARY KEY',
+  );
+  static const VerificationMeta _seenMsMeta = const VerificationMeta('seenMs');
+  late final GeneratedColumn<int> seenMs = GeneratedColumn<int>(
+    'seen_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [lessonId, seenMs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'lesson_popups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LessonPopupRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('lesson_id')) {
+      context.handle(
+        _lessonIdMeta,
+        lessonId.isAcceptableOrUnknown(data['lesson_id']!, _lessonIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lessonIdMeta);
+    }
+    if (data.containsKey('seen_ms')) {
+      context.handle(
+        _seenMsMeta,
+        seenMs.isAcceptableOrUnknown(data['seen_ms']!, _seenMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seenMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {lessonId};
+  @override
+  LessonPopupRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LessonPopupRow(
+      lessonId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lesson_id'],
+      )!,
+      seenMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seen_ms'],
+      )!,
+    );
+  }
+
+  @override
+  LessonPopups createAlias(String alias) {
+    return LessonPopups(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LessonPopupRow extends DataClass implements Insertable<LessonPopupRow> {
+  /// shown once, opened or skipped
+  final String lessonId;
+  final int seenMs;
+  const LessonPopupRow({required this.lessonId, required this.seenMs});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['lesson_id'] = Variable<String>(lessonId);
+    map['seen_ms'] = Variable<int>(seenMs);
+    return map;
+  }
+
+  LessonPopupsCompanion toCompanion(bool nullToAbsent) {
+    return LessonPopupsCompanion(
+      lessonId: Value(lessonId),
+      seenMs: Value(seenMs),
+    );
+  }
+
+  factory LessonPopupRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LessonPopupRow(
+      lessonId: serializer.fromJson<String>(json['lesson_id']),
+      seenMs: serializer.fromJson<int>(json['seen_ms']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'lesson_id': serializer.toJson<String>(lessonId),
+      'seen_ms': serializer.toJson<int>(seenMs),
+    };
+  }
+
+  LessonPopupRow copyWith({String? lessonId, int? seenMs}) => LessonPopupRow(
+    lessonId: lessonId ?? this.lessonId,
+    seenMs: seenMs ?? this.seenMs,
+  );
+  LessonPopupRow copyWithCompanion(LessonPopupsCompanion data) {
+    return LessonPopupRow(
+      lessonId: data.lessonId.present ? data.lessonId.value : this.lessonId,
+      seenMs: data.seenMs.present ? data.seenMs.value : this.seenMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LessonPopupRow(')
+          ..write('lessonId: $lessonId, ')
+          ..write('seenMs: $seenMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(lessonId, seenMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LessonPopupRow &&
+          other.lessonId == this.lessonId &&
+          other.seenMs == this.seenMs);
+}
+
+class LessonPopupsCompanion extends UpdateCompanion<LessonPopupRow> {
+  final Value<String> lessonId;
+  final Value<int> seenMs;
+  final Value<int> rowid;
+  const LessonPopupsCompanion({
+    this.lessonId = const Value.absent(),
+    this.seenMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LessonPopupsCompanion.insert({
+    required String lessonId,
+    required int seenMs,
+    this.rowid = const Value.absent(),
+  }) : lessonId = Value(lessonId),
+       seenMs = Value(seenMs);
+  static Insertable<LessonPopupRow> custom({
+    Expression<String>? lessonId,
+    Expression<int>? seenMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (lessonId != null) 'lesson_id': lessonId,
+      if (seenMs != null) 'seen_ms': seenMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LessonPopupsCompanion copyWith({
+    Value<String>? lessonId,
+    Value<int>? seenMs,
+    Value<int>? rowid,
+  }) {
+    return LessonPopupsCompanion(
+      lessonId: lessonId ?? this.lessonId,
+      seenMs: seenMs ?? this.seenMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (lessonId.present) {
+      map['lesson_id'] = Variable<String>(lessonId.value);
+    }
+    if (seenMs.present) {
+      map['seen_ms'] = Variable<int>(seenMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LessonPopupsCompanion(')
+          ..write('lessonId: $lessonId, ')
+          ..write('seenMs: $seenMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Settings extends Table with TableInfo<Settings, SettingRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4488,6 +4913,8 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
   late final Positions positions = Positions(this);
   late final Progress progress = Progress(this);
   late final LessonProgress lessonProgress = LessonProgress(this);
+  late final LevelEvents levelEvents = LevelEvents(this);
+  late final LessonPopups lessonPopups = LessonPopups(this);
   late final Settings settings = Settings(this);
   late final Trigger cashLedgerNoUpdate = Trigger(
     'CREATE TRIGGER cash_ledger_no_update BEFORE UPDATE ON cash_ledger BEGIN SELECT RAISE (ABORT, \'ledger_append_only\'); END',
@@ -4512,6 +4939,30 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
   late final Trigger dividendPayoutsNoDelete = Trigger(
     'CREATE TRIGGER dividend_payouts_no_delete BEFORE DELETE ON dividend_payouts BEGIN SELECT RAISE (ABORT, \'payouts_append_only\'); END',
     'dividend_payouts_no_delete',
+  );
+  late final Trigger levelEventsNoUpdate = Trigger(
+    'CREATE TRIGGER level_events_no_update BEFORE UPDATE ON level_events BEGIN SELECT RAISE (ABORT, \'levels_append_only\'); END',
+    'level_events_no_update',
+  );
+  late final Trigger levelEventsNoDelete = Trigger(
+    'CREATE TRIGGER level_events_no_delete BEFORE DELETE ON level_events BEGIN SELECT RAISE (ABORT, \'levels_append_only\'); END',
+    'level_events_no_delete',
+  );
+  late final Trigger lessonProgressNoUpdate = Trigger(
+    'CREATE TRIGGER lesson_progress_no_update BEFORE UPDATE ON lesson_progress BEGIN SELECT RAISE (ABORT, \'lessons_append_only\'); END',
+    'lesson_progress_no_update',
+  );
+  late final Trigger lessonProgressNoDelete = Trigger(
+    'CREATE TRIGGER lesson_progress_no_delete BEFORE DELETE ON lesson_progress BEGIN SELECT RAISE (ABORT, \'lessons_append_only\'); END',
+    'lesson_progress_no_delete',
+  );
+  late final Trigger lessonPopupsNoUpdate = Trigger(
+    'CREATE TRIGGER lesson_popups_no_update BEFORE UPDATE ON lesson_popups BEGIN SELECT RAISE (ABORT, \'popups_append_only\'); END',
+    'lesson_popups_no_update',
+  );
+  late final Trigger lessonPopupsNoDelete = Trigger(
+    'CREATE TRIGGER lesson_popups_no_delete BEFORE DELETE ON lesson_popups BEGIN SELECT RAISE (ABORT, \'popups_append_only\'); END',
+    'lesson_popups_no_delete',
   );
   late final Trigger cashLedgerBalance = Trigger(
     'CREATE TRIGGER cash_ledger_balance BEFORE INSERT ON cash_ledger WHEN NEW.balance_after_kurus IS NOT COALESCE((SELECT balance_after_kurus FROM cash_ledger ORDER BY id DESC LIMIT 1), 0) + NEW.amount_kurus BEGIN SELECT RAISE (ABORT, \'ledger_balance_mismatch\'); END',
@@ -4565,6 +5016,18 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
     'CREATE TRIGGER fund_orders_no_delete BEFORE DELETE ON fund_orders BEGIN SELECT RAISE (ABORT, \'fund_orders_no_delete\'); END',
     'fund_orders_no_delete',
   );
+  late final Trigger levelEventsInOrder = Trigger(
+    'CREATE TRIGGER level_events_in_order BEFORE INSERT ON level_events WHEN NEW.level IS NOT (SELECT level + 1 FROM progress WHERE id = 1) BEGIN SELECT RAISE (ABORT, \'level_order\'); END',
+    'level_events_in_order',
+  );
+  late final Trigger progressTransition = Trigger(
+    'CREATE TRIGGER progress_transition BEFORE UPDATE ON progress WHEN NEW.id IS NOT OLD.id OR NEW.level IS NOT OLD.level + 1 OR NOT EXISTS (SELECT 1 FROM level_events AS e WHERE e.level = NEW.level) BEGIN SELECT RAISE (ABORT, \'level_transition\'); END',
+    'progress_transition',
+  );
+  late final Trigger progressNoDelete = Trigger(
+    'CREATE TRIGGER progress_no_delete BEFORE DELETE ON progress BEGIN SELECT RAISE (ABORT, \'progress_no_delete\'); END',
+    'progress_no_delete',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4583,6 +5046,8 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
     positions,
     progress,
     lessonProgress,
+    levelEvents,
+    lessonPopups,
     settings,
     cashLedgerNoUpdate,
     cashLedgerNoDelete,
@@ -4590,6 +5055,12 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
     tradesNoDelete,
     dividendPayoutsNoUpdate,
     dividendPayoutsNoDelete,
+    levelEventsNoUpdate,
+    levelEventsNoDelete,
+    lessonProgressNoUpdate,
+    lessonProgressNoDelete,
+    lessonPopupsNoUpdate,
+    lessonPopupsNoDelete,
     cashLedgerBalance,
     cashLedgerMonotonic,
     marketCursorMonotonic,
@@ -4603,6 +5074,9 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
     stopOrdersNoDelete,
     fundOrdersTransition,
     fundOrdersNoDelete,
+    levelEventsInOrder,
+    progressTransition,
+    progressNoDelete,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4650,6 +5124,48 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'level_events',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'level_events',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'lesson_progress',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'lesson_progress',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'lesson_popups',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'lesson_popups',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'cash_ledger',
         limitUpdateKind: UpdateKind.insert,
       ),
@@ -4735,6 +5251,27 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'fund_orders',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'level_events',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'progress',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'progress',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [],

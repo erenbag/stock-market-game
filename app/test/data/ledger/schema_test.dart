@@ -93,12 +93,12 @@ void main() {
             .join('\n')
             .trim();
       }
-      expect(fromDoc, hasLength(12));
+      expect(fromDoc, hasLength(13)); // A-13 is not SQL
       expect({for (final e in auditQueries.entries) e.key: '${e.value.trim()};'},
           fromDoc);
     });
 
-    test('the committed v1 dump is the schema of a new database', () async {
+    test('the committed v2 dump is the schema of a new database', () async {
       final db = await openMemoryLedger(marketMs: null);
       final live = {
         for (final row in await db.rows('SELECT name, sql FROM sqlite_master '
@@ -106,7 +106,7 @@ void main() {
           row['name']: row['sql'],
       };
       final dump = jsonDecode(
-          File('drift_schemas/drift_schema_v1.json').readAsStringSync()) as Map;
+          File('drift_schemas/drift_schema_v2.json').readAsStringSync()) as Map;
       final dumped = {
         for (final e in (dump['fixed_sql'] as List).cast<Map>())
           e['name']: ((e['sql'] as List).single as Map)['sql'],
@@ -118,7 +118,7 @@ void main() {
           .replaceAll(RegExp(r';$'), '');
       expect(dumped.map((k, v) => MapEntry(k, squash(v))),
           live.map((k, v) => MapEntry(k, squash(v))));
-      expect(live, hasLength(33)); // 11 tables, 3 indexes, 19 triggers
+      expect(live, hasLength(44)); // 13 tables, 3 indexes, 28 triggers
     });
 
     test('T-28 non_integer_values_rejected', () async {
@@ -146,22 +146,22 @@ void main() {
         raw.execute('PRAGMA journal_mode = $mode');
         raw.execute('CREATE TABLE future (x INTEGER)');
         raw.execute('INSERT INTO future VALUES (7)');
-        raw.execute('PRAGMA user_version = 2');
+        raw.execute('PRAGMA user_version = 3');
         raw.close();
         final before = temp.file.readAsBytesSync();
 
         await expectLater(
             LedgerDatabase.open(temp.file),
             throwsA(isA<LedgerTooNew>()
-                .having((e) => e.found, 'found', 2)
-                .having((e) => e.supported, 'supported', 1)));
+                .having((e) => e.found, 'found', 3)
+                .having((e) => e.supported, 'supported', 2)));
 
         expect(temp.file.readAsBytesSync(), before, reason: mode);
       }
     });
 
     test('a newer database is refused through any executor', () async {
-      final raw = sqlite3.openInMemory()..execute('PRAGMA user_version = 2');
+      final raw = sqlite3.openInMemory()..execute('PRAGMA user_version = 3');
       final db = LedgerDatabase(NativeDatabase.opened(raw));
       addTearDown(db.close);
       await expectLater(
@@ -179,7 +179,7 @@ void main() {
           LedgerDatabase.open(temp.file),
           throwsA(isA<LedgerVersionMismatch>()
               .having((e) => e.meta, 'meta', 3)
-              .having((e) => e.file, 'file', 1)));
+              .having((e) => e.file, 'file', 2)));
     });
 
     test('a file that is not a database is refused and kept', () async {
@@ -224,7 +224,7 @@ void main() {
       expect(await db.rows('SELECT * FROM meta'), [
         {
           'id': 1,
-          'schema_version': 1,
+          'schema_version': 2,
           'install_id': installId,
           'created_ms': 5000,
           'starting_cash_kurus': 10000000,
@@ -604,6 +604,64 @@ INSERT INTO dividend_payouts VALUES (4, 'C3', 5500, 'skipped', 10, 0, 0)''');
           'INSERT OR REPLACE INTO market_cursor VALUES (1, 7000)');
       await db.run('UPDATE market_cursor SET applied_ms = 6000');
       expect(await db.value('SELECT applied_ms FROM market_cursor'), 6000);
+    });
+
+    group('T-34 level_rules', () {
+      Future<Object?> level() => db.value('SELECT level FROM progress');
+
+      test('levels are earned one at a time, event first', () async {
+        await rejects(
+            'level_order', 'INSERT INTO level_events VALUES (3, 6000)');
+        await rejects(
+            'level_transition', 'UPDATE progress SET level = 2'); // no event
+        await db.customStatement('INSERT INTO level_events VALUES (2, 6000)');
+        await rejects('level_transition', 'UPDATE progress SET level = 3');
+        await rejects('level_transition', 'UPDATE progress SET level = 1');
+        await rejects('level_transition', 'UPDATE progress SET id = 2, level = 2');
+        await db.customStatement('UPDATE progress SET level = 2');
+        await rejects('level_transition', 'UPDATE progress SET level = 1');
+        await rejects(
+            'level_order', 'INSERT INTO level_events VALUES (2, 6000)');
+        await rejects(
+            'level_order', 'INSERT INTO level_events VALUES (4, 6000)');
+        // Two levels may be reached at the same instant.
+        await db.customStatement('INSERT INTO level_events VALUES (3, 6000)');
+        await db.customStatement('UPDATE progress SET level = 3');
+        expect(await level(), 3);
+      });
+
+      test('there is no event for level 1', () async {
+        await db.run('DROP TRIGGER level_events_in_order');
+        await rejects('CHECK constraint failed: level >= 2',
+            'INSERT INTO level_events VALUES (1, 6000)');
+      });
+
+      test('progress is never removed or replaced', () async {
+        await rejects('progress_no_delete', 'DELETE FROM progress');
+        await rejects('progress_no_delete',
+            'INSERT OR REPLACE INTO progress VALUES (1, 3)');
+        expect(await level(), 1);
+      });
+
+      test('events, lessons and pop-ups are append-only', () async {
+        await db.run('''
+INSERT INTO level_events VALUES (2, 6000);
+INSERT INTO lesson_progress VALUES ('komisyon', 6000);
+INSERT INTO lesson_popups VALUES ('komisyon', 6000)''');
+        for (final (table, column, code, key) in [
+          ('level_events', 'attained_ms', 'levels_append_only', '2'),
+          ('lesson_progress', 'completed_ms', 'lessons_append_only', "'komisyon'"),
+          ('lesson_popups', 'seen_ms', 'popups_append_only', "'komisyon'"),
+        ]) {
+          await rejects(code, 'UPDATE $table SET $column = 5000');
+          await rejects(code, 'DELETE FROM $table');
+          await rejects(
+              code, 'INSERT OR REPLACE INTO $table VALUES ($key, 5000)');
+          expect(await db.value('SELECT $column FROM $table'), 6000);
+        }
+        // The final audit wants the level that belongs to the event.
+        await db.run('UPDATE progress SET level = 2');
+      });
     });
 
     test('T-07 T-08 T-25 negative cash, oversell and a second active stop',
