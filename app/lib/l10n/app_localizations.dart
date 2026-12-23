@@ -1228,7 +1228,7 @@ abstract class AppLocalizations {
   /// No description provided for @learnBody.
   ///
   /// In tr, this message translates to:
-  /// **'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Şimdilik piyasayı izleyebilirsin.'**
+  /// **'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.'**
   String get learnBody;
 
   /// No description provided for @profileLevelLabel.

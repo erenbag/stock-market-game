@@ -723,7 +723,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get learnBody =>
-      'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Şimdilik piyasayı izleyebilirsin.';
+      'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.';
 
   @override
   String get profileLevelLabel => 'Seviye';

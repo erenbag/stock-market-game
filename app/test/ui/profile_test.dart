@@ -61,6 +61,10 @@ void main() {
   testWidgets('education placeholder', (tester) async {
     await _pump(tester, const Scaffold(body: EducationPlaceholder()));
     expect(find.text('Dersler yakında'), findsOneWidget);
+    expect(
+        find.text('Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. '
+            'Bu arada oyunda hisse ve fon alıp satabilirsin.'),
+        findsOneWidget);
     expect(find.byIcon(Icons.school_outlined), findsOneWidget);
   });
 }

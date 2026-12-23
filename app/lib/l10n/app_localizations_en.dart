@@ -728,7 +728,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnBody =>
-      'We are working on lessons that teach the stock market step by step. For now you can watch the market.';
+      'We are working on lessons that teach the stock market step by step. Meanwhile you can buy and sell stocks and funds in the game.';
 
   @override
   String get profileLevelLabel => 'Level';
