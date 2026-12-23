@@ -93,7 +93,7 @@ All in Turkish except this file. Start with the design, then the process.
 
 ```sh
 python -m venv engine/.venv && engine/.venv/Scripts/python -m pip install -e "engine[dev]"
-engine/.venv/Scripts/python -m pytest engine/tests scripts/tests
+engine/.venv/Scripts/python -m pytest engine/tests scripts/tests -n 6 --dist loadfile
 engine/.venv/Scripts/python -m ruff check engine scripts
 engine/.venv/Scripts/python scripts/sync_config.py --check   # app files match config/game.json
 MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine genesis --dev --no-encrypt --out engine/out --state engine/state/state.json --launch 2027-01-01T00:00:00Z   # local test market

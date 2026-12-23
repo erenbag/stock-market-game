@@ -27,7 +27,7 @@ jobs:
           cache-dependency-path: engine/pyproject.toml
       - run: pip install -e "engine[dev]"
       - run: ruff check engine scripts
-      - run: pytest engine/tests scripts/tests --cov=market_engine --cov-report=term-missing --cov-fail-under=96
+      - run: pytest engine/tests scripts/tests -n auto --dist loadfile --cov=market_engine --cov-report=term-missing --cov-fail-under=96
 
   # Not a required check: catches platform-dependent float/IO drift in the golden output.
   engine-windows:

@@ -69,3 +69,11 @@ def test_golden_test_runs_on_windows():
     runs = [s.get("run", "") for s in job["steps"]]
     assert any(r.startswith("pytest engine/tests/test_golden.py") for r in runs)
     assert not any("--cov" in r for r in runs)
+
+
+def test_engine_suite_runs_in_parallel_with_the_coverage_gate():
+    # loadfile keeps each module's expensive market fixture in one worker
+    runs = [s.get("run", "") for s in _steps("engine")]
+    suite = next(r for r in runs if r.startswith("pytest engine/tests scripts/tests"))
+    assert "-n auto --dist loadfile" in suite
+    assert "--cov-fail-under=96" in suite
