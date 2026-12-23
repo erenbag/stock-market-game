@@ -1,0 +1,25 @@
+{
+  "id": "fk",
+  "title": "F/K oranı",
+  "popup": "F/K, bir hissenin fiyatını şirketin bir yıllık kârıyla karşılaştırır.",
+  "body": [
+    "Net kâr, şirketin gelirinden bütün giderleri çıkınca kalan paradır. Şirket bunu bilanço denen raporla açıklar. Net kârı hisse sayısına bölersen hisse başı kârı bulursun.",
+    "F/K, “fiyat / kazanç” demektir. Hisse fiyatını bir yıllık hisse başı kâra bölersin. Sonuç şunu söyler: şirketin bir yılda kazandığı her 1 TL için kaç TL ödeniyor?",
+    "Oyunda bilanço haftada bir gelir. Değer tablosu son 4 bilançonun kârını toplar ve 13 ile çarpar. Çünkü 4 × 13 = 52 hafta, yani yaklaşık bir yıl eder. F/K hesaplanamıyorsa tabloda “—” yazar.",
+    "Düşük F/K tek başına “ucuz”, yüksek F/K tek başına “pahalı” demek değildir. İnsanlar kârın büyümesini bekliyorsa oran yüksek, azalmasından korkuyorsa düşük olabilir. F/K geçmiş kârı kullanır, geleceği bilmez."
+  ],
+  "example": {
+    "text": "Çaybahçe İçecek hissesi 40,00 TL. Son 4 haftanın hisse başı kârı 0,24 TL. Bir yıla çevirelim: 0,24 × 13 = 3,12 TL. F/K = 40,00 ÷ 3,12 = 12,82. Yani 1 TL'lik yıllık kâr için yaklaşık 12,82 TL ödeniyor."
+  },
+  "task": {
+    "question": "Bir hissenin fiyatı 60,00 TL, bir yıllık hisse başı kârı 5,00 TL. F/K kaçtır?",
+    "options": ["0,08", "12", "300"],
+    "answer": 1,
+    "why": [
+      "Bölmeyi ters yapmışsın: 5 ÷ 60 yaklaşık 0,08 eder. F/K'da fiyat üstte, kâr alttadır.",
+      "60,00 ÷ 5,00 = 12. Yıllık kârın her 1 TL'si için 12 TL ödeniyor.",
+      "60 ile 5'i çarpmışsın. F/K bir orandır, fiyat kâra bölünür."
+    ]
+  },
+  "real_life": "Gerçekte şirketler bilançoyu genellikle 3 ayda bir açıklar. F/K için çoğunlukla son 4 çeyreğin kârı kullanılır. Çeyrek, 3 aylık dönemdir. Şirket zarar etmişse F/K bir anlam taşımaz."
+}
