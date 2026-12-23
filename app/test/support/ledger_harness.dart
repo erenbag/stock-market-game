@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:stockgame/data/ledger/audit.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
+import 'package:stockgame/domain/lesson.dart';
 
 /// Market time of the first run in ledger tests.
 const ledgerStartMs = 1000;
@@ -42,17 +43,23 @@ Future<void> raiseLevel(LedgerDatabase db, int level) =>
     });
 
 /// A ledger whose player starts at [startLevel], for tests of tools that are
-/// locked at first.
+/// locked at first. With [popupsSeen] no lesson pop-up is offered any more.
 class LeveledLedger extends LedgerDatabase {
-  LeveledLedger(super.executor, {this.startLevel = 3});
+  LeveledLedger(super.executor, {this.startLevel = 3, this.popupsSeen = false});
 
   final int startLevel;
+  final bool popupsSeen;
 
   @override
   Future<void> ensureInitialized({required int marketMs}) =>
       transaction(() async {
         await super.ensureInitialized(marketMs: marketMs);
         await raiseLevel(this, startLevel);
+        if (!popupsSeen) return;
+        for (final lesson in lessonCatalog) {
+          await run("INSERT INTO lesson_popups SELECT '${lesson.id}', "
+              'applied_ms FROM market_cursor');
+        }
       });
 }
 

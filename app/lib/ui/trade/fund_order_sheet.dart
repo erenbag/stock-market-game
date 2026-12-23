@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -8,11 +9,13 @@ import '../../app_scope.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
 import '../../domain/fund_order_preview.dart';
+import '../../domain/lesson.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/money.dart';
 import '../../domain/trade_math.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
+import '../education/lesson_popup.dart';
 import '../theme.dart';
 import '../widgets/local_time.dart';
 import 'order_sheet.dart';
@@ -41,7 +44,18 @@ Future<void> showFundOrderSheet(
   return showAppSheet(
       context,
       (_) => _FundOrderSheet(
-          fund: fund, side: side, ticker: ticker, initialText: initialText));
+            fund: fund,
+            side: side,
+            ticker: ticker,
+            initialText: initialText,
+            // The order may end after the player has left the screen.
+            onPlaced: () {
+              if (context.mounted) {
+                unawaited(
+                    maybeShowLesson(context, LessonTrigger.fundOrderPlaced));
+              }
+            },
+          ));
 }
 
 /// The order as it would be placed now; made anew in every build.
@@ -105,12 +119,14 @@ class _FundOrderSheet extends StatefulWidget {
     required this.side,
     required this.ticker,
     required this.initialText,
+    required this.onPlaced,
   });
 
   final Fund fund;
   final TradeSide side;
   final Listenable ticker;
   final String initialText;
+  final VoidCallback onPlaced;
 
   @override
   State<_FundOrderSheet> createState() => _FundOrderSheetState();
@@ -161,6 +177,7 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
     final l10n = AppLocalizations.of(context)!;
     final locale = _locale;
     final dayTime = localDayTime(context);
+    final onPlaced = widget.onPlaced;
     return submitOrder(
       send: (account) => _isBuy
           ? account.buyFund(
@@ -175,6 +192,7 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
           ? _queuedText(l10n, locale, dayTime, result.order)
           : null,
       refusalText: (error) => _errorText(l10n, locale, error, quote),
+      onDone: (_) => onPlaced(),
     );
   }
 

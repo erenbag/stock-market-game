@@ -118,6 +118,23 @@ int averageCostKurus(int costBasis, int qty) {
   return _toInt(_halfUp(BigInt.from(costBasis), BigInt.from(qty)));
 }
 
+/// Whether [priceKurus] is below the average price paid for the [qty] shares
+/// of a position. [costBasis] includes the commissions, which alone are not a
+/// fall of the price.
+///
+/// Every purchase may have rounded its commission up by half a kurus, and there
+/// was at most one per share; a price that is one kurus lower is more than that.
+bool isBelowPaidPrice(int costBasis, int qty, int priceKurus) {
+  _require(costBasis >= 0, 'costBasis must not be negative');
+  _require(qty > 0, 'qty must be positive');
+  final shares = BigInt.from(qty);
+  final cost = shares *
+      BigInt.from(priceKurus) *
+      (_ppmScale + BigInt.from(GameConfig.commissionPpm));
+  return BigInt.from(costBasis) * _ppmScale - cost >
+      shares * (_ppmScale ~/ BigInt.two);
+}
+
 /// What a fund unit has cost on average, in TL x 10^4 like a NAV, half up.
 ///
 /// Throws [ArgumentError] unless [costBasis] >= 0 and [units] (micro-units) is

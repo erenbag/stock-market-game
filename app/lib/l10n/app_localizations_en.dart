@@ -28,7 +28,151 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabProfile => 'Profile';
 
   @override
-  String get learnComingSoon => 'Lessons coming soon';
+  String get learnYourLevel => 'Your level';
+
+  @override
+  String learnLevelName(String level, String name) {
+    return 'Level $level · $name';
+  }
+
+  @override
+  String learnNextLevel(String name) {
+    return 'Next: $name';
+  }
+
+  @override
+  String get levelNameIntern => 'Intern';
+
+  @override
+  String get levelNameInvestor => 'Investor';
+
+  @override
+  String get levelNameExpert => 'Expert';
+
+  @override
+  String learnLevel(String level) {
+    return 'Level $level';
+  }
+
+  @override
+  String learnCount(String done, String total) {
+    return '$done/$total lessons';
+  }
+
+  @override
+  String learnCountUnknown(String total) {
+    return '$total lessons';
+  }
+
+  @override
+  String get lessonDone => 'Completed';
+
+  @override
+  String get lessonNext => 'Next lesson';
+
+  @override
+  String get lessonBroken => 'Lesson not available';
+
+  @override
+  String get lessonBrokenBody =>
+      'The text of this lesson could not be read. You can read the other lessons.';
+
+  @override
+  String get lessonNotFound => 'Lesson not found';
+
+  @override
+  String get lessonExample => 'Example';
+
+  @override
+  String get lessonTask => 'Mini task';
+
+  @override
+  String get lessonTaskHint => 'Tap an answer.';
+
+  @override
+  String get lessonTaskAgain => 'You can try again.';
+
+  @override
+  String get lessonRight => 'Right.';
+
+  @override
+  String get lessonWrong => 'Wrong.';
+
+  @override
+  String lessonCompleted(String level, String count) {
+    return 'Lesson completed · $count at level $level';
+  }
+
+  @override
+  String get lessonRealLife => 'Remember: in real life';
+
+  @override
+  String get lessonNotSavedNoAccount =>
+      'The lesson could not be saved as completed: your account is not open yet. Check your internet connection and try again.';
+
+  @override
+  String get lessonNotSavedStorage =>
+      'The lesson could not be saved as completed. Free up space on your phone and try again.';
+
+  @override
+  String get lessonNotSavedOutdated =>
+      'The lesson could not be saved as completed: your saved account belongs to a newer version of the app. Update the app.';
+
+  @override
+  String get lessonPopupOpen => 'Open lesson';
+
+  @override
+  String get lessonPopupLater => 'Not now';
+
+  @override
+  String get candleUp => 'rising';
+
+  @override
+  String get candleDown => 'falling';
+
+  @override
+  String get candleFlat => 'unchanged';
+
+  @override
+  String candleOpen(String price) {
+    return 'Open $price';
+  }
+
+  @override
+  String candleHigh(String price) {
+    return 'High $price';
+  }
+
+  @override
+  String candleLow(String price) {
+    return 'Low $price';
+  }
+
+  @override
+  String candleClose(String price) {
+    return 'Close $price';
+  }
+
+  @override
+  String lessonCandleSemantics(
+    String direction,
+    String open,
+    String high,
+    String low,
+    String close,
+  ) {
+    return 'Example candle, $direction: open $open, high $high, low $low, close $close';
+  }
+
+  @override
+  String lessonChartSemantics(String count) {
+    return 'Example chart, $count candles.';
+  }
+
+  @override
+  String lessonChartCandle(String number, String direction, String close) {
+    return 'Candle $number $direction, close $close.';
+  }
 
   @override
   String get profileTitle => 'Profile';
@@ -731,10 +875,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectorHealth => 'Health';
-
-  @override
-  String get learnBody =>
-      'We are working on lessons that teach the stock market step by step. Meanwhile you can buy and sell stocks and funds in the game.';
 
   @override
   String get profileLevelLabel => 'Level';

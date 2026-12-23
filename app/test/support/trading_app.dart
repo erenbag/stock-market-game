@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/account_controller.dart';
 import 'package:stockgame/app_scope.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
+import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/account.dart';
@@ -235,6 +236,16 @@ class TestAccount extends AccountController {
   Future<OrderResult> cancelStop(int id) =>
       _disturb(() => super.cancelStop(id));
 
+  /// The next completed lesson is not stored, as when the disk is full.
+  bool failNextLesson = false;
+
+  @override
+  Future<bool> completeLesson(String id) async {
+    if (!failNextLesson) return super.completeLesson(id);
+    failNextLesson = false;
+    return false;
+  }
+
   int retries = 0;
 
   @override
@@ -259,18 +270,34 @@ class TestAccount extends AccountController {
 /// The whole app on an in-memory ledger, or that in [_file], and a clock that
 /// only the test moves.
 class TradingApp {
-  TradingApp._(this.tester, this._snapshot, this._locale, this._toLocal, this._file);
+  TradingApp._(this.tester, this._snapshot, this._locale, this._toLocal,
+      this._file, this._setup);
 
   void _compose() {
     final file = _file;
     _raw = file == null ? sqlite3.openInMemory() : sqlite3.open(file.path);
-    source = FakeSource(cached: _snapshot, deviceNowMs: () => now)
-      ..clock.synced = true;
+    source = FakeSource(
+        cached: _setup.offline ? null : _snapshot,
+        results: [
+          if (_setup.offline) const RefreshResult.failed('offline'),
+          RefreshResult.unchanged,
+        ],
+        deviceNowMs: () => now)
+      ..clock.synced = !_setup.offline;
     market = MarketController(source: source);
     account = TestAccount(
         market: market,
         openLedger: () async => LeveledLedger(
-            NativeDatabase.opened(_raw, closeUnderlyingOnClose: false)));
+            NativeDatabase.opened(_raw, closeUnderlyingOnClose: false),
+            startLevel: _setup.startLevel,
+            popupsSeen: !_setup.lessonPopups));
+  }
+
+  /// The next refresh finds the server, after a start with `offline`.
+  void connect() {
+    source
+      ..cached = _snapshot
+      ..clock.synced = true;
   }
 
   final WidgetTester tester;
@@ -278,6 +305,7 @@ class TradingApp {
   final Locale _locale;
   final ToLocal _toLocal;
   final File? _file;
+  final _Setup _setup;
   late Database _raw;
   late FakeSource source;
   late MarketController market;
@@ -294,11 +322,15 @@ class TradingApp {
 
   Future<void> _start() async {
     _compose();
-    await tester.pumpWidget(StockGameApp(
+    final app = StockGameApp(
         controller: market,
         account: account,
         locale: _locale,
-        toLocal: _toLocal));
+        toLocal: _toLocal);
+    final bundle = _setup.bundle;
+    await tester.pumpWidget(bundle == null
+        ? app
+        : DefaultAssetBundle(bundle: bundle, child: app));
     account.start();
     await market.start();
     await account.idle;
@@ -325,6 +357,13 @@ class TradingApp {
     unawaited(tester
         .state<NavigatorState>(find.byType(Navigator).first)
         .pushNamed(FundScreen.routeName, arguments: fundId));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openLesson(String id) async {
+    unawaited(tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .pushNamed('/lesson', arguments: id));
     await tester.pumpAndSettle();
   }
 
@@ -413,6 +452,13 @@ class TradingApp {
       _raw.select('SELECT COUNT(*) AS n FROM $table').single['n'] as int;
 }
 
+typedef _Setup = ({
+  int startLevel,
+  bool lessonPopups,
+  bool offline,
+  AssetBundle? bundle,
+});
+
 /// An empty ledger file, deleted after the test. Creating one looks for old
 /// backups on the disk, which cannot be done on the fake clock of a test.
 Future<File> _createLedger(WidgetTester tester) async {
@@ -427,6 +473,9 @@ Future<File> _createLedger(WidgetTester tester) async {
 ///
 /// The ledger is closed inside the test body: its futures belong to the fake
 /// clock of the test and would never complete in a teardown.
+///
+/// Lesson pop-ups are off unless the test is about [lessonPopups]. [offline]
+/// starts without market data and server time until [TradingApp.connect].
 void tradingTest(
   String name,
   Future<void> Function(WidgetTester tester, TradingApp app) body, {
@@ -436,6 +485,10 @@ void tradingTest(
   double textScale = 1,
   ToLocal toLocal = istanbulTime,
   bool onFile = false,
+  int startLevel = 3,
+  bool lessonPopups = false,
+  bool offline = false,
+  AssetBundle? bundle,
 }) {
   testWidgets(name, (tester) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -445,7 +498,12 @@ void tradingTest(
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     final file = onFile ? await _createLedger(tester) : null;
-    final app = TradingApp._(tester, market(), locale, toLocal, file);
+    final app = TradingApp._(tester, market(), locale, toLocal, file, (
+      startLevel: startLevel,
+      lessonPopups: lessonPopups,
+      offline: offline,
+      bundle: bundle,
+    ));
     await app._start();
     await body(tester, app);
     await app._close();

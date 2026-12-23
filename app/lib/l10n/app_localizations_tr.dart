@@ -28,7 +28,151 @@ class AppLocalizationsTr extends AppLocalizations {
   String get tabProfile => 'Profil';
 
   @override
-  String get learnComingSoon => 'Dersler yakında';
+  String get learnYourLevel => 'Seviyen';
+
+  @override
+  String learnLevelName(String level, String name) {
+    return 'Seviye $level · $name';
+  }
+
+  @override
+  String learnNextLevel(String name) {
+    return 'Sonraki: $name';
+  }
+
+  @override
+  String get levelNameIntern => 'Stajyer';
+
+  @override
+  String get levelNameInvestor => 'Yatırımcı';
+
+  @override
+  String get levelNameExpert => 'Uzman';
+
+  @override
+  String learnLevel(String level) {
+    return '$level. seviye';
+  }
+
+  @override
+  String learnCount(String done, String total) {
+    return '$done/$total ders';
+  }
+
+  @override
+  String learnCountUnknown(String total) {
+    return '$total ders';
+  }
+
+  @override
+  String get lessonDone => 'Tamamlandı';
+
+  @override
+  String get lessonNext => 'Sıradaki ders';
+
+  @override
+  String get lessonBroken => 'Ders açılamadı';
+
+  @override
+  String get lessonBrokenBody =>
+      'Bu dersin metni okunamadı. Öbür dersleri okuyabilirsin.';
+
+  @override
+  String get lessonNotFound => 'Ders bulunamadı';
+
+  @override
+  String get lessonExample => 'Örnek';
+
+  @override
+  String get lessonTask => 'Mini görev';
+
+  @override
+  String get lessonTaskHint => 'Bir yanıta dokun.';
+
+  @override
+  String get lessonTaskAgain => 'Yeniden deneyebilirsin.';
+
+  @override
+  String get lessonRight => 'Doğru.';
+
+  @override
+  String get lessonWrong => 'Yanlış.';
+
+  @override
+  String lessonCompleted(String level, String count) {
+    return 'Ders tamamlandı · $level. seviyede $count';
+  }
+
+  @override
+  String get lessonRealLife => 'Unutma: gerçek hayatta';
+
+  @override
+  String get lessonNotSavedNoAccount =>
+      'Ders tamamlandı olarak kaydedilemedi: hesabın henüz açılmadı. İnternet bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get lessonNotSavedStorage =>
+      'Ders tamamlandı olarak kaydedilemedi. Telefonunda yer açıp tekrar dene.';
+
+  @override
+  String get lessonNotSavedOutdated =>
+      'Ders tamamlandı olarak kaydedilemedi: hesap kaydın uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.';
+
+  @override
+  String get lessonPopupOpen => 'Dersi aç';
+
+  @override
+  String get lessonPopupLater => 'Şimdi değil';
+
+  @override
+  String get candleUp => 'yükseliş';
+
+  @override
+  String get candleDown => 'düşüş';
+
+  @override
+  String get candleFlat => 'değişmedi';
+
+  @override
+  String candleOpen(String price) {
+    return 'Açılış $price';
+  }
+
+  @override
+  String candleHigh(String price) {
+    return 'En yüksek $price';
+  }
+
+  @override
+  String candleLow(String price) {
+    return 'En düşük $price';
+  }
+
+  @override
+  String candleClose(String price) {
+    return 'Kapanış $price';
+  }
+
+  @override
+  String lessonCandleSemantics(
+    String direction,
+    String open,
+    String high,
+    String low,
+    String close,
+  ) {
+    return 'Örnek mum, $direction: açılış $open, en yüksek $high, en düşük $low, kapanış $close';
+  }
+
+  @override
+  String lessonChartSemantics(String count) {
+    return 'Örnek grafik, $count mum.';
+  }
+
+  @override
+  String lessonChartCandle(String number, String direction, String close) {
+    return '$number. mum $direction, kapanış $close.';
+  }
 
   @override
   String get profileTitle => 'Profil';
@@ -727,10 +871,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get sectorHealth => 'Sağlık';
-
-  @override
-  String get learnBody =>
-      'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.';
 
   @override
   String get profileLevelLabel => 'Seviye';

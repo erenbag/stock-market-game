@@ -131,11 +131,233 @@ abstract class AppLocalizations {
   /// **'Profil'**
   String get tabProfile;
 
-  /// No description provided for @learnComingSoon.
+  /// No description provided for @learnYourLevel.
   ///
   /// In tr, this message translates to:
-  /// **'Dersler yakında'**
-  String get learnComingSoon;
+  /// **'Seviyen'**
+  String get learnYourLevel;
+
+  /// No description provided for @learnLevelName.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviye {level} · {name}'**
+  String learnLevelName(String level, String name);
+
+  /// No description provided for @learnNextLevel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonraki: {name}'**
+  String learnNextLevel(String name);
+
+  /// No description provided for @levelNameIntern.
+  ///
+  /// In tr, this message translates to:
+  /// **'Stajyer'**
+  String get levelNameIntern;
+
+  /// No description provided for @levelNameInvestor.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yatırımcı'**
+  String get levelNameInvestor;
+
+  /// No description provided for @levelNameExpert.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uzman'**
+  String get levelNameExpert;
+
+  /// No description provided for @learnLevel.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviye'**
+  String learnLevel(String level);
+
+  /// No description provided for @learnCount.
+  ///
+  /// In tr, this message translates to:
+  /// **'{done}/{total} ders'**
+  String learnCount(String done, String total);
+
+  /// No description provided for @learnCountUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'{total} ders'**
+  String learnCountUnknown(String total);
+
+  /// No description provided for @lessonDone.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamamlandı'**
+  String get lessonDone;
+
+  /// No description provided for @lessonNext.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıradaki ders'**
+  String get lessonNext;
+
+  /// No description provided for @lessonBroken.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders açılamadı'**
+  String get lessonBroken;
+
+  /// No description provided for @lessonBrokenBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu dersin metni okunamadı. Öbür dersleri okuyabilirsin.'**
+  String get lessonBrokenBody;
+
+  /// No description provided for @lessonNotFound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders bulunamadı'**
+  String get lessonNotFound;
+
+  /// No description provided for @lessonExample.
+  ///
+  /// In tr, this message translates to:
+  /// **'Örnek'**
+  String get lessonExample;
+
+  /// No description provided for @lessonTask.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mini görev'**
+  String get lessonTask;
+
+  /// No description provided for @lessonTaskHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bir yanıta dokun.'**
+  String get lessonTaskHint;
+
+  /// No description provided for @lessonTaskAgain.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeniden deneyebilirsin.'**
+  String get lessonTaskAgain;
+
+  /// No description provided for @lessonRight.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğru.'**
+  String get lessonRight;
+
+  /// No description provided for @lessonWrong.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanlış.'**
+  String get lessonWrong;
+
+  /// No description provided for @lessonCompleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı · {level}. seviyede {count}'**
+  String lessonCompleted(String level, String count);
+
+  /// No description provided for @lessonRealLife.
+  ///
+  /// In tr, this message translates to:
+  /// **'Unutma: gerçek hayatta'**
+  String get lessonRealLife;
+
+  /// No description provided for @lessonNotSavedNoAccount.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı olarak kaydedilemedi: hesabın henüz açılmadı. İnternet bağlantını kontrol edip tekrar dene.'**
+  String get lessonNotSavedNoAccount;
+
+  /// No description provided for @lessonNotSavedStorage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı olarak kaydedilemedi. Telefonunda yer açıp tekrar dene.'**
+  String get lessonNotSavedStorage;
+
+  /// No description provided for @lessonNotSavedOutdated.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı olarak kaydedilemedi: hesap kaydın uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.'**
+  String get lessonNotSavedOutdated;
+
+  /// No description provided for @lessonPopupOpen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dersi aç'**
+  String get lessonPopupOpen;
+
+  /// No description provided for @lessonPopupLater.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şimdi değil'**
+  String get lessonPopupLater;
+
+  /// No description provided for @candleUp.
+  ///
+  /// In tr, this message translates to:
+  /// **'yükseliş'**
+  String get candleUp;
+
+  /// No description provided for @candleDown.
+  ///
+  /// In tr, this message translates to:
+  /// **'düşüş'**
+  String get candleDown;
+
+  /// No description provided for @candleFlat.
+  ///
+  /// In tr, this message translates to:
+  /// **'değişmedi'**
+  String get candleFlat;
+
+  /// No description provided for @candleOpen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açılış {price}'**
+  String candleOpen(String price);
+
+  /// No description provided for @candleHigh.
+  ///
+  /// In tr, this message translates to:
+  /// **'En yüksek {price}'**
+  String candleHigh(String price);
+
+  /// No description provided for @candleLow.
+  ///
+  /// In tr, this message translates to:
+  /// **'En düşük {price}'**
+  String candleLow(String price);
+
+  /// No description provided for @candleClose.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kapanış {price}'**
+  String candleClose(String price);
+
+  /// No description provided for @lessonCandleSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Örnek mum, {direction}: açılış {open}, en yüksek {high}, en düşük {low}, kapanış {close}'**
+  String lessonCandleSemantics(
+    String direction,
+    String open,
+    String high,
+    String low,
+    String close,
+  );
+
+  /// No description provided for @lessonChartSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Örnek grafik, {count} mum.'**
+  String lessonChartSemantics(String count);
+
+  /// No description provided for @lessonChartCandle.
+  ///
+  /// In tr, this message translates to:
+  /// **'{number}. mum {direction}, kapanış {close}.'**
+  String lessonChartCandle(String number, String direction, String close);
 
   /// No description provided for @profileTitle.
   ///
@@ -1236,12 +1458,6 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Sağlık'**
   String get sectorHealth;
-
-  /// No description provided for @learnBody.
-  ///
-  /// In tr, this message translates to:
-  /// **'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.'**
-  String get learnBody;
 
   /// No description provided for @profileLevelLabel.
   ///

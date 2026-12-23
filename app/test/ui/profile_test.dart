@@ -4,7 +4,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:stockgame/app_version.dart';
 import 'package:stockgame/l10n/app_localizations.dart';
-import 'package:stockgame/ui/education/education_placeholder.dart';
 import 'package:stockgame/ui/profile/profile_screen.dart';
 
 void _mockVersion() => PackageInfo.setMockInitialValues(
@@ -56,15 +55,5 @@ void main() {
         locale: const Locale('en'));
     expect(find.text('Version 0.2.0 (2)'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
-  });
-
-  testWidgets('education placeholder', (tester) async {
-    await _pump(tester, const Scaffold(body: EducationPlaceholder()));
-    expect(find.text('Dersler yakında'), findsOneWidget);
-    expect(
-        find.text('Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. '
-            'Bu arada oyunda hisse ve fon alıp satabilirsin.'),
-        findsOneWidget);
-    expect(find.byIcon(Icons.school_outlined), findsOneWidget);
   });
 }

@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
+import '../../domain/lesson.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/money.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
+import '../education/lesson_popup.dart';
 import '../fund/fund_screen.dart';
 import '../theme.dart';
 import '../widgets/empty_state.dart';
@@ -35,7 +37,7 @@ class FundList extends StatelessWidget {
         final now = controller.nowMs();
         final locale = Localizations.localeOf(context).toLanguageTag();
         final funds = snapshot.universe.funds;
-        return ListView.builder(
+        final list = ListView.builder(
           itemCount: funds.length + 1,
           itemBuilder: (context, i) {
             if (i == funds.length) {
@@ -63,6 +65,7 @@ class FundList extends StatelessWidget {
             return stale ? Opacity(opacity: 0.7, child: row) : row;
           },
         );
+        return LessonCue(trigger: LessonTrigger.fundList, child: list);
       },
     );
   }

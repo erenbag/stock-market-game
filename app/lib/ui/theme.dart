@@ -11,6 +11,10 @@ abstract final class AppColors {
   static const textMuted = Color(0xFF94A3B8);
   static const up = Color(0xFF4ADE80);
   static const down = Color(0xFFF87171);
+
+  /// Falling candles: darker than [down], so that they differ from [up] in
+  /// brightness too.
+  static const candleDown = Color(0xFFEF4444);
   static const accent = Color(0xFF38BDF8);
   static const warning = Color(0xFFFBBF24);
   static const onWarning = Color(0xFF1C1917);

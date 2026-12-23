@@ -58,6 +58,16 @@ void main() {
       h.dispose();
     });
 
+    test('a lesson and its list', (tester, app) async {
+      await tester.tap(find.text('Eğitim'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await app.openLesson('mum-grafikleri');
+      await tester.drag(
+          find.byType(SingleChildScrollView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+    });
+
     /// Between the top of the screen and the button above the keyboard.
     void expectInSight(WidgetTester tester, Key button) {
       final reason = tester.getRect(find.descendant(

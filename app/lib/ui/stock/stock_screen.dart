@@ -5,9 +5,11 @@ import '../../data/market_snapshot.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
 import '../../domain/chart_series.dart';
+import '../../domain/lesson.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
+import '../education/lesson_popup.dart';
 import '../theme.dart';
 import '../trade/trade_sheet.dart';
 import '../widgets/change_label.dart';
@@ -107,7 +109,7 @@ class _StockScreenState extends State<StockScreen> {
         final candles = widget.seriesBuilder(snapshot, company.id, _period, now);
         final closes = [for (final k in candles) k.c];
         final end = playback.dataEndMs;
-        return Scaffold(
+        final screen = Scaffold(
           body: SafeArea(
             child: Column(
               children: [
@@ -174,6 +176,7 @@ class _StockScreenState extends State<StockScreen> {
             ),
           ),
         );
+        return LessonCue(trigger: LessonTrigger.stockScreen, child: screen);
       },
     );
   }

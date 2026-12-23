@@ -206,6 +206,74 @@ void main() {
         h.dispose();
       });
 
+      tradingTest('lesson pop-up', height: 640, textScale: scale,
+          lessonPopups: true, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.openStock();
+        expect(find.text('Dersi aç'), findsOneWidget);
+        await check(tester);
+        for (final label in ['Şimdi değil', 'Dersi aç']) {
+          await tester.ensureVisible(find.text(label));
+          await tester.pumpAndSettle();
+          expect(find.text(label).hitTestable(), findsOneWidget);
+        }
+        await tester.tap(find.text('Şimdi değil'));
+        await tester.pumpAndSettle();
+        h.dispose();
+      });
+
+      tradingTest('lesson list, from top to bottom', height: 640,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.account.completeLesson('al-sat');
+        await tester.tap(find.text('Eğitim'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        final last = find.text('Çeşitlendirme');
+        for (var i = 0; i < 20 && last.hitTestable().evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView), const Offset(0, -300));
+          await tester.pumpAndSettle();
+          await check(tester);
+        }
+        expect(last.hitTestable(), findsOneWidget);
+        h.dispose();
+      });
+
+      for (final (id, wrong, right) in [
+        ('mum-grafikleri', 'Yükseliş mumu', 'Düşüş mumu'),
+        ('komisyon', '10 TL', '100 TL'),
+        ('trend', '40, 47, 40, 47, 40, 47', '40, 43, 41, 45, 43, 47'),
+      ]) {
+        tradingTest('lesson $id, wrong, not stored and done', height: 640,
+            textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          await app.openLesson(id);
+          await check(tester);
+          Future<void> tap(String text) async {
+            await tester.scrollUntilVisible(find.text(text), 100,
+                scrollable: find.byType(Scrollable).last);
+            await tester.pumpAndSettle();
+            await check(tester);
+            await tester.ensureVisible(find.text(text));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(text));
+            await tester.pumpAndSettle();
+            await check(tester);
+          }
+
+          await tap(wrong);
+          app.account.failNextLesson = true;
+          await tap(right);
+          await tap('Tekrar dene');
+          expect(app.account.progress!.lessonsDone.keys, [id]);
+          await tester.drag(
+              find.byType(SingleChildScrollView), const Offset(0, -3000));
+          await tester.pumpAndSettle();
+          await check(tester);
+          h.dispose();
+        });
+      }
+
       for (final block in TradeBlock.values) {
         tradingTest('closed: ${block.name}', height: 640, textScale: scale,
             (tester, app) async {

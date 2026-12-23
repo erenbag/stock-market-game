@@ -50,15 +50,15 @@ void main() {
       expect(find.text('Piyasa'), findsNothing);
     });
 
-    testWidgets('bottom tabs switch to learn and profile placeholders',
+    testWidgets('bottom tabs switch to the lessons and the profile',
         (tester) async {
       await pumpApp(tester);
       await tester.tap(find.text('Eğitim'));
       await tester.pumpAndSettle();
-      expect(find.text('Dersler yakında'), findsOneWidget);
+      expect(find.text('Al-sat'), findsOneWidget);
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
-      expect(find.text('Dersler yakında'), findsNothing);
+      expect(find.text('Al-sat'), findsNothing);
     });
 
     testWidgets('tapping the monitor opens it; "← Ofis" returns',
