@@ -11,7 +11,7 @@ enum MarketStatus { loading, live, stale, empty }
 
 /// Owns the current market snapshot and keeps it fresh: loads the cache on
 /// start, refreshes right after, when the app returns to the foreground and
-/// every [refreshEvery].
+/// every [refreshEvery] while it stays there.
 class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   MarketController({
     required MarketSource source,
@@ -89,8 +89,17 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     _setSnapshot(cached);
     // Only now: a resume or timer refresh must not race the initial load.
     _loaded.complete();
-    _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
+    _restartTimer();
     await refreshNow();
+  }
+
+  /// Starts the period anew. No timer runs in the background: the resume
+  /// refreshes anyway.
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = _paused || _disposed || !_loaded.isCompleted
+        ? null
+        : Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
   }
 
   /// Single-flight: a call during a running refresh joins it.
@@ -114,6 +123,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   /// another. Calls share one refresh.
   Future<void> refreshAfterResume() async {
     _paused = false;
+    _restartTimer();
     if (!_loaded.isCompleted) await _loaded.future;
     if (_inFlight case final running? when _inFlightIsOld) await running;
     if (!_disposed) await refreshNow();
@@ -124,7 +134,10 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final result = await _source.refresh();
       if (_disposed) return;
-      if (result.status == RefreshStatus.updated) {
+      // Without a snapshot, unchanged data is news too: the first load may have
+      // failed for a reason that is gone.
+      if (result.status == RefreshStatus.updated ||
+          result.status == RefreshStatus.unchanged && _snapshot == null) {
         final fresh = await _source.loadCached();
         if (_disposed) return;
         if (fresh != null) latest = fresh;
@@ -164,6 +177,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) {
       _paused = true;
       _inFlightIsOld = true;
+      _restartTimer();
     } else if (state == AppLifecycleState.resumed) {
       unawaited(refreshAfterResume());
     }

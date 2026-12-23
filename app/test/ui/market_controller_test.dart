@@ -86,4 +86,85 @@ void main() {
     await started;
     expect(source.refreshCalls, 1);
   });
+
+  group('the periodic refresh', () {
+    late FakeSource source;
+    late MarketController c;
+
+    void state(WidgetTester tester, AppLifecycleState s) =>
+        tester.binding.handleAppLifecycleStateChanged(s);
+
+    void create() {
+      source = FakeSource(cached: fixtureSnapshot());
+      c = MarketController(source: source);
+      addTearDown(c.dispose);
+    }
+
+    testWidgets('stops in the background and starts again on the resume',
+        (tester) async {
+      create();
+      await c.start();
+      await tester.pump(const Duration(minutes: 20));
+      state(tester, AppLifecycleState.paused);
+      await tester.pump(const Duration(hours: 2));
+      expect(source.refreshCalls, 1);
+
+      state(tester, AppLifecycleState.resumed);
+      await tester.pump();
+      expect(source.refreshCalls, 2);
+      await tester.pump(const Duration(minutes: 29));
+      expect(source.refreshCalls, 2);
+      await tester.pump(const Duration(minutes: 1));
+      expect(source.refreshCalls, 3);
+    });
+
+    testWidgets('counts from the last resume, with one timer only',
+        (tester) async {
+      create();
+      await c.start();
+      await tester.pump(const Duration(minutes: 20));
+      state(tester, AppLifecycleState.inactive);
+      state(tester, AppLifecycleState.resumed);
+      await tester.pump();
+      expect(source.refreshCalls, 2);
+      await tester.pump(const Duration(minutes: 29));
+      expect(source.refreshCalls, 2);
+      await tester.pump(const Duration(minutes: 1));
+      expect(source.refreshCalls, 3);
+      await tester.pump(const Duration(minutes: 30));
+      expect(source.refreshCalls, 4);
+    });
+
+    testWidgets('does not start while paused during the first load',
+        (tester) async {
+      create();
+      source.loadGate = Completer<void>();
+      final started = c.start();
+      await tester.pump();
+      state(tester, AppLifecycleState.paused);
+      source.loadGate!.complete();
+      await started;
+      expect(source.refreshCalls, 1);
+      await tester.pump(const Duration(hours: 2));
+      expect(source.refreshCalls, 1);
+
+      state(tester, AppLifecycleState.resumed);
+      await tester.pump(const Duration(minutes: 30));
+      expect(source.refreshCalls, 3);
+    });
+  });
+
+  test('unchanged data that could not be loaded at first is picked up',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final source = FakeSource();
+    final c = MarketController(source: source);
+    addTearDown(c.dispose);
+    await c.start();
+    expect(c.status, MarketStatus.empty);
+    source.cached = fixtureSnapshot();
+    await c.refreshNow();
+    expect(c.snapshot, same(source.cached));
+    expect(c.playback, isNotNull);
+  });
 }
