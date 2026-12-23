@@ -62,7 +62,7 @@ Yabancı anahtarlar tek yönlüdür: işlem emrine bağlanır, emir işleme bağ
 
 ## 4. Tablolar (SQLite DDL)
 
-Bu bölümdeki iki SQL bloğu `app/lib/data/ledger/ledger.drift` dosyasının metnidir. `AS …Row` eki SQLite'ın değil drift'in sözdizimidir (üretilen Dart satır sınıfının adı; `domain/account.dart`'taki `Position` gibi adlarla çakışmasın); veritabanına yazılmaz. Bağlantı `LedgerDatabase.open(file)` ile, drift `NativeDatabase.createInBackground(file)` üzerinden kurulur. Her açılışta `beforeOpen` içinde `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;` çalışır. Bunlar drift'in `setup` işlevinde değildir: `setup` sürüm denetiminden önce çalışır ve WAL'a geçiş daha yeni sürümün dosyasını değiştirirdi; `beforeOpen` bellek içi test veritabanında da geçerlidir. Tablolar ve `user_version` tek işlemde oluşturulur. `recursive_triggers` olmadan `INSERT OR REPLACE` eski satırı silme tetikleyicilerini çalıştırmadan siler. Uygulamada **tek bağlantı** vardır; bütün yazmalar ondan sırayla geçer. SQL her zaman parametrelidir. Bütün tablolar `STRICT`'tir: `INTEGER` sütuna `0.5` ya da sayı olmayan metin yazılamaz.
+Bu bölümdeki iki SQL bloğu `app/lib/data/ledger/ledger.drift` dosyasının metnidir. `AS …Row` eki SQLite'ın değil drift'in sözdizimidir (üretilen Dart satır sınıfının adı; `domain/account.dart`'taki `Position` gibi adlarla çakışmasın); veritabanına yazılmaz. Bağlantı `LedgerDatabase.open(file)` ile, drift `NativeDatabase.createInBackground(file)` üzerinden kurulur. Her açılışta `beforeOpen` içinde `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;` çalışır. Bunlar drift'in `setup` işlevinde değildir: `setup` sürüm denetiminden önce çalışır ve WAL'a geçiş daha yeni sürümün dosyasını değiştirirdi; `beforeOpen` bellek içi test veritabanında da geçerlidir. SQLite WAL'a geçemezse (dosya sistemi desteklemiyorsa) dosya önceki günlük kipinde (`delete`) kullanılmaya devam eder: `synchronous=FULL` ile o da kalıcıdır, yalnız daha yavaştır; hata sayılmaz, geçerli kip `LedgerDatabase.journalMode`'dadır. Tablolar ve `user_version` tek işlemde oluşturulur. `recursive_triggers` olmadan `INSERT OR REPLACE` eski satırı silme tetikleyicilerini çalıştırmadan siler. Uygulamada **tek bağlantı** vardır; bütün yazmalar ondan sırayla geçer. SQL her zaman parametrelidir. Bütün tablolar `STRICT`'tir: `INTEGER` sütuna `0.5` ya da sayı olmayan metin yazılamaz.
 
 ```sql
 -- Single row: install identity (random, not personal) and schema mirror.
@@ -305,10 +305,10 @@ Her değişmezin bir denetimi (A-n) vardır: A-1…A-12 SQL sorgusu, A-13 Dart't
 | I-2 | Nakit hiçbir an eksi olmaz | `CHECK (balance_after_kurus >= 0)` | A-2 |
 | I-3 | `positions.qty` = Σ alım − Σ satım (araç başına, iki yönde) | `changes() = 1` (§6) | A-3 |
 | I-4 | Hiçbir anda adet eksi olmaz (açığa satış yok) | `positions CHECK (qty >= 0)` | A-4 |
-| I-5 | Her işlemin tam bir `buy`/`sell` satırı ve komisyon > 0 ise tam bir `commission` satırı vardır; tutarları işlemden gelir | `one_row_per_trade_kind`, `cash_ledger_matches_trade` | A-5 |
+| I-5 | Her işlemin tam bir `buy`/`sell` satırı ve komisyon > 0 ise tam bir `commission` satırı vardır; tutarları ve zamanları işlemden gelir | `one_row_per_trade_kind`, `cash_ledger_matches_trade` | A-5 |
 | I-6 | Defter, işlemler ve temettü kayıtları silinmez, değişmez | `*_no_update`, `*_no_delete` | A-6 |
 | I-7 | Bir emir tek kez uygulanır | `trades.client_order_id UNIQUE` | A-7 |
-| I-8 | Ödenen temettünün tam bir defter satırı vardır, atlananın yoktur; tetiklenen zarar kesin ve gerçekleşen (`filled`) fon emrinin tam bir işlemi vardır, diğer durumdakilerin yoktur; işlem emriyle uyuşur ve `closed_ms` = işlemin `time_ms`'i | `UNIQUE(company_id, ex_ms)`, `dividend_id UNIQUE`, `stop_order_id UNIQUE`, `fund_order_id UNIQUE`, `cash_ledger_matches_dividend`, `trades_match_fund_order`, `trades_match_stop_order` | A-8 |
+| I-8 | Ödenen temettünün tam bir defter satırı vardır (tutarı ödemenin tutarı, zamanı `ex_ms`), atlananın yoktur; ters kayıt yalnız temettü satırını ve tam tutarıyla çevirir; tetiklenen zarar kesin ve gerçekleşen (`filled`) fon emrinin tam bir işlemi vardır, diğer durumdakilerin yoktur; işlem emriyle uyuşur ve `closed_ms` = işlemin `time_ms`'i | `UNIQUE(company_id, ex_ms)`, `dividend_id UNIQUE`, `stop_order_id UNIQUE`, `fund_order_id UNIQUE`, `cash_ledger_matches_dividend`, `cash_ledger_reversal`, `trades_match_fund_order`, `trades_match_stop_order` | A-8 |
 | I-9 | Defterde piyasa zamanı geri gitmez | `cash_ledger_monotonic` | A-9 |
 | I-10 | İlk satır tek `initial` satırıdır ve `meta.starting_cash_kurus`'a eşittir | `one_initial` + ilk açılış işlemi (§6) | A-10 |
 | I-11 | İmleç vardır, geri gitmez ve hiçbir defter satırı imleçten ileride değildir | `market_cursor_monotonic`, `market_cursor_no_delete` | A-11 |
@@ -318,6 +318,8 @@ Her değişmezin bir denetimi (A-n) vardır: A-1…A-12 SQL sorgusu, A-13 Dart't
 Hisse başına tek etkin zarar kes `one_active_stop` indeksiyle sağlanır.
 
 A-12 sorguları `:commission_ppm` parametresi alır (`GameConfig.commissionPpm`).
+
+Bir sorgu verinin kendisi yüzünden tamamlanamazsa (`SQLITE_ERROR`, örneğin toplam int64'e sığmaz) bu, o denetimin bulgusudur ve diğerleri çalışmaya devam eder. Dosyanın okunamadığını gösteren hatalar (`SQLITE_CORRUPT`, `SQLITE_IOERR`, `SQLITE_NOTADB` gibi başka her kod) bulgu sayılmaz, istisna olarak çıkar.
 
 ```sql
 -- A-1 running balance
@@ -338,13 +340,21 @@ WHERE p.qty <> COALESCE(t.q, 0);
 SELECT id FROM (SELECT id, SUM(CASE side WHEN 'buy' THEN qty ELSE -qty END)
                        OVER (PARTITION BY instrument_id ORDER BY id) AS q FROM trades)
 WHERE q < 0;
--- A-5 each trade has its cash rows
+-- A-5 each trade has its cash rows, with its amounts and time
 SELECT t.id FROM trades t
 WHERE (SELECT COUNT(*) FROM cash_ledger l WHERE l.trade_id = t.id AND l.kind = t.side) <> 1
    OR (SELECT COUNT(*) FROM cash_ledger l WHERE l.trade_id = t.id AND l.kind = 'commission')
       <> (t.commission_kurus > 0)
    OR (SELECT COUNT(*) FROM cash_ledger l WHERE l.trade_id = t.id)
-      <> 1 + (t.commission_kurus > 0);
+      <> 1 + (t.commission_kurus > 0)
+UNION ALL
+SELECT t.id FROM cash_ledger l JOIN trades t ON t.id = l.trade_id
+WHERE l.time_ms <> t.time_ms
+   OR l.amount_kurus IS NOT CASE
+        WHEN l.kind = 'buy'  AND t.side = 'buy'  THEN -t.gross_kurus
+        WHEN l.kind = 'sell' AND t.side = 'sell' THEN  t.gross_kurus
+        WHEN l.kind = 'commission'               THEN -t.commission_kurus
+      END;
 -- A-6 dangling references (a deleted trade or payout leaves its ledger row orphaned;
 --      a deleted middle ledger row breaks A-1; tests also compare a hash of the earlier rows)
 SELECT "table", rowid, parent FROM pragma_foreign_key_check;
@@ -368,7 +378,13 @@ UNION ALL
 SELECT 'fund_match', o.id FROM trades t JOIN fund_orders o ON o.id = t.fund_order_id
 WHERE o.closed_ms IS NOT t.time_ms OR o.fund_id <> t.instrument_id OR o.side <> t.side
    OR (o.side = 'buy' AND t.gross_kurus <> o.amount_kurus) OR (o.side = 'sell' AND t.qty <> o.qty)
-   OR t.time_ms <= o.created_ms OR t.client_order_id <> 'fund:' || o.id;
+   OR t.time_ms <= o.created_ms OR t.client_order_id <> 'fund:' || o.id
+UNION ALL
+SELECT 'payout_match', p.id FROM cash_ledger l JOIN dividend_payouts p ON p.id = l.dividend_id
+WHERE l.amount_kurus <> p.amount_kurus OR l.time_ms <> p.ex_ms
+UNION ALL
+SELECT 'reversal_match', l.id FROM cash_ledger l JOIN cash_ledger r ON r.id = l.reverses_id
+WHERE r.kind <> 'dividend' OR l.amount_kurus <> -r.amount_kurus;
 -- A-9 time order
 SELECT id FROM (SELECT id, time_ms, LAG(time_ms) OVER (ORDER BY id) AS prev FROM cash_ledger)
 WHERE time_ms < prev;

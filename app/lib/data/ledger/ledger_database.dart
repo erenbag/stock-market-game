@@ -35,6 +35,16 @@ class LedgerVersionMismatch implements Exception {
   String toString() => 'LedgerVersionMismatch(meta $meta, file $file)';
 }
 
+/// The original of an [error] thrown by a ledger query. Errors arrive wrapped
+/// from the background isolate, those of the migration twice.
+Object ledgerErrorCause(Object error) {
+  var cause = error;
+  while (cause is DriftRemoteException) {
+    cause = cause.remoteCause;
+  }
+  return cause;
+}
+
 @DriftDatabase(include: {'ledger.drift'})
 class LedgerDatabase extends _$LedgerDatabase {
   /// The connection settings are applied to any executor, in-memory ones
@@ -55,12 +65,7 @@ class LedgerDatabase extends _$LedgerDatabase {
       return db;
     } catch (error, stackTrace) {
       await db.close();
-      // Errors cross the isolate boundary wrapped, those of the migration twice.
-      var cause = error;
-      while (cause is DriftRemoteException) {
-        cause = cause.remoteCause;
-      }
-      Error.throwWithStackTrace(cause, stackTrace);
+      Error.throwWithStackTrace(ledgerErrorCause(error), stackTrace);
     }
   }
 
@@ -91,8 +96,16 @@ class LedgerDatabase extends _$LedgerDatabase {
   /// Every setting except `journal_mode` belongs to the connection, not to the
   /// file. `foreign_keys` is ignored inside a transaction; drift runs
   /// `beforeOpen` outside one.
+  String? _journalMode;
+
+  /// The journal mode SQLite uses, null before the database is open. `wal` is
+  /// requested, but SQLite keeps `delete` where the file system cannot do it.
+  /// That is accepted: with `synchronous = FULL` both survive a crash.
+  String? get journalMode => _journalMode;
+
   Future<void> _configureConnection() async {
-    await customStatement('PRAGMA journal_mode = WAL');
+    final mode = await customSelect('PRAGMA journal_mode = WAL').getSingle();
+    _journalMode = mode.read<String>('journal_mode');
     await customStatement('PRAGMA synchronous = FULL');
     await customStatement('PRAGMA foreign_keys = ON');
     // Without this, INSERT OR REPLACE deletes rows past the delete triggers.

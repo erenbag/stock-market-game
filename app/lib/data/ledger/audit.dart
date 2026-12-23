@@ -2,6 +2,7 @@
 library;
 
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart' show SqliteException;
 
 import '../../config/game_config.g.dart';
 import '../../domain/account.dart';
@@ -33,14 +34,22 @@ WHERE p.qty <> COALESCE(t.q, 0)''',
 SELECT id FROM (SELECT id, SUM(CASE side WHEN 'buy' THEN qty ELSE -qty END)
                        OVER (PARTITION BY instrument_id ORDER BY id) AS q FROM trades)
 WHERE q < 0''',
-  // Each trade has its cash rows.
+  // Each trade has its cash rows, with its amounts and time.
   'A-5': '''
 SELECT t.id FROM trades t
 WHERE (SELECT COUNT(*) FROM cash_ledger l WHERE l.trade_id = t.id AND l.kind = t.side) <> 1
    OR (SELECT COUNT(*) FROM cash_ledger l WHERE l.trade_id = t.id AND l.kind = 'commission')
       <> (t.commission_kurus > 0)
    OR (SELECT COUNT(*) FROM cash_ledger l WHERE l.trade_id = t.id)
-      <> 1 + (t.commission_kurus > 0)''',
+      <> 1 + (t.commission_kurus > 0)
+UNION ALL
+SELECT t.id FROM cash_ledger l JOIN trades t ON t.id = l.trade_id
+WHERE l.time_ms <> t.time_ms
+   OR l.amount_kurus IS NOT CASE
+        WHEN l.kind = 'buy'  AND t.side = 'buy'  THEN -t.gross_kurus
+        WHEN l.kind = 'sell' AND t.side = 'sell' THEN  t.gross_kurus
+        WHEN l.kind = 'commission'               THEN -t.commission_kurus
+      END''',
   // Dangling references.
   'A-6': '''
 SELECT "table", rowid, parent FROM pragma_foreign_key_check''',
@@ -66,7 +75,13 @@ UNION ALL
 SELECT 'fund_match', o.id FROM trades t JOIN fund_orders o ON o.id = t.fund_order_id
 WHERE o.closed_ms IS NOT t.time_ms OR o.fund_id <> t.instrument_id OR o.side <> t.side
    OR (o.side = 'buy' AND t.gross_kurus <> o.amount_kurus) OR (o.side = 'sell' AND t.qty <> o.qty)
-   OR t.time_ms <= o.created_ms OR t.client_order_id <> 'fund:' || o.id''',
+   OR t.time_ms <= o.created_ms OR t.client_order_id <> 'fund:' || o.id
+UNION ALL
+SELECT 'payout_match', p.id FROM cash_ledger l JOIN dividend_payouts p ON p.id = l.dividend_id
+WHERE l.amount_kurus <> p.amount_kurus OR l.time_ms <> p.ex_ms
+UNION ALL
+SELECT 'reversal_match', l.id FROM cash_ledger l JOIN cash_ledger r ON r.id = l.reverses_id
+WHERE r.kind <> 'dividend' OR l.amount_kurus <> -r.amount_kurus''',
   // Time order.
   'A-9': '''
 SELECT id FROM (SELECT id, time_ms, LAG(time_ms) OVER (ORDER BY id) AS prev FROM cash_ledger)
@@ -97,6 +112,11 @@ GROUP BY o.fund_id HAVING SUM(o.qty) > COALESCE(MAX(p.qty), 0)''',
 /// Returns the codes of the audits that found something, `A-1` to `A-13` in
 /// order; empty for a healthy ledger. Changes nothing.
 ///
+/// An audit whose SQL fails with the generic `SQLITE_ERROR` (1), such as a sum
+/// outside int64, is a finding: the statement could not cope with the data.
+/// Every other SQLite code (`SQLITE_CORRUPT`, `SQLITE_IOERR`, `SQLITE_NOTADB`,
+/// ...) says that the database itself cannot be read, and is thrown.
+///
 /// [commissionPpm] is the rate pending fund buys are reserved with (A-12).
 Future<List<String>> runAudit(
   LedgerDatabase db, {
@@ -106,15 +126,25 @@ Future<List<String>> runAudit(
   return db.transaction(() async {
     final findings = <String>[];
     for (final MapEntry(key: code, value: sql) in auditQueries.entries) {
-      final rows = await db.customSelect(sql, variables: [
-        if (sql.contains(':commission_ppm')) Variable.withInt(commissionPpm),
-      ]).get();
-      if (rows.isNotEmpty) findings.add(code);
+      try {
+        final rows = await db.customSelect(sql, variables: [
+          if (sql.contains(':commission_ppm')) Variable.withInt(commissionPpm),
+        ]).get();
+        if (rows.isNotEmpty) findings.add(code);
+      } catch (error) {
+        final cause = ledgerErrorCause(error);
+        if (cause is! SqliteException || cause.resultCode != _sqliteError) {
+          rethrow;
+        }
+        findings.add(code);
+      }
     }
     if (!await _positionsMatchReplay(db)) findings.add('A-13');
     return findings;
   });
 }
+
+const _sqliteError = 1;
 
 /// A-13: replays all trades and compares quantity, cost and kind with
 /// `positions`. In Dart, so that the rounding rule exists only once.
@@ -129,11 +159,14 @@ Future<bool> _positionsMatchReplay(LedgerDatabase db) async {
     final kind = trade.read<String>('instrument_kind');
     final qty = trade.read<int>('qty');
     final held = replayed[id] ?? (kind: kind, qty: 0, cost: 0);
-    if (held.kind != kind) return false;
+    if (held.kind != kind || qty <= 0) return false;
     if (trade.read<String>('side') == TradeSide.buy.dbName) {
       final paid =
           trade.read<int>('gross_kurus') + trade.read<int>('commission_kurus');
-      replayed[id] = (kind: kind, qty: held.qty + qty, cost: held.cost + paid);
+      final next = (kind: kind, qty: held.qty + qty, cost: held.cost + paid);
+      // The terms are not negative, so a negative sum has left int64.
+      if (paid < 0 || next.qty < 0 || next.cost < 0) return false;
+      replayed[id] = next;
     } else {
       if (qty > held.qty) return false;
       final removed = removedCostKurus(held.cost, qty, held.qty);

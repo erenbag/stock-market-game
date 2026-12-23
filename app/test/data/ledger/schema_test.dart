@@ -45,6 +45,23 @@ void main() {
       expect(await settings(db), ['memory', 2, 1, 1]);
     });
 
+    test('a file that cannot use WAL still opens', () async {
+      final temp = TempLedger.create();
+      // SQLite refuses WAL when file locking is switched off.
+      final uri = temp.file.uri.replace(query: 'nolock=1').toString();
+      final db =
+          LedgerDatabase(NativeDatabase.opened(sqlite3.open(uri, uri: true)));
+      addTearDown(db.close);
+      await db.ensureInitialized(marketMs: 1000);
+      expect(await settings(db), ['delete', 2, 1, 1]);
+      expect(db.journalMode, 'delete');
+    });
+
+    test('the journal mode in use is known', () async {
+      final db = await TempLedger.create().open(audit: false);
+      expect(db.journalMode, 'wal');
+    });
+
     test('a dangling reference is rejected', () async {
       final db = await openMemoryLedger();
       await seedLedger(db);
@@ -406,7 +423,8 @@ INSERT INTO dividend_payouts VALUES (4, 'C3', 5500, 'skipped', 10, 0, 0)''');
         await rejects(code, row(6, -249, 9963793)); // wrong amount
         await db.customStatement(row(6, -250, 9963792));
         await rejects(code, row(9, 250, 9964042)); // reversal
-        await rejects('UNIQUE constraint failed', row(6, -250, 9963542));
+        await rejects('UNIQUE constraint failed: cash_ledger.reverses_id',
+            row(6, -250, 9963542));
       });
 
       test('trade that fills a fund order', () async {
@@ -493,7 +511,8 @@ INSERT INTO dividend_payouts VALUES (4, 'C3', 5500, 'skipped', 10, 0, 0)''');
           'stop_orders_no_delete',
           'INSERT OR REPLACE INTO stop_orders VALUES '
               "(1, 'stop-order-1', 'C1', 4, 4000, 'cancelled', 4600, 5000)");
-      await rejects('CHECK constraint failed',
+      await rejects(
+          "CHECK constraint failed: (status = 'active') = (closed_ms IS NULL)",
           "UPDATE stop_orders SET status = 'cancelled' WHERE id = 2");
       await db.run("UPDATE stop_orders SET status = 'cancelled', "
           'closed_ms = 7000 WHERE id = 2');
@@ -545,7 +564,7 @@ INSERT INTO dividend_payouts VALUES (4, 'C3', 5500, 'skipped', 10, 0, 0)''');
       await rejects('qty >= 0',
           "UPDATE positions SET qty = qty - 7 WHERE instrument_id = 'C1'");
       await rejects(
-          'UNIQUE constraint failed',
+          'UNIQUE constraint failed: stop_orders.instrument_id',
           'INSERT INTO stop_orders VALUES '
               "(3, 'stop-order-3', 'C1', 1, 3000, 'active', 6000, NULL)");
     });

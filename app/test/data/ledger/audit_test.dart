@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/data/ledger/audit.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 
@@ -33,6 +36,17 @@ INSERT INTO trades (id, client_order_id, time_ms, instrument_kind, instrument_id
 INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, trade_id)
   VALUES (6000, '$side', $amount, ${balance + commission}, $id), (6000, 'commission', -$commission, $balance, $id);''';
   }
+
+  /// Adds 1 kurus to the amount of ledger row [id] and to every balance from
+  /// there on, so that the running balance still adds up.
+  String shiftAmount(int id) => '''
+DROP TRIGGER cash_ledger_no_update;
+UPDATE cash_ledger SET amount_kurus = amount_kurus + 1 WHERE id = $id;
+UPDATE cash_ledger SET balance_after_kurus = balance_after_kurus + 1 WHERE id >= $id''';
+
+  String moveTime(int id, int timeMs) => '''
+DROP TRIGGER cash_ledger_no_update;
+UPDATE cash_ledger SET time_ms = $timeMs WHERE id = $id''';
 
   test('a healthy ledger has no findings', () async {
     expect(await runAudit(db), isEmpty);
@@ -96,6 +110,14 @@ INSERT INTO positions VALUES ('C2', 'stock', 1, 1001)''');
     });
   });
 
+  group('A-5 a cash row that differs from its trade', () {
+    for (final (kind, id) in [('buy', 2), ('commission', 3), ('sell', 7)]) {
+      test('$kind amount', () => finds(['A-5'], shiftAmount(id)));
+    }
+    test('sell time', () => finds(['A-5'], moveTime(7, 4999)));
+    test('commission time', () => finds(['A-5'], moveTime(8, 5001)));
+  });
+
   test('A-6 a ledger row refers to a deleted payout', () async {
     await finds(['A-6'], '''
 PRAGMA foreign_keys = OFF;
@@ -121,6 +143,21 @@ INSERT INTO positions VALUES ('C2', 'stock', 1, 1001)''');
       await finds(['A-8'],
           "INSERT INTO dividend_payouts VALUES (3, 'C2', 6000, 'paid', 1, 5, 5)");
     });
+    test('dividend row with another amount than its payout',
+        () => finds(['A-8'], shiftAmount(6)));
+    test('dividend row at another time than its payout',
+        () => finds(['A-8'], moveTime(6, 4001)));
+
+    String reversal(int id, int amount, int balance) => '''
+DROP TRIGGER cash_ledger_reversal;
+INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, reverses_id)
+  VALUES (6000, 'reversal', $amount, $balance, $id)''';
+    test('an exact reversal of a dividend is fine',
+        () => finds([], reversal(6, -250, 9963792)));
+    test('reversal with another amount',
+        () => finds(['A-8'], reversal(6, -249, 9963793)));
+    test('reversal of a row that is not a dividend',
+        () => finds(['A-8'], reversal(8, 16, 9964058)));
     test('triggered stop order without a trade', () async {
       await finds(['A-8'],
           "UPDATE stop_orders SET status = 'triggered', closed_ms = 6000 WHERE id = 2");
@@ -206,6 +243,52 @@ INSERT INTO fund_orders VALUES (4, 'fund-order-4', 'F1', 'sell', NULL, 32333333,
     test('pending sales exceed the position by 1 micro-unit', () async {
       await finds(['A-12'], '''
 INSERT INTO fund_orders VALUES (4, 'fund-order-4', 'F1', 'sell', NULL, 32333334, 'pending', 6000, NULL)''');
+    });
+  });
+
+  group('an audit that cannot finish', () {
+    // The sum in A-1 leaves int64 at row 6; the other audits still run.
+    const overflow = '''
+DROP TRIGGER cash_ledger_no_update;
+UPDATE cash_ledger SET amount_kurus = 9223372036854775807 WHERE id = 6''';
+
+    test('is a finding and does not hide the others', () async {
+      await finds(['A-1', 'A-8'], overflow);
+    });
+
+    test('is a finding on the background isolate too', () async {
+      final file = await TempLedger.create().open(audit: false);
+      await file.ensureInitialized(marketMs: ledgerStartMs);
+      await seedLedger(file);
+      await file.run(overflow);
+      expect(await runAudit(file), ['A-1', 'A-8']);
+    });
+
+    test('the replay reports a total outside int64', () async {
+      await finds(['A-5', 'A-13'], '''
+DROP TRIGGER trades_no_update;
+UPDATE trades SET commission_kurus = 9223372036854775807 WHERE id = 1''');
+    });
+
+    test('an unreadable database is an error, not a finding', () async {
+      final temp = TempLedger.create();
+      final db = await temp.open(audit: false);
+      await db.ensureInitialized(marketMs: ledgerStartMs);
+      await seedLedger(db);
+      await db.closeNow();
+
+      final raw = sqlite3.open(temp.file.path);
+      final page = raw.select("SELECT rootpage FROM sqlite_master "
+          "WHERE name = 'trades'").single['rootpage'] as int;
+      final size = raw.select('PRAGMA page_size').single.values.single as int;
+      raw.close();
+      final handle = temp.file.openSync(mode: FileMode.append);
+      handle.setPositionSync((page - 1) * size);
+      handle.writeFromSync(List.filled(size, 255));
+      handle.closeSync();
+
+      final damaged = await temp.open(audit: false);
+      await expectLater(runAudit(damaged), throwsSql('malformed'));
     });
   });
 
