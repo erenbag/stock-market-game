@@ -554,6 +554,43 @@ void main() {
       expect(rig.account.account!.position('C1')!.qty, 10);
     });
 
+    test('a pause before the start is not missed', () async {
+      final rig = _Rig();
+      await rig.market.start();
+      await rig.pause();
+      rig.account.start();
+      await rig.account.idle;
+      expect(rig.openAttempts, 0);
+      expect(rig.account.tradeBlock(noon), TradeBlock.loading);
+
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      expect(rig.openAttempts, 0);
+      expect(rig.account.tradeBlock(noon), TradeBlock.loading);
+
+      // The device clock was moved 6 hours ahead during the pause.
+      rig.source.clock.offsetMs = -6 * _hour;
+      rig.now = noon + 6 * _hour + 10000;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.cursor(), noon + 10000);
+    });
+
+    test('a pause and a resume before the start open nothing', () async {
+      final rig = _Rig();
+      await rig.market.start();
+      await rig.pause();
+      await rig.resume();
+      expect(rig.openAttempts, 0);
+      expect(await rig.buy(1), rejectedWith(TradeError.eventsPending));
+      expect(rig.openAttempts, 0);
+      rig.account.start();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+    });
+
     test('catches up when the refresh fails', () async {
       final rig = await withStop();
       await rig.pause();

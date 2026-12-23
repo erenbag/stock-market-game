@@ -61,7 +61,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     required Future<LedgerDatabase> Function() openLedger,
     this.openTimeout = const Duration(seconds: 30),
   })  : _market = market, // ignore: prefer_initializing_formals
-        _openLedger = openLedger; // ignore: prefer_initializing_formals
+        _openLedger = openLedger { // ignore: prefer_initializing_formals
+    // Not in [start], which waits for the first frame: a pause before that
+    // counts too.
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   /// Without events the cursor is written when it is this far behind.
   static const int _cursorLagMs = 60000;
@@ -102,6 +106,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// The time of a pause whose cursor is still to be written. Read then and not
   /// when the sync starts, which may be after the resume.
   int? _flushAtMs;
+
+  bool _paused = false;
 
   /// From a pause until the refresh after the resume has ended.
   bool _clockUnchecked = false;
@@ -161,8 +167,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     _started = true;
     _seenSnapshot = _market.snapshot;
     _market.addListener(_marketChanged);
-    WidgetsBinding.instance.addObserver(this);
-    _startTicker();
+    if (!_paused) _startTicker();
     unawaited(_requestSync());
   }
 
@@ -256,13 +261,15 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      _paused = true;
       _stopTicker();
       _pauses++;
       if (!_clockUnchecked && _dataReady) _flushAtMs = _market.nowMs();
       _clockUnchecked = true;
       unawaited(_requestSync());
     } else if (state == AppLifecycleState.resumed) {
-      _startTicker();
+      _paused = false;
+      if (_started) _startTicker();
       if (_clockUnchecked) {
         unawaited(_checkClock());
       } else {
@@ -312,6 +319,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool get _dataReady =>
+      _started &&
       !_disposed &&
       !_clockUnchecked &&
       _market.settled &&
@@ -541,10 +549,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// is closed.
   @override
   void dispose() {
-    if (_started) {
-      _market.removeListener(_marketChanged);
-      WidgetsBinding.instance.removeObserver(this);
-    }
+    if (_started) _market.removeListener(_marketChanged);
+    WidgetsBinding.instance.removeObserver(this);
     _stopTicker();
     _disposed = true;
     unawaited(_enqueue(_closeLedger));
