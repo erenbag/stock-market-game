@@ -1,4 +1,4 @@
-# Ekran tasarımları (Faz 4)
+# Ekran tasarımları (Faz 4 ve 5)
 
 Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3gGGPwVcMpL
 ("borsa-oyunu — Faz 4", bölüm "Faz 4 ekranları"). Çelişkide `docs/tasarim.md` esastır.
@@ -19,6 +19,28 @@ Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3
 | 8b · İnternet yok | Önbellek yokken; "Tekrar dene" |
 
 Bileşenler: `StockRow` (Up/Down), `TabBar` (Ofis/Eğitim/Profil), `MonitorHeader` (Piyasa/Haber/Portföy), `StaleBanner`.
+
+## Faz 5 ekranları (360×800 dp)
+
+Figma: aynı dosya, bölüm "Faz 5 ekranları". Durum: **çizildi 2026-12-23, kullanıcı onayı bekliyor**;
+kullanıcının "beklemeden devam et" talimatıyla kod bu çizimlere göre yazılır, istenen değişiklik sonradan uygulanır.
+
+| Çerçeve | İçerik |
+|---|---|
+| 9 · AL penceresi | Fiyat, eldeki adet; − / + / "En çok"; tutar, komisyon, toplam, işlem sonrası nakit; portföydeki pay ve çubuk |
+| 10 · SAT penceresi | Fiyat, eldeki adet; − / + / "Tümü"; tutar, komisyon, eline geçecek, işlem sonrası nakit |
+| 11 · Yoğunlaşma uyarısı | "Emin misin?", alım sonrası pay; "Vazgeç" / "Yine de al" |
+| 12 · Sonuç mesajı | Gerçekleşen adet, fiyat ve toplam (istekten değil, sonuçtan) |
+| 13 · İşlem kapalı | Neden bandı, kapalı düğme |
+| 14 · Zarar kes penceresi | Tetik fiyatı, adet, şimdiki fiyattan uzaklık, "daha aşağıdan satılabilir" notu |
+| 15 · Piyasa › Fon | Listenin üstünde Hisse / Fon seçimi; satır: ad, kod · Risk x/7, NAV (4 ondalık), son gün değişimi |
+| 16 · Fon ekranı | NAV, son gün değişimi, 1H/1A/Tümü (günde tek fiyat olduğundan 1G yok), bekleyen emir kartı, AL/SAT |
+| 17 · Fon emri penceresi | Tutar ve hızlı tutarlar, komisyon, ayrılacak nakit, yaklaşık pay, gerçekleşme zamanı |
+| 18 · Portföy (dolu) | Toplam değer ve getiri, nakit, dağılım çubuğu, varlıklar (adet, ortalama maliyet, değer, kâr/zarar), hisse satırında "Zarar kes koy" |
+| 19 · Portföy (emirler, hareketler) | Bekleyen emirler ("İptal"), son hareketler |
+| 20 · Portföy (boş) | Toplam değer, ilk alıma yönlendirme |
+
+Monitör başlığında nakdin üstünde "Portföy ▲ %x · Nakit" yazar (`docs/tasarim.md` > Ekranlar ve akış).
 
 ## Belirteçler (`app/lib/ui/theme.dart`)
 
