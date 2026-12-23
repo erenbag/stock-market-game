@@ -82,7 +82,8 @@ Future<bool> hasLedgerBackup(File ledger) async {
 }
 
 /// Removes every backup of [ledger]. Call it only after that opened and its
-/// audit found nothing, or if there is only a half-written one. One that cannot be removed now is removed next time.
+/// audit found nothing, or if there is only a half-written one. One that cannot
+/// be removed now is removed next time.
 Future<void> deleteLedgerBackups(File ledger) async {
   final names = _backupNames(ledger.path);
   try {

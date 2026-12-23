@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart' show ApplyInterceptor, Migrator, QueryExecutor;
 import 'package:drift/native.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/data/ledger/audit.dart';
+import 'package:stockgame/data/ledger/ledger_copy_audit.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 
 import '../../generated/ledger_schemas/schema.dart';
@@ -67,6 +69,39 @@ Map<Object?, Object?> _schema(File file) {
   }
 }
 
+/// An audit that waits, wherever it runs, until the test lets it go on.
+class _HeldAudit {
+  _HeldAudit() {
+    addTearDown(_port.close);
+  }
+
+  final _port = ReceivePort();
+
+  /// Completes when the audit has begun, with what lets it go on.
+  late final Future<void Function()> started =
+      _port.first.then((port) => () => (port as SendPort).send(null));
+
+  LedgerAudit get audit => _heldAudit(_port.sendPort);
+}
+
+/// On its own, so that the closure takes only [started] to another isolate.
+LedgerAudit _heldAudit(SendPort started) => (db) async {
+      final release = ReceivePort();
+      started.send(release.sendPort);
+      await release.first;
+      return runAudit(db);
+    };
+
+Future<List<String>> _failingAudit(LedgerDatabase db) async =>
+    throw SqliteException(
+        extendedResultCode: 11,
+        message: 'malformed',
+        causingStatement: 'SELECT ?',
+        parametersToStatement: [777001]);
+
+Future<List<String>> _unsendableAudit(LedgerDatabase db) async =>
+    throw ArgumentError.value(ReceivePort());
+
 /// Runs [sql] on a closed ledger file, without the app's connection settings.
 void _tamper(File file, String sql) {
   final raw = sqlite3.open(file.path);
@@ -97,6 +132,7 @@ void main() {
       {File? file, Future<void> Function(LedgerDatabase db)? onStep}) async {
     final db = await LedgerDatabase.openWith(
         file ?? temp.file, (e) => _NextLedger(e, onStep: onStep));
+    await db.openAudit; // it may delete the backup
     addTearDown(db.close);
     return db;
   }
@@ -165,6 +201,7 @@ void main() {
               ? e
               : e.interceptWith(StatementHook(onStatement))));
       addTearDown(db.close);
+      await db.openAudit; // it may delete the backup
       return db;
     }
 
@@ -301,7 +338,7 @@ UPDATE progress SET level = 2''');
       // The ledger opens, and later opens do not remove the backup either.
       for (var visit = 1; visit <= 2; visit++) {
         final db = await openV2();
-        expect(await runAudit(db), ['A-13']);
+        expect('${await db.openAudit}', 'LedgerAuditFindings([A-13])');
         await db.close();
         expect(extraFiles(), ['ledger.sqlite.backup-v1'], reason: '$visit');
         expect(_contents(v1Backup), before);
@@ -314,11 +351,99 @@ UPDATE progress SET level = 2''');
     });
 
     test('T-33 the backup stays if the audit cannot run', () async {
-      // Without the table every audit of dividends fails; A-13 needs trades.
+      // A-3 and A-12 read the table and become findings; the replay of A-13
+      // reads it too and throws.
       _tamper(file, 'DROP TABLE positions');
       final db = await openV2();
       expect(await db.value('PRAGMA user_version'), 2);
+      expect(
+          await db.openAudit,
+          isA<SqliteException>().having(
+              (e) => e.message, 'message', contains('no such table')));
       expect(extraFiles(), ['ledger.sqlite.backup-v1']);
+    });
+
+    group('the audit after the migration', () {
+      late _HeldAudit held;
+      setUp(() => held = _HeldAudit());
+
+      Future<LedgerDatabase> openHeld() async {
+        final db = await LedgerDatabase.openWith(file, LedgerDatabase.new,
+                audit: held.audit)
+            .timeout(const Duration(seconds: 10));
+        addTearDown(db.close);
+        return db;
+      }
+
+      test('does not hold up the open or a write', () async {
+        final db = await openHeld();
+        var ended = false;
+        final audit = db.openAudit.whenComplete(() => ended = true);
+        final release = await held.started;
+
+        await db.run('UPDATE market_cursor SET applied_ms = 7000');
+        expect(await db.value('SELECT applied_ms FROM market_cursor'), 7000);
+        expect(ended, isFalse);
+        expect(extraFiles(), ['ledger.sqlite.backup-v1']);
+
+        release();
+        expect(await audit, isNull);
+        expect(extraFiles(), isEmpty);
+      });
+
+      test('sees the ledger as it was opened, not what is traded meanwhile',
+          () async {
+        _tamper(file, 'UPDATE positions SET cost_basis_kurus = 25284 '
+            "WHERE instrument_id = 'C1'");
+        final db = await openHeld();
+        final release = await held.started;
+        // A trade may repair by chance what the migration broke.
+        await db.run('UPDATE positions SET cost_basis_kurus = 25285 '
+            "WHERE instrument_id = 'C1'");
+        expect(await runAudit(db), isEmpty);
+        // And what goes wrong later is not the migration's.
+        await db.run("UPDATE positions SET qty = 7 WHERE instrument_id = 'C1'");
+        release();
+        expect('${await db.openAudit}', 'LedgerAuditFindings([A-13])');
+        expect(extraFiles(), ['ledger.sqlite.backup-v1']);
+      });
+
+      test('ends as usual if the ledger is closed meanwhile', () async {
+        final db = await openHeld();
+        final release = await held.started;
+        await db.close();
+        expect(extraFiles(), ['ledger.sqlite.backup-v1']);
+        release();
+        expect(await db.openAudit, isNull);
+        expect(extraFiles(), isEmpty);
+      });
+
+      test('has an error without its values if it fails', () async {
+        final db = await LedgerDatabase.openWith(file, LedgerDatabase.new,
+            audit: _failingAudit);
+        addTearDown(db.close);
+        final problem = await db.openAudit;
+        expect(problem, isA<SqliteException>());
+        expect('$problem', contains('SELECT ?'));
+        expect('$problem', isNot(contains('777001')));
+        expect(extraFiles(), ['ledger.sqlite.backup-v1']);
+      });
+
+      test('has a result for an error that cannot leave the isolate', () async {
+        final db = await LedgerDatabase.openWith(file, LedgerDatabase.new,
+            audit: _unsendableAudit);
+        addTearDown(db.close);
+        expect(await db.openAudit, isNotNull);
+        expect(extraFiles(), ['ledger.sqlite.backup-v1']);
+      });
+
+      test('does not run without a backup', () async {
+        await openV2();
+        final db = await LedgerDatabase.openWith(file, LedgerDatabase.new,
+            audit: _failingAudit);
+        addTearDown(db.close);
+        expect(await db.openAudit, isNull);
+      });
     });
   });
 

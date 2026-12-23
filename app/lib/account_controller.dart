@@ -100,6 +100,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   Ticker? _ticker;
   MarketSnapshot? _seenSnapshot;
   String? _lastReport;
+  bool _auditReported = false;
   (AccountStatus, TradeBlock?) _published =
       (AccountStatus.loading, TradeBlock.loading);
 
@@ -459,7 +460,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// published at [nowMs].
   Future<void> _catchUp(MarketSnapshot snapshot, int nowMs) async {
     try {
-      final ledger = _ledger ??= await _open();
+      var ledger = _ledger;
+      if (ledger == null) {
+        ledger = _ledger = await _open();
+        unawaited(_reportAudit(ledger));
+      }
       if (!await ledger.isInitialized()) {
         final tickMs = catchUpTarget(snapshot, nowMs);
         if (tickMs == null) {
@@ -526,13 +531,27 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     if (!retryable && cause is! LedgerTooNew) _report(cause, stack);
   }
 
-  /// Once for a row of failures with the same message. The only way for an error
-  /// of the ledger to the device log.
+  /// Once for a row of failures with the same message. This and [_reportAudit]
+  /// are the only ways for an error of the ledger to the device log.
   void _report(Object error, StackTrace stack) {
     final shown = ledgerErrorForLog(error);
     final text = '$shown';
     if (text == _lastReport) return;
     _lastReport = text;
+    _log(shown, stack);
+  }
+
+  /// What the audit after a migration says is wrong, once per start of the app
+  /// however often the ledger is opened. It does not close trading, and it does
+  /// not take part in [_lastReport], which is about failures in a row.
+  Future<void> _reportAudit(LedgerDatabase ledger) async {
+    final problem = await ledger.openAudit;
+    if (problem == null || _auditReported || _disposed) return;
+    _auditReported = true;
+    _log(ledgerErrorForLog(problem), null);
+  }
+
+  void _log(Object shown, StackTrace? stack) {
     FlutterError.reportError(FlutterErrorDetails(
       exception: shown,
       stack: stack,

@@ -6,10 +6,12 @@ import 'package:drift/drift.dart'
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/account_controller.dart';
 import 'package:stockgame/app_scope.dart';
 import 'package:stockgame/data/ledger/audit.dart';
+import 'package:stockgame/data/ledger/ledger_copy_audit.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
@@ -103,8 +105,11 @@ final _diskFull =
     SqliteException(extendedResultCode: 13, message: 'disk is full');
 
 class _CountedLedger extends LedgerDatabase {
-  _CountedLedger(super.executor, this.onClose);
+  _CountedLedger(super.executor, this.openAudit, this.onClose);
   final void Function() onClose;
+
+  @override
+  final Future<Object?> openAudit;
 
   @override
   Future<void> close() async {
@@ -167,6 +172,9 @@ class _Rig {
   /// When set, opening the ledger throws it.
   Object? openError;
 
+  /// The result of the audit after a migration.
+  Future<Object?> openAudit = Future.value();
+
   /// When set, closing the ledger throws it, after it is closed.
   Object? closeError;
 
@@ -183,7 +191,7 @@ class _Rig {
     if (error != null) throw error;
     opened++;
     return _CountedLedger(
-        _executor().interceptWith(faults), () {
+        _executor().interceptWith(faults), openAudit, () {
       closed++;
       if (closeError case final error?) throw error;
     });
@@ -1005,6 +1013,88 @@ void main() {
       expect(rig.reported, hasLength(1));
       rig.reported.clear();
     });
+
+    test('audit findings are reported once per start and trading goes on',
+        () async {
+      final audit = Completer<Object?>();
+      final rig = _Rig()..openAudit = audit.future;
+      await rig.start();
+      // Not finished yet.
+      expect(rig.account.canTrade(noon), isTrue);
+      expect(await rig.buy(10), isA<OrderDone>());
+      expect(rig.reported, isEmpty);
+
+      audit.complete(const LedgerAuditFindings(['A-3', 'A-13']));
+      await pumpEventQueue();
+      expect(rig.reported.map((e) => '$e'), ['LedgerAuditFindings([A-3, A-13])']);
+      expect(rig.account.canTrade(noon), isTrue);
+
+      // The ledger is opened again in the same run of the app.
+      rig.faults.failWith = _diskFull;
+      await rig.buy(1, id: 'buy-2');
+      rig.faults.failWith = null;
+      await rig.account.retry();
+      await pumpEventQueue();
+      expect(rig.opened, 2);
+      expect(rig.account.canTrade(noon), isTrue);
+      expect(rig.reported, hasLength(1));
+      rig.reported.clear();
+    });
+
+    test('an audit that failed is reported without its values', () async {
+      final rig = _Rig()
+        ..openAudit = Future.value(SqliteException(
+            extendedResultCode: 11,
+            message: 'malformed',
+            causingStatement: 'SELECT ?',
+            parametersToStatement: [777001]));
+      await rig.start();
+      await pumpEventQueue();
+      final text = rig.reported.single.toString();
+      expect(text, contains('malformed'));
+      expect(text, isNot(contains('777001')));
+      expect(rig.account.canTrade(noon), isTrue);
+      rig.reported.clear();
+    });
+
+    for (final (name, damage, reports, files) in [
+      ('a clean migrated ledger', null, <String>[], ['ledger.sqlite']),
+      (
+        'a migrated ledger with a wrong cost',
+        'UPDATE positions SET cost_basis_kurus = 25284 '
+            "WHERE instrument_id = 'C1'",
+        ['LedgerAuditFindings([A-13])'],
+        ['ledger.sqlite', 'ledger.sqlite.backup-v1'],
+      ),
+    ]) {
+      test('$name reports $reports', () async {
+        final rig = _Rig(); // for its market; its own ledger is not opened
+        final file = TempLedger.create().file;
+        File('test/fixtures/ledger_v1.sqlite').copySync(file.path);
+        if (damage != null) {
+          final raw = sqlite3.open(file.path);
+          raw.execute(damage);
+          raw.close();
+        }
+        late LedgerDatabase ledger;
+        final account = AccountController(
+            market: rig.market,
+            openLedger: () async => ledger = await LedgerDatabase.open(file));
+        account.start();
+        await rig.market.start();
+        await account.idle;
+        expect(account.account!.cashKurus, isPositive);
+        await ledger.openAudit;
+        await pumpEventQueue();
+        expect(rig.reported.map((e) => '$e'), reports);
+        account.dispose();
+        await account.idle;
+        expect([
+          for (final entry in file.parent.listSync()) p.basename(entry.path)
+        ]..sort(), files);
+        rig.reported.clear();
+      });
+    }
 
     for (final (name, prepare, block, reports) in [
       (

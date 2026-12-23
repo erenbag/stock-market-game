@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
@@ -11,6 +12,7 @@ import 'package:meta/meta.dart';
 import '../../config/game_config.g.dart';
 import 'audit.dart';
 import 'ledger_backup.dart';
+import 'ledger_copy_audit.dart';
 import 'ledger_steps.dart';
 import 'uuid.dart';
 
@@ -100,10 +102,10 @@ class LedgerDatabase extends _$LedgerDatabase {
   ///
   /// Throws [LedgerTooNew] or [LedgerVersionMismatch], and SQLite's own errors
   /// for an unreadable file. A migration first writes a backup next to [file]
-  /// and does not start without it. An open removes it if [runAudit] finds
-  /// nothing; otherwise the ledger still opens and the backup stays. If [file] is
-  /// new, a backup next to it is of a lost ledger and is kept under another
-  /// name. A file that cannot be opened is never deleted or reset.
+  /// and does not start without it. While there is one, every open starts
+  /// [openAudit], which removes it if nothing is wrong. If [file] is new, a
+  /// backup next to it is of a lost ledger and is kept under another name. A
+  /// file that cannot be opened is never deleted or reset.
   static Future<LedgerDatabase> open(File file) =>
       openWith(file, LedgerDatabase.new);
 
@@ -111,15 +113,18 @@ class LedgerDatabase extends _$LedgerDatabase {
   /// or one that fails.
   @visibleForTesting
   static Future<T> openWith<T extends LedgerDatabase>(
-      File file, T Function(QueryExecutor executor) create) async {
+      File file, T Function(QueryExecutor executor) create,
+      {LedgerAudit audit = runAudit}) async {
     final db = create(NativeDatabase.createInBackground(file));
     try {
       // drift opens lazily; the first query runs the version check.
       await db.customSelect('SELECT 1').get();
       // Not only after a migration: a backup that an earlier open kept, or that
       // an app killed before its audit left, must not go unchecked.
-      if (!await hasLedgerBackup(file) || await _isSound(db)) {
-        await deleteLedgerBackups(file);
+      if (await hasLedgerBackup(file)) {
+        await db._startAudit(file, audit);
+      } else {
+        await deleteLedgerBackups(file); // a half-written one
       }
       return db;
     } catch (error, stackTrace) {
@@ -128,15 +133,33 @@ class LedgerDatabase extends _$LedgerDatabase {
     }
   }
 
-  /// Whether the audit ran and found nothing. One that cannot run does not stop
-  /// the open: whatever needs the damaged part reports it.
-  static Future<bool> _isSound(LedgerDatabase db) async {
-    try {
-      return (await runAudit(db)).isEmpty;
-    } on Object {
-      return false;
-    }
+  /// Audits the ledger as it is now and removes its backups if nothing is
+  /// wrong. Returns when the state to audit is fixed, not when the audit ends.
+  ///
+  /// The audit works on a copy: it can take seconds on a long ledger, and on
+  /// this connection every order would wait for it. A later trade can hide
+  /// damage (selling all of a position with a wrong cost does), so the copy is
+  /// made before the open returns.
+  Future<void> _startAudit(File file, LedgerAudit audit) async {
+    final copied = ReceivePort();
+    final result =
+        auditLedgerCopy(file.path, schemaVersion, audit, copied.sendPort);
+    _openAudit = result.then((problem) async {
+      if (problem == null) await deleteLedgerBackups(file);
+      return problem;
+    });
+    await Future.any([copied.first, result]);
+    copied.close();
   }
+
+  Future<Object?> _openAudit = Future.value();
+
+  /// What the audit of a ledger with a backup says is wrong: null if nothing or
+  /// if there was no backup, [LedgerAuditFindings], or the error of an audit
+  /// that failed, without values. Runs on after [open] has returned, also if
+  /// the ledger is closed. Completes when a backup that is no longer needed is
+  /// removed, never with an error.
+  Future<Object?> get openAudit => _openAudit;
 
   @override
   int get schemaVersion => 2;

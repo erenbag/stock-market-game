@@ -47,6 +47,7 @@ class TempLedger {
   /// Opens the file the way the app does; see [openMemoryLedger] for [audit].
   Future<LedgerDatabase> open({bool audit = true}) async {
     final db = await LedgerDatabase.open(file);
+    await db.openAudit; // it may delete a backup
     _closeAtTeardown(db, audit: audit);
     return db;
   }
