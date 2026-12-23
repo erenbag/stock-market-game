@@ -1,0 +1,68 @@
+{
+  "_comment": "Shared money rounding vectors (ADR-0005, docs/veri-modeli.md section 2). Expected values are written by hand. expected null means the result does not fit in int64.",
+  "commission": [
+    {"gross_kurus": 0, "ppm": 1000, "expected": 0},
+    {"gross_kurus": 1, "ppm": 1000, "expected": 0},
+    {"gross_kurus": 499, "ppm": 1000, "expected": 0},
+    {"gross_kurus": 500, "ppm": 1000, "expected": 1},
+    {"gross_kurus": 501, "ppm": 1000, "expected": 1},
+    {"gross_kurus": 1500, "ppm": 1000, "expected": 2},
+    {"gross_kurus": 2500, "ppm": 1000, "expected": 3},
+    {"gross_kurus": 42100, "ppm": 1000, "expected": 42},
+    {"gross_kurus": 42400, "ppm": 1000, "expected": 42},
+    {"gross_kurus": 42500, "ppm": 1000, "expected": 43},
+    {"gross_kurus": 10000000, "ppm": 1000, "expected": 10000},
+    {"gross_kurus": 42500, "ppm": 0, "expected": 0},
+    {"gross_kurus": 9223372036854775807, "ppm": 0, "expected": 0},
+    {"gross_kurus": 499999, "ppm": 1, "expected": 0},
+    {"gross_kurus": 500000, "ppm": 1, "expected": 1},
+    {"gross_kurus": 1000000, "ppm": 999999, "expected": 999999},
+    {"gross_kurus": 9000000000000000500, "ppm": 1000, "expected": 9000000000000001},
+    {"gross_kurus": 9223372036854775807, "ppm": 1000, "expected": 9223372036854776},
+    {"gross_kurus": 9223372036854775807, "ppm": 500000, "expected": 4611686018427387904}
+  ],
+  "stock_gross": [
+    {"qty": 1, "price_kurus": 1, "expected": 1},
+    {"qty": 10, "price_kurus": 4210, "expected": 42100},
+    {"qty": 1000000, "price_kurus": 9223372036854, "expected": 9223372036854000000},
+    {"qty": 1, "price_kurus": 9223372036854775807, "expected": 9223372036854775807},
+    {"qty": 7, "price_kurus": 1317624576693539401, "expected": 9223372036854775807},
+    {"qty": 2, "price_kurus": 4611686018427387904, "expected": null},
+    {"qty": 4294967296, "price_kurus": 4294967296, "expected": null}
+  ],
+  "fund_units": [
+    {"amount_kurus": 0, "nav_e4": 10000, "expected": 0},
+    {"amount_kurus": 1, "nav_e4": 2000000000, "expected": 0},
+    {"amount_kurus": 1, "nav_e4": 200000000, "expected": 0},
+    {"amount_kurus": 1, "nav_e4": 100000000, "expected": 1},
+    {"amount_kurus": 10000, "nav_e4": 30000, "expected": 33333333},
+    {"amount_kurus": 10000, "nav_e4": 10250, "expected": 97560975},
+    {"amount_kurus": 10000000, "nav_e4": 10000, "expected": 100000000000},
+    {"amount_kurus": 92233720368, "nav_e4": 1, "expected": 9223372036800000000},
+    {"amount_kurus": 9000000000000000000, "nav_e4": 100000000, "expected": 9000000000000000000},
+    {"amount_kurus": 92233720369, "nav_e4": 1, "expected": null}
+  ],
+  "fund_gross": [
+    {"units": 1, "nav_e4": 1, "expected": 0},
+    {"units": 4999, "nav_e4": 10000, "expected": 0},
+    {"units": 5000, "nav_e4": 10000, "expected": 1},
+    {"units": 25000, "nav_e4": 10000, "expected": 3},
+    {"units": 100000000, "nav_e4": 10000, "expected": 10000},
+    {"units": 97560975, "nav_e4": 10260, "expected": 10010},
+    {"units": 9223372036854775807, "nav_e4": 100000000, "expected": 9223372036854775807},
+    {"units": 9223372036854775807, "nav_e4": 50000000, "expected": 4611686018427387904},
+    {"units": 9000000000000000000, "nav_e4": 9000000000, "expected": null}
+  ],
+  "removed_cost": [
+    {"cost_basis_kurus": 0, "sell_qty": 1, "qty": 5, "expected": 0},
+    {"cost_basis_kurus": 1, "sell_qty": 1, "qty": 2, "expected": 1},
+    {"cost_basis_kurus": 1, "sell_qty": 1, "qty": 3, "expected": 0},
+    {"cost_basis_kurus": 2, "sell_qty": 1, "qty": 3, "expected": 1},
+    {"cost_basis_kurus": 5, "sell_qty": 1, "qty": 2, "expected": 3},
+    {"cost_basis_kurus": 42142, "sell_qty": 3, "qty": 10, "expected": 12643},
+    {"cost_basis_kurus": 42142, "sell_qty": 10, "qty": 10, "expected": 42142},
+    {"cost_basis_kurus": 9000000000000000000, "sell_qty": 3, "qty": 4, "expected": 6750000000000000000},
+    {"cost_basis_kurus": 9223372036854775807, "sell_qty": 1, "qty": 2, "expected": 4611686018427387904},
+    {"cost_basis_kurus": 9223372036854775807, "sell_qty": 9223372036854775807, "qty": 9223372036854775807, "expected": 9223372036854775807}
+  ]
+}

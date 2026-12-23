@@ -1,0 +1,85 @@
+/// Integer money math for trading (ADR-0005, docs/veri-modeli.md section 2).
+///
+/// Money is in kurus, fund units in micro-units (10^-6 unit), NAV in
+/// `nav_e4` (TL x 10^4). No floating point is involved. Dart ints are 64-bit
+/// and wrap silently, so every product goes through [BigInt].
+library;
+
+import '../config/game_config.g.dart';
+
+/// A result does not fit in int64.
+class TradeOverflow implements Exception {
+  @override
+  String toString() => 'TradeOverflow';
+}
+
+final BigInt _ppmScale = BigInt.from(1000000);
+
+/// Micro-units x nav_e4 per kurus.
+final BigInt _fundScale = BigInt.from(100000000);
+
+int _toInt(BigInt value) {
+  if (!value.isValidInt) throw TradeOverflow();
+  return value.toInt();
+}
+
+/// [numerator] / [denominator] rounded half up; both must be non-negative.
+BigInt _halfUp(BigInt numerator, BigInt denominator) =>
+    (numerator * BigInt.two + denominator) ~/ (denominator * BigInt.two);
+
+void _require(bool ok, String message) {
+  if (!ok) throw ArgumentError(message);
+}
+
+/// Commission on [grossKurus], half up, with no minimum. Buys, sales and fund
+/// trades pay the same rate.
+///
+/// Throws [ArgumentError] if [grossKurus] is negative or [ppm] is outside
+/// 0 <= ppm < 1 000 000.
+int commissionKurus(int grossKurus, {int ppm = GameConfig.commissionPpm}) {
+  _require(grossKurus >= 0, 'grossKurus must not be negative');
+  _require(ppm >= 0 && ppm < 1000000, 'ppm must be in [0, 1000000)');
+  return _toInt(_halfUp(BigInt.from(grossKurus) * BigInt.from(ppm), _ppmScale));
+}
+
+/// Value of [qty] shares at [priceKurus].
+///
+/// Throws [ArgumentError] unless both are positive, [TradeOverflow] if the
+/// result does not fit in int64.
+int stockGrossKurus(int qty, int priceKurus) {
+  _require(qty > 0, 'qty must be positive');
+  _require(priceKurus > 0, 'priceKurus must be positive');
+  return _toInt(BigInt.from(qty) * BigInt.from(priceKurus));
+}
+
+/// Micro-units bought with [amountKurus] at [navE4], rounded down; may be 0.
+///
+/// Throws [ArgumentError] if [amountKurus] is negative or [navE4] is not
+/// positive, [TradeOverflow] if the result does not fit in int64.
+int fundUnitsForAmount(int amountKurus, int navE4) {
+  _require(amountKurus >= 0, 'amountKurus must not be negative');
+  _require(navE4 > 0, 'navE4 must be positive');
+  return _toInt(BigInt.from(amountKurus) * _fundScale ~/ BigInt.from(navE4));
+}
+
+/// Value of [units] micro-units at [navE4], half up; may be 0.
+///
+/// Throws [ArgumentError] unless both are positive, [TradeOverflow] if the
+/// result does not fit in int64.
+int fundGrossKurus(int units, int navE4) {
+  _require(units > 0, 'units must be positive');
+  _require(navE4 > 0, 'navE4 must be positive');
+  return _toInt(
+      _halfUp(BigInt.from(units) * BigInt.from(navE4), _fundScale));
+}
+
+/// Part of [costBasis] that leaves the position when [sellQty] of [qty] is
+/// sold (average cost), half up; selling everything removes all of it.
+///
+/// Throws [ArgumentError] unless [costBasis] >= 0 and 0 < [sellQty] <= [qty].
+int removedCostKurus(int costBasis, int sellQty, int qty) {
+  _require(costBasis >= 0, 'costBasis must not be negative');
+  _require(sellQty > 0 && sellQty <= qty, 'sellQty must be in (0, qty]');
+  return _toInt(_halfUp(
+      BigInt.from(costBasis) * BigInt.from(sellQty), BigInt.from(qty)));
+}
