@@ -68,18 +68,18 @@ Yöntem: Faz 6a modelinin denemesi, 60 tohum × 120 gün, saatlik kayıt, komisy
 
 | Oyuncu | 30 günlük getiri (%10 / ortanca / %90) | +%2, 3 gün: 30 / 60 günde ulaşan; ortanca | +%10, 7 gün: 30 / 60 günde ulaşan; ortanca |
 | --- | --- | --- | --- |
-| 5 hisse alıp bekleyen | −8,7 / +4,5 / +21,0 | %75 / %83; 11 gün (%73 / %84; 11) | %28 / %50; 61 gün (%23 / %48; 64) |
-| Yarısı hisse, yarısı para piyasası fonu | −4,0 / +2,7 / +10,9 | %72 / %81; 15 gün (%66 / %80; 18) | %8 / %30; 106 gün (%5 / %25; 114) |
-| Her gün rastgele hisse değiştiren | −10,1 / +1,9 / +15,5 | %70 / %81; 14 gün (%73 / %84; 16) | %17 / %41; 77 gün (%19 / %44; 74) |
-| Söylentiyi izleyip 3 gün tutan | −13,0 / +1,4 / +16,9 | %62 / %70; 12 gün (%73 / %87; 14) | %22 / %40; 80 gün (%13 / %55; 57) |
-| İyi haberi izleyip 3 gün tutan | −9,6 / +3,8 / +19,8 | %68 / %77; 13 gün (%100 / %100; 6) | %18 / %48; 68 gün (%90 / %100; 20) |
+| 5 hisse alıp bekleyen | −9,5 / +3,2 / +20,6 | %71 / %85; 13 gün (%73 / %84; 11) | %24 / %46; 69 gün (%23 / %48; 64) |
+| Yarısı hisse, yarısı para piyasası fonu | −4,4 / +2,0 / +10,7 | %62 / %80; 21 gün (%66 / %80; 18) | %6 / %23; 120 günde %50 (%5 / %25; 114) |
+| Her gün rastgele hisse değiştiren | −10,2 / +2,0 / +17,6 | %66 / %79; 17 gün (%73 / %84; 16) | %17 / %39; 94 gün (%19 / %44; 74) |
+| Söylentiyi izleyip 3 gün tutan | −9,9 / +2,4 / +22,6 | %67 / %80; 17 gün (%73 / %87; 14) | %25 / %45; 74 gün (%13 / %55; 57) |
+| İyi haberi izleyip 3 gün tutan | −11,2 / +5,7 / +17,4 | %70 / %80; 19 gün (%100 / %100; 6) | %20 / %45; 74 gün (%90 / %100; 20) |
 
 Sonuçlar:
 
-1. **Seviye rakamları aynı kalır.** Sıradan oyuncularda süreler neredeyse değişmedi; haber kestirmesi kapandı.
-2. Haberin çıktığı saatten sonra alan için fiyat yazı tura gibidir: 1, 3 ve 7 gün sonra haberin yönünde olma oranı %50.
+1. **Seviye rakamları aynı kalır.** Sıradan oyuncularda süreler birkaç gün uzadı; haber kestirmesi kapandı. Fark 60'lık örneklerde (son iki satır) şans payı içindedir. Oran yetersiz bulunursa yalnız `config/levels.json` değişir.
+2. Haberin çıktığı saatten sonra alan için fiyat yazı tura gibidir: 1, 3 ve 7 gün sonra haberin yönünde olma oranı %50-51.
 3. "10'da 7" artık tam doğrudur: söylentilerin 10'da 7'si doğrulanır. Yine de söylenti almak ortalamada kazandırmaz, çünkü fiyat bu olasılığı anında içerir.
-4. F/K değerlerinin %90'ı 10,1-15,6, PD/DD'ninki 1,34-2,08 arasındadır. Bütün şirketler aynı orandan üretildiği için farklar sektörden değil, fiyatın değerden sapmasından ve bilanço gürültüsünden gelir. Tablo öğretmeye yeter.
+4. F/K değerlerinin %90'ı 10,1-15,6, PD/DD'ninki 1,34-2,06 arasındadır. Bütün şirketler aynı orandan üretildiği için farklar sektörden değil, fiyatın değerden sapmasından ve bilanço gürültüsünden gelir. Tablo öğretmeye yeter.
 
 ## Alan denetimi: Faz 5 ve Faz 7 ile karşılaştırma
 
@@ -94,12 +94,12 @@ Sonuçlar:
 | Temettü | Tasarımda 2. seviyede "açılır"; FR-12 kilitli sayar; Faz 5 herkese öder | Para her seviyede ödenir; 2. seviyede açılan şey dersidir (Karar 3) |
 | Sinyal tanımı | `gereksinimler.md` açık soru 10 | Sinyal = söylenti (`kind = rumor`); tuttuğu = `rumor_confirmed` geldiği (Karar 4) |
 | Haberi kaçırma | Bildirim yok, oyuncu günde birkaç kez bakar | Kaçıran zarar etmez (Faz 6a ölçümü); uzun vadeli haber 21 gün listede kalır |
-| Zarar kes ve büyük haber | Fiyat bir tick'te %10-20 oynayabilir; satış tetiğin belirgin altından olur | Kural değişmez; zarar kes penceresine tek cümle ve ders 2, 12'de anlatım (Görev 9, 13) |
+| Zarar kes ve büyük haber | Fiyat bir tick'te %10-20 oynayabilir; çevrimiçi satış tetiğin ortalama %0,7 altından olur. 2 günden uzun yoklukta mum kuralı `min(açılış, tetik)` yalnız %0,2 alttan satar: uygulamayı kapalı tutmak daha iyi fiyat verir | Tam mumda `min(açılış, tetik, kapanış)` (Görev 18); pencereye tek cümle ve ders 2, 12'de anlatım (Görev 9, 13) |
 | Bulmaca (2. aşama) | Günde 20 × 100 TL = 2.000 TL, yani başlangıç parasının %2'si; seviye hedefini 1-2 günde doldurur | Bugün etkisi yok. Bulmaca gelince ödül, seviye ölçüsünden düşülmelidir; #20'ye not |
 | Lig (#21) | Lig bakiyesi ayrıdır; seviye kilitleri ligde geçerli mi belli değil | Seviye yalnız ana defterden ölçülür; soru #21'e yazılır |
 | Eşitleme çakışması (Faz 7) | "Bu cihaz / bulut" seçiminde eski kopya seçilirse unvan geri alınır | Faz 7'ye kural: seviye ve ders kayıtlarında iki kopyanın birleşimi alınır |
 | "Sen yokken" (Faz 7) | Yoklukta atlanan seviye özetlenmeli | `level_events.attained_ms` bunu taşır |
-| Gösterge ve model | Oyunda fiyatın küçük bir kısmı geri çekilir; aşırılık göstergeleri gerçekte olduğundan biraz iyi çalışabilir | 3. seviye derslerinde "Unutma" notu |
+| Gösterge ve model | Faz 6a'da fiyatın geri çekilen kısmı neredeyse kalmaz; RSI, ortalama ve F/K kuralları denemede bekleyenden anlamlı biçimde iyi değildir | Dersler göstergeyi "ne oldu"yu anlatan araç olarak öğretir, kazanç sözü vermez; 3. seviye derslerinde "Unutma" notu |
 | Piyasa sıfırlama | `genesis --force` günlük mumları değiştirir, geçmiş yanlış hesaplanır | Faz 5'teki "manifest'e piyasa kimliği" işi Faz 7'den önce şart; bu fazda çözülmez |
 
 ---
@@ -187,6 +187,7 @@ Anahtar kuralı: `template_id` → `news` + PascalCase. Türkçe metin `engine/m
 
 - **Uygulamanın kurduğu satırlar:** `newsEarnings` ("{company} bilançosunu açıkladı: haftalık net kâr {amount}."), `newsEarningsCompared` (aynısı + ", geçen haftaya göre {change}"), `newsDividend` ("{company} hisse başına {amount} temettü dağıtacak. Hak kazanmak için hisseyi {time} öncesinde almış olmak gerekir.").
 - **Tanınmayan şablon:** şirket varsa `newsUnknownCompany` ("{company} hakkında yeni bir haber var."), sektör varsa `newsUnknownSector`, hiçbiri yoksa `newsUnknown` ("Piyasada yeni bir haber var."). Tanınmayan şirket kimliği ad yerine kimliğiyle yazılır.
+- **Haberden önceki hareket:** bazı haberler az önce hafifçe sızar, aynı boyda sahte hareketler de vardır. Metinler bunu **ipucu** diye anlatır, işaret diye değil; uygulama "sızıntı" etiketi, uyarısı ya da süzgeci göstermez.
 - **Etiket:** Açıklama (`fundamental`), Büyük haber, Uzun vadeli, Söylenti, Doğrulandı, Yalanlandı, Sektör, Bilanço, Temettü; tanınmayan türde "Haber". Yön oku ya da "olumlu/olumsuz" etiketi yoktur; yorum oyuncunundur.
 - **Takip haberi:** altında ilk söylentinin metni ve saati küçük yazıyla durur. Söylentinin kendi satırında, takip haberi görünür olunca "Sonradan doğrulandı" ya da "Sonradan yalanlandı" yazar; öncesinde sonucun beklendiği söylenmez. Eşleşme `follow_up_of` ile yapılır; ilk haber listede yoksa takip haberi tek başına durur.
 - **Ne kadar geriye:** 7 gün; `long_term` 21 gün (Faz 6a Karar 3). Dosyadaki daha eski kayıtlar gösterilmez.
@@ -228,7 +229,7 @@ Anahtar kuralı: `template_id` → `news` + PascalCase. Türkçe metin `engine/m
 | 7 | `trend` | 2 | — | Yükselen dipler çizimi. Görev: hangi dizi yükselen trenddir? (40, 43, 41, 45, 43, 47) | Trend geleceği söylemez |
 | 8 | `destek-direnc` | 2 | — | 38'den üç kez dönen fiyat. Görev: 38'e "destek" denir | Destek söz değildir, kırılabilir |
 | 9 | `haber` | 2 | Haber sekmesi ilk kez açılır | Etkinin çoğu haber anında gelir; sonrası iki yöne de gidebilir; uzun vadeli haber haftalarca sürer. Örnek: 50,00 → haberle 53,00. Görev: haberden yarım saat sonra 53,00'ten alırsan haberin %6'sını kazanır mısın? (hayır, fiyat onu zaten içeriyor) | Gerçekte de haber fiyata saniyeler içinde girer; bilanço genellikle 3 ayda birdir, oyunda haftalık |
-| 10 | `tuzak-soylenti` | 2 | Akışta ilk kez söylenti görünür | 10 söylentinin yaklaşık 7'si doğrulanır, 3'ü yalanlanır. 100,00'lük hisse söylentiyle 107,00 olur; doğrulanırsa 110,00, yalanlanırsa 100,00. Görev: 107,00'den alan 10 denemede ne kazanır? (7 × 3 − 3 × 7 = 0, üstüne komisyon öder) | Yalan haberle fiyat oynatmak suçtur |
+| 10 | `tuzak-soylenti` | 2 | Akışta ilk kez söylenti görünür | 10 söylentinin yaklaşık 7'si doğrulanır, 3'ü yalanlanır. 100,00'lük hisse söylentiyle 107,00 olur; doğrulanırsa 110,00, yalanlanırsa 100,00. Görev: 107,00'den alan 10 denemede ne kazanır? (7 × 3 − 3 × 7 = 0, üstüne komisyon öder) | Yalan haberle fiyat oynatmak suçtur. Haberden önceki küçük hareket ipucudur, işaret değil: çoğu rastlantıdır |
 | 11 | `tuzak-ucuzladi` | 2 | Zarardaki hisseden yeniden alınır | %50 düşen 100 → 50. Görev: 100'e dönmek için kaç artmalı? (%100) | Gerçek şirketler batabilir, oyunda batmaz |
 | 12 | `tuzak-zarari-buyutmek` | 2 | — | 10.000 TL'lik hissede %10 aşağıya zarar kes. Görev: kayıp yaklaşık? (1.000 TL) | Büyük haberde satış tetiğin çok altından olabilir |
 | 13 | `temettu` | 2 | İlk temettü yatar | 10 adet × 0,85 = 8,50. Görev: fiyat 50,00, temettü 0,85; hak gününde beklenen fiyat? (49,15) | Genellikle yılda birdir, oyunda 4 haftada bir; vergi kesilir |
@@ -282,7 +283,7 @@ app/assets/office/{small_office,big_office}.png (+ 2.0x, 3.0x)
 | --- | --- | --- |
 | Ön koşul | Faz 6a, PR 1 | Yeni türler ve `news_templates_v2.json` olmadan Görev 2, 9 ve 12 başlamaz; canlı geçiş (PR 2) bu fazı bekletmez |
 | A | 0 | Herkes üstüne kurar |
-| B | 1, 2, 3, 4, 7, 15 | Ayrı dosyalar: `data/ledger/`; `schema.dart` + haber; iki yeni alan dosyası; ders dosyaları; Figma; `market_repository.dart` |
+| B | 1, 2, 3, 4, 7, 15, 18 | Ayrı dosyalar: `data/ledger/`; `schema.dart` + haber; iki yeni alan dosyası; ders dosyaları; Figma; `market_repository.dart`; `market_events.dart` |
 | C | 5 (2'den sonra), 6 (1, 3, 4'ten sonra), 8, 9, 10 (4'ten sonra, birbirine paralel) | Ders görevleri yalnız kendi JSON'larını yazar |
 | D | 11 → 12 → 13 → 14 | **Sırayla:** hepsi ARB'ye, üretilen l10n'e ve ortak ekranlara dokunur |
 | E | 16 → 17 | Cihaz ve kapanış |
@@ -580,6 +581,29 @@ class ProgressStore {
 - [ ] Elle: Faz 5 sürümünün üstüne kurulum (etkin zarar kes ve fon emriyle), haberin tam anında görünmesi, uçak modunda ders bitirme, cihaz saatini 1 gün ileri alma, seviye atlama (deneme sürümünde düşük eşikle).
 - [ ] Mutasyon denemesi: gün sayacı, yoğunlaşma sınırı, haberin "şimdi" süzgeci, kilit denetimi.
 
+### Task 18: Uzun yoklukta zarar kes fiyatı
+
+**Files:** Modify `app/lib/domain/market_events.dart` (`_candleHit`), `docs/veri-modeli.md` §7 "Mum yedeği"; Test `app/test/domain/market_events_test.dart`. 16'dan önce biter; öbür görevlere bağlı değildir.
+
+**Neden:** tick'ler 2 gün durur; daha eski bir satış mumdan hesaplanır. Haber sıçramasında mumun açılışı tetiğin üstünde, bütün düşüş mumun içindedir. Bugünkü kural o zaman tam tetik fiyatını verir. Ölçüm (60 tohum, %5 aşağıda 3.749 satış, tetiğe göre ortalama):
+
+| Kural | Saatlik mum | Günlük mum |
+| --- | --- | --- |
+| Çevrimiçi (tick) | −%0,72 | −%0,72 |
+| Bugünkü `min(açılış, tetik)` | −%0,17 | %0,0 |
+| **Önerilen `min(açılış, tetik, kapanış)`** | −%1,15 | −%1,77 |
+| `en düşük` | −%1,64 | −%2,87 |
+
+Önerilen kural çevrimiçinden biraz kötüdür; böylece kapalı durmak kazandırmaz. Tam eşitlik mumdaki bilgiyle kurulamaz. İkinci seçenek farkı bilinen sınır olarak kabul etmektir; önerilmez, çünkü değişiklik tek satırdır.
+
+- [ ] Başarısız testler (tam mum, tetik 9.000 kuruş; açılış/en yüksek/en düşük/kapanış → satış):
+  - 9.500/9.600/8.000/8.200 → 8.200; 9.500/9.600/8.900/9.300 → 9.000; 8.800/9.200/8.700/9.100 → 8.800; 8.800/8.900/8.400/8.500 → 8.500; 9.500/9.600/9.001/9.100 → satış yok.
+  - Aynı dört sonuç günlük mumda; satış anı kovanın son tick'i olarak kalır.
+  - Yarım mum (imleç ya da emir içinde) değişmez: yalnız kapanış ≤ tetik ise kapanıştan.
+  - Aralığı tek seferde ve iki adımda işlemek aynı satışı verir; tick varken sonuç değişmez.
+- [ ] Uygula; `trades_match_stop_order` şartı (`fiyat ≤ tetik`) korunur. Önceden kaydedilmiş satışlar değişmez.
+- [ ] Belge: "Fiyat: `min(open, tetik, close)`". Commit: `fix(app): do not give a better stop price after a long absence`.
+
 ### Task 17: Faz kapanışı
 
 - [ ] `CHANGELOG.md` (`app-v0.4.0`), `pubspec` sürümü (Faz 5'in kapanış sürümünden sonraki), `docs/plan.md`, `docs/gereksinimler.md` (izlenebilirlik FR-09…12; açık soru 8 ve 10 kapanır), `docs/{guvenlik,mimari,veri-modeli}.md`, `README.md`, `CLAUDE.md`. #20 kapanır; #21'e lig sorusu, Faz 7'ye eşitleme kuralı yazılır.
@@ -611,7 +635,7 @@ class ProgressStore {
 1. **Seviyeler (#20):** 2. seviye +%2 ve 3 piyasa günü, 3. seviye +%10 ve 7 gün; tek hisse en çok %50; unvanlar Stajyer, Yatırımcı, Uzman; kapalı geçen günler sayılır. Şartlar oynanışa göre değişebilir, bu yüzden `config/levels.json`'dadır.
 2. **Dersler seviye şartıdır:** bulunduğu seviyenin bütün dersleri.
 3. **Temettü:** her seviyede ödenir; 2. seviyede dersi açılır.
-4. **Haberin gücü:** eski model kabul edilmedi. Etki haber anında gelir, yalan haber kısa sürede silinir, uzun vadeli haber ayrıdır. → [Faz 6a](2026-12-23-faz-6a-haber-modeli.md); oradaki 3 karar açıktır.
+4. **Haberin gücü:** eski model kabul edilmedi. Etki haber anında gelir, yalan haber kısa sürede silinir, uzun vadeli haber ayrıdır. → [Faz 6a](2026-12-23-faz-6a-haber-modeli.md); kalan etkinin belirsizliği onaylandı, oradaki 3 küçük karar açıktır.
 5. **Mum grafiği** 2. seviyede açılır.
 6. **1. seviyenin ikinci fonu** Denge Karma Fon'dur. Kullanıcının istediği "tek sektöre ait fon" zaten vardır: 5 sektör fonu, 2. seviyede.
 7. **Ofis görselleri** şimdi çizilir, sonra düzeltilir.
@@ -620,4 +644,4 @@ class ProgressStore {
 
 ## Açık kararlar
 
-Bu planda yeni karar yoktur. Faz 6a'nın üç kararı (kalan etkinin belirsizliği, büyük haberlerin sıklığı, haber listesinin süresi) bu planın Görev 2, 9 ve 12'sini etkiler. Ayrı onay kapıları sürer: Görev 7 (Figma), Görev 8-10 (ders metinleri).
+Bu planda yeni karar yoktur. Faz 6a'nın üç kararı (büyük haberlerin sıklığı, yalanlamanın zamanı, haber listesinin süresi) bu planın Görev 2, 9 ve 12'sini etkiler. Ayrı onay kapıları sürer: Görev 7 (Figma), Görev 8-10 (ders metinleri).
