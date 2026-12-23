@@ -8,12 +8,13 @@ from pathlib import Path
 import pytest
 
 from market_engine.history import Candle
-from market_engine.news import load_templates
+from market_engine.news import NewsEvent, load_templates
 from market_engine.publish import (
     WINDOW_MS,
     PublicData,
     canonical_json,
     gzip_bytes,
+    news_public,
     read_previous,
     tick_path,
     verify_site,
@@ -169,6 +170,52 @@ def test_universe_file(genesis_dir):
     }
     assert set(u["funds"][0]) == {"id", "name", "kind", "sector_id", "risk"}
     assert set(u["sectors"][0]) == {"id", "name_key", "risk"}
+
+
+def _news_event(**changes):
+    fields = {
+        "id": "1798774910000-SFBT-rumor_new_invention",
+        "time_ms": 1_798_774_910_000,
+        "kind": "rumor",
+        "template_id": "rumor_new_invention",
+        "company_id": "SFBT",
+        "sector_id": None,
+        "params": {"company": "SFBT"},
+        "effect": 0.033803,
+    }
+    return NewsEvent(**(fields | changes))
+
+
+def test_news_public_row_of_a_first_item():
+    assert news_public(_news_event()) == {
+        "id": "1798774910000-SFBT-rumor_new_invention",
+        "time_ms": 1_798_774_910_000,
+        "kind": "rumor",
+        "template_id": "rumor_new_invention",
+        "company_id": "SFBT",
+        "sector_id": None,
+        "params": {"company": "SFBT"},
+    }
+
+
+def test_news_public_row_of_a_follow_up():
+    event = _news_event(
+        id="1798780730000-SFBT-rumor_confirmed_documents",
+        time_ms=1_798_780_730_000,
+        kind="rumor_confirmed",
+        template_id="rumor_confirmed_documents",
+        follow_up_of="1798774910000-SFBT-rumor_new_invention",
+    )
+    assert news_public(event) == {
+        "id": "1798780730000-SFBT-rumor_confirmed_documents",
+        "time_ms": 1_798_780_730_000,
+        "kind": "rumor_confirmed",
+        "template_id": "rumor_confirmed_documents",
+        "company_id": "SFBT",
+        "sector_id": None,
+        "params": {"company": "SFBT"},
+        "follow_up_of": "1798774910000-SFBT-rumor_new_invention",
+    }
 
 
 def test_news_has_template_ids_only(genesis_dir):

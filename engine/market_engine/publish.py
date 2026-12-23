@@ -72,7 +72,7 @@ def ceil_window(t_ms: int) -> int:
 
 
 def news_public(e: NewsEvent) -> dict:
-    return {
+    row = {
         "id": e.id,
         "time_ms": e.time_ms,
         "kind": e.kind,
@@ -81,6 +81,9 @@ def news_public(e: NewsEvent) -> dict:
         "sector_id": e.sector_id,
         "params": dict(e.params),
     }
+    if e.follow_up_of is not None:
+        row["follow_up_of"] = e.follow_up_of
+    return row
 
 
 def earnings_public(r: EarningsReport) -> dict:

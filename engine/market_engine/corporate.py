@@ -50,11 +50,16 @@ def earnings_time(company: Company, week_index: int) -> int:
     )
 
 
+def earnings_surprise(company: Company, rng: Rng, week_index: int) -> float:
+    """Hidden surprise of one report; it does not depend on the price path."""
+    return 0.15 * rng.normal(f"earn|{company.id}", earnings_time(company, week_index))
+
+
 def make_earnings(
     company: Company, state: CompanyState, rng: Rng, week_index: int
 ) -> tuple[EarningsReport, float]:
     t = earnings_time(company, week_index)
-    surprise = 0.15 * rng.normal(f"earn|{company.id}", t)
+    surprise = earnings_surprise(company, rng, week_index)
     value_tl = math.exp(state.log_value)
     shares = company.shares_outstanding
     net_income = round(value_tl * 100 * shares * 0.08 / 52 * (1 + surprise))
