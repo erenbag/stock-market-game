@@ -485,8 +485,9 @@ Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışı
 ## 8. Şema göçleri
 
 - drift `schemaVersion` = `PRAGMA user_version`; `meta.schema_version` aynı değeri taşır, açılışta karşılaştırılır (uyuşmazlık → `LedgerVersionMismatch`: yazma yok, hata ekranı). İlk sürüm 1'dir.
-- Göç `MigrationStrategy.onUpgrade` + `stepByStep`, sürüm başına bir adım, tek işlem içinde. Göçten önce `VACUUM INTO` ile aynı özel klasöre yedek alınır; başarılı açılıştan sonra silinir.
-- Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-13 boş döner.
+- Göç `MigrationStrategy.onUpgrade` + `stepByStep`, sürüm başına bir adım, tek işlem içinde. `meta.schema_version` ve `user_version` aynı işlemde yazılır.
+- **Göç öncesi yedek:** yalnız dosyanın sürümü uygulamanınkinden eskiyse, hiçbir şey değişmeden önce, `VACUUM INTO` ile aynı özel klasöre `ledger.sqlite.backup-v<eski sürüm>` yazılır (dosya adı veritabanınınkinden türer). Önce `.tmp` adıyla yazılır, `user_version` ve `quick_check` ile denetlenir, diske boşaltılır, sonra adı değiştirilir; bu yüzden sağlam bir yedeğin yerine yarım ya da bozuk bir kopya geçmez. Yedek alınamazsa (disk dolu gibi) göç başlamaz ve dosya eski sürümde kalır. Yedekler yalnız başarılı bir açılıştan sonra silinir; dosyanın o açılışta yeni oluşturulduğu durumda silinmez.
+- Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; `drift_dev schema generate` bunlardan test yardımcılarını (`app/test/generated/ledger_schemas/`) üretir. Her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-13 boş döner.
 - Göç asla satır silmez; `cash_ledger`, `trades`, `dividend_payouts` satırları göçten önce ve sonra aynıdır (T-16).
 - Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz (`LedgerTooNew`), güncelleme istenir.
 - Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
@@ -498,7 +499,7 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | # | Test | Beklenen |
 | --- | --- | --- |
 | T-01 | `trade_exception_mid_transaction_rolls_back` | Defter adımından (§6 hisse adım 4) sonra hata fırlatılır; `trades`, `cash_ledger`, `positions`, `market_cursor` değişmez |
-| T-02 | `killed_process_mid_trade_keeps_invariants` | Ayrı süreç döngüde işlem yazarken öldürülür (SIGKILL); yeniden açılışta A-1…A-13 boş, son işlem ya tam vardır ya yoktur |
+| T-02 | `killed_process_mid_trade_keeps_invariants` | Ayrı süreç döngüde işlem yazarken 20 ayrı anda öldürülür (SIGKILL; Windows'ta `TerminateProcess`); yeniden açılışta A-1…A-13 boş, onaylanmış her işlem yerinde, son işlem ya tam vardır ya yoktur, defter yeni işlem kabul eder. Süreç çökmesini kanıtlar; elektrik kesintisini değil |
 | T-03 | `buy_writes_trade_ledger_position_consistently` | FR-04 örneği: 100.000,00 TL, 10 × 42,10 → nakit 9.957.858 kuruş, adet 10, maliyet 42.142 |
 | T-04 | `duplicate_client_order_id_applies_once` | Aynı kimlikle iki gönderim → tek `trades` satırı, ikinci çağrı ilk işlemi döner |
 | T-05 | `commission_rounding_boundaries` | brüt 42.500 → 43 (0,425 → 0,43); 42.400 → 42 (0,424 → 0,42); 500 → 1; 499 → 0; 1 → 0 |

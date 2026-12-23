@@ -6,8 +6,10 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
+import 'package:meta/meta.dart';
 
 import '../../config/game_config.g.dart';
+import 'ledger_backup.dart';
 import 'uuid.dart';
 
 part 'ledger_database.g.dart';
@@ -58,6 +60,8 @@ Object ledgerErrorCause(Object error) {
 /// constraint or trigger failure is a bug, and a corrupt file stays corrupt.
 bool isLedgerStorageFailure(Object error) {
   final cause = ledgerErrorCause(error);
+  // From the backup before a migration, which is a plain file.
+  if (cause is FileSystemException) return true;
   return cause is SqliteException &&
       const {
         5, // SQLITE_BUSY
@@ -78,13 +82,23 @@ class LedgerDatabase extends _$LedgerDatabase {
   /// does not exist.
   ///
   /// Throws [LedgerTooNew] or [LedgerVersionMismatch], and SQLite's own errors
-  /// for an unreadable file. A file that cannot be opened is never deleted or
-  /// reset.
-  static Future<LedgerDatabase> open(File file) async {
-    final db = LedgerDatabase(NativeDatabase.createInBackground(file));
+  /// for an unreadable file. A migration first writes a backup next to [file]
+  /// and does not start without it; a successful open removes it. A file that
+  /// cannot be opened is never deleted or reset.
+  static Future<LedgerDatabase> open(File file) =>
+      openWith(file, LedgerDatabase.new);
+
+  /// [open] for a subclass with a later schema, so that the migration path can
+  /// be tested before the app has a second version.
+  @visibleForTesting
+  static Future<T> openWith<T extends LedgerDatabase>(
+      File file, T Function(QueryExecutor executor) create) async {
+    final db = create(NativeDatabase.createInBackground(file));
     try {
       // drift opens lazily; the first query runs the version check.
       await db.customSelect('SELECT 1').get();
+      // A backup next to a file that was just created is of a lost ledger.
+      if (!db._wasCreated) await deleteLedgerBackups(file);
       return db;
     } catch (error, stackTrace) {
       await db.close();
@@ -108,13 +122,29 @@ class LedgerDatabase extends _$LedgerDatabase {
         // that is why the settings are not in the executor's `setup`.
         onUpgrade: (m, from, to) async {
           if (from > to) throw LedgerTooNew(found: from, supported: to);
-          throw StateError('no migration from schema version $from');
+          await _checkMetaVersion(from);
+          await writeLedgerBackup(this, from);
+          // One transaction, both version numbers included, as in onCreate.
+          await transaction(() async {
+            await migrateSchema(m, from, to);
+            await customStatement('UPDATE meta SET schema_version = ?', [to]);
+            await customStatement('PRAGMA user_version = $to');
+          });
         },
         beforeOpen: (details) async {
-          await _checkMetaVersion();
+          _wasCreated = details.wasCreated;
+          await _checkMetaVersion(schemaVersion);
           await _configureConnection();
         },
       );
+
+  /// Changes the tables of schema version [from] into those of [to]. Runs in
+  /// the migration's transaction; rows of the ledger are never removed.
+  @protected
+  Future<void> migrateSchema(Migrator m, int from, int to) async =>
+      throw StateError('no migration from schema version $from');
+
+  var _wasCreated = false;
 
   String? _journalMode;
 
@@ -135,12 +165,12 @@ class LedgerDatabase extends _$LedgerDatabase {
     await customStatement('PRAGMA recursive_triggers = ON');
   }
 
-  Future<void> _checkMetaVersion() async {
+  Future<void> _checkMetaVersion(int fileVersion) async {
     final row =
         await customSelect('SELECT schema_version FROM meta').getSingleOrNull();
     final version = row?.read<int>('schema_version');
-    if (version != null && version != schemaVersion) {
-      throw LedgerVersionMismatch(meta: version, file: schemaVersion);
+    if (version != null && version != fileVersion) {
+      throw LedgerVersionMismatch(meta: version, file: fileVersion);
     }
   }
 

@@ -46,6 +46,7 @@ dependencies:
   drift: ^2.36.0
   sqlite3: ^3.9.3
   path: ^1.9.1
+  meta: ^1.19.0
 
 dev_dependencies:
   flutter_test:
