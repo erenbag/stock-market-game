@@ -456,28 +456,24 @@ void main() {
     expectSameTree(readTree(current()), site);
   });
 
-  test('an older but validly signed manifest never rolls the cache back',
-      () async {
-    await repo.refresh();
-    final before = readTree(current());
-    // Re-sign the fixture manifest with an earlier generated_at_ms, using the
-    // fixture's TEST-ONLY key (sha256 of its documented source text).
-    final seed = (await Sha256().hash(
-            utf8.encode('TEST-ONLY stockgame app fixture signing key')))
-        .bytes;
-    final older = utf8
-        .encode(utf8.decode(site['manifest.json']!).replaceFirst(
-            '"generated_at_ms":1798785000000', '"generated_at_ms":1798784000000'));
-    expect(older, isNot(orderedEquals(site['manifest.json']!)));
-    final sig = await Ed25519()
-        .sign(older, keyPair: await Ed25519().newKeyPairFromSeed(seed));
-    site['manifest.json'] = Uint8List.fromList(older);
-    site['manifest.sig'] =
-        Uint8List.fromList(utf8.encode(base64.encode(sig.bytes)));
-    final r = await repo.refresh();
-    expect(r.status, RefreshStatus.unchanged, reason: r.reason);
-    expectSameTree(readTree(current()), before);
-  });
+  // A new process has only the copy on disk to compare with.
+  for (final loadFirst in [false, true]) {
+    test(
+        'an older but validly signed manifest never rolls the cache back, '
+        '${loadFirst ? 'after' : 'without'} loading the cache', () async {
+      await repo.refresh();
+      final before = readTree(current());
+      final older = manifestAt('1798784000000');
+      expect(older, isNot(orderedEquals(site['manifest.json']!)));
+      await publish(older);
+      repo = makeRepo();
+      if (loadFirst) expect(await repo.loadCached(), isNotNull);
+      final r = await repo.refresh();
+      expect(r.status, RefreshStatus.unchanged, reason: r.reason);
+      expectSameTree(readTree(current()), before);
+      expect((await repo.loadCached())!.manifest.generatedAtMs, 1798785000000);
+    });
+  }
 
   test('a signed but malformed corporate.json keeps the last good set',
       () async {
