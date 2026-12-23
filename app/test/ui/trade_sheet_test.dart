@@ -491,6 +491,7 @@ void main() {
       expect(find.textContaining('Kullanılabilir nakdin yetmiyor'),
           findsOneWidget);
       expect(app.trades, 0);
+      expect(app.account.sentIds, hasLength(1));
       await _enter(tester, '100');
       expect(find.textContaining('Kullanılabilir nakdin yetmiyor'),
           findsNothing);

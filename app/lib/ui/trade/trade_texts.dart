@@ -32,3 +32,11 @@ String tradeErrorText(AppLocalizations l10n, TradeError error) =>
       TradeError.overflow => l10n.errorOverflow,
       TradeError.storage => l10n.errorStorage,
     };
+
+/// Why trading is closed, or else why the order cannot go through; null when
+/// neither is the case.
+String? closedOrRefusedText(AppLocalizations l10n, TradeBlock? block,
+    TradeError? error, String Function(TradeError) errorText) {
+  if (block != null) return tradeBlockText(l10n, block);
+  return error == null ? null : errorText(error);
+}
