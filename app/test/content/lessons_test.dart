@@ -7,27 +7,6 @@ import 'package:stockgame/config/game_config.g.dart';
 import 'package:stockgame/data/lesson_loader.dart';
 import 'package:stockgame/domain/lesson.dart';
 
-/// Lessons that are not written yet. Whoever adds a file deletes its line; the
-/// list and this comment go away with the last lesson.
-const _notWrittenYet = {
-  'al-sat',
-  'emir-turleri',
-  'parayi-bolmek',
-  'fon-ve-risk',
-  'mum-grafikleri',
-  'trend',
-  'destek-direnc',
-  'haber',
-  'tuzak-soylenti',
-  'tuzak-ucuzladi',
-  'tuzak-zarari-buyutmek',
-  'temettu',
-  'fk',
-  'pd-dd',
-  'ortalama-rsi',
-  'cesitlendirme',
-};
-
 /// Advice and promises, in lower case.
 const _forbidden = [
   'almalısın',
@@ -127,14 +106,13 @@ void main() {
   });
 
   group('the Turkish files', () {
-    test('every lesson has a file, except those not written yet', () {
+    test('every lesson has a file', () {
       expect(
         {
           for (final l in lessonCatalog)
             if (!files.containsKey('${l.id}.json')) l.id,
         },
-        _notWrittenYet,
-        reason: 'when a file is added, delete its id from _notWrittenYet',
+        isEmpty,
       );
     });
 
