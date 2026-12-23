@@ -529,7 +529,7 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-24 | `fund_order_fills_at_next_nav` | NAV'dan 1 sn önce verilen emir o NAV'dan, tam NAV anında verilen ertesi günden; o zamana kadar nakit değişmez, tutar bloke; gerçekleşen emir iptal edilemez |
 | T-25 | `full_sale_cancels_stop` | Tamamı satılan hissenin emri `cancelled`; yeniden alınan hisseyi satmaz; ikinci etkin emir reddedilir |
 | T-26 | `stop_candle_fallback` | Tick'in kapsamadığı düşüş saatlik ya da günlük mumdan bulunur; emirden önceki düşük tetiklemez |
-| T-27 | `newer_schema_is_not_opened` | Daha yeni `user_version` → `LedgerTooNew`, dosya değişmez |
+| T-27 | `newer_schema_is_not_opened` | Daha yeni `user_version` → `LedgerTooNew`, dosyanın içeriği değişmez (geride kalmış WAL kapanışta dosyaya işlenir, satır kaybolmaz) |
 | T-28 | `non_integer_values_rejected` | `INTEGER` sütuna `0.5` ya da `'abc'` yazmak (`STRICT`) reddedilir |
 | T-29 | `replay_audit_catches_wrong_cost` | Maliyeti ya da türü bozulmuş pozisyon A-13 bulgusu verir |
 | T-30 | `same_instant_events_all_applied_once` | Aynı `ex_ms`'te iki temettü ve aynı anda fon gerçekleşmesi → üçü de uygulanır, yordam yeniden çalışınca hiçbiri yinelenmez |
@@ -581,7 +581,14 @@ create policy snapshots_update_own on public.progress_snapshots
 | --- | --- |
 | `meta` (`install_id` hariç), `cash_ledger`, `trades`, `positions`, `stop_orders`, `fund_orders`, `market_cursor`, `dividend_payouts`, `progress`, `lesson_progress`, `schema_version` | `settings`, `install_id`, indirilen fiyat dosyaları, cihaz bilgisi, konum, iletişim bilgisi; `profiles`'ta takma ad dışında kişisel veri yok (NFR-07) |
 
-Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-13'ten biri bulgu verirse geri alınır. RLS testleri yerel Supabase CLI ile: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
+Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-13'ten biri bulgu verirse geri alınır. Sıra önemlidir, tablo tablo yazmak `trade_order_mismatch` ile reddedilir (tetikleyici, işlem yazılırken emrin açık olmasını ister):
+
+1. `meta`.
+2. İşlemle sonuçlanmış her emir için sırayla: emir açık olarak (`active`/`pending`, `closed_ms` boş), işlemi (`trades`), sonra emrin gerçek `status` ve `closed_ms` değeri. Üç adım emir emir yapılır: bir hissede aynı anda tek etkin emir olabilir (`one_active_stop`).
+3. Kalan emirler (açık, `cancelled`, `void`) ve emre bağlı olmayan işlemler oldukları gibi.
+4. `dividend_payouts`, `cash_ledger` (`id` sırasıyla), `positions`, `market_cursor`, `progress`, `lesson_progress`.
+
+RLS testleri yerel Supabase CLI ile: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
 
 ## Karara bağlanan noktalar (2026-12-23)
 
