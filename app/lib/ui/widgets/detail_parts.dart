@@ -32,6 +32,11 @@ class DetailHeader extends StatelessWidget {
       );
 }
 
+/// Around the scrolling part. The room at the end lets AL and SAT be scrolled
+/// clear of the message that tells how an order ended.
+EdgeInsets detailPadding(BuildContext context) => EdgeInsets.fromLTRB(
+    16, 16, 16, 16 + MediaQuery.textScalerOf(context).scale(80));
+
 /// The whole screen while there is nothing to show: no data yet, or an unknown
 /// id.
 class DetailMessage extends StatelessWidget {

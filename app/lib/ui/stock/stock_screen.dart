@@ -125,7 +125,7 @@ class _StockScreenState extends State<StockScreen> {
                   StaleBanner(lastUpdateMs: end),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                    padding: detailPadding(context),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

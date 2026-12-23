@@ -466,6 +466,28 @@ void main() {
     });
   });
 
+  test('the result can be scrolled clear of AL and SAT', height: 640,
+      (tester, app) async {
+    await app.orderFund(amountKurus: 10000);
+    await app.openFund();
+    await app.openSheet('AL');
+    await _enter(tester, '100');
+    await _tapConfirm(tester);
+    expect(find.textContaining('Bekleyen alış'), findsNWidgets(2));
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final message = tester.getRect(find
+        .descendant(
+            of: find.byType(SnackBar), matching: find.byType(Material))
+        .first);
+    for (final label in ['AL', 'SAT']) {
+      expect(tester.getRect(find.widgetWithText(FilledButton, label)).bottom,
+          lessThanOrEqualTo(message.top),
+          reason: label);
+    }
+  });
+
   group('sell', () {
     test('all sends exactly the units held', (tester, app) async {
       await app.holdFund();
