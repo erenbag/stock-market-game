@@ -31,7 +31,10 @@ class LessonFormatException implements Exception {
 
 const int _maxTitle = 40;
 const int _maxPopup = 160;
-const int _maxParagraph = 280;
+
+/// Of a paragraph and of every other text without a limit of its own.
+const int _maxText = 280;
+const int _maxOption = 60;
 const int _minParagraphs = 2;
 const int _maxParagraphs = 4;
 const int _optionCount = 3;
@@ -63,19 +66,19 @@ class _LessonReader {
       title: _text(file['title'], 'title', max: _maxTitle),
       popup: _text(file['popup'], 'popup', max: _maxPopup),
       body: _body(file['body']),
-      exampleText: _text(example['text'], 'example.text'),
+      exampleText: _text(example['text'], 'example.text', max: _maxText),
       exampleCandles: example.containsKey('candles')
           ? _candles(example['candles'])
           : const [],
       task: _task(file['task']),
       realLife: file.containsKey('real_life') || _info.needsRealLife
-          ? _text(file['real_life'], 'real_life')
+          ? _text(file['real_life'], 'real_life', max: _maxText)
           : null,
     );
   }
 
   List<String> _body(Object? value) {
-    final body = _texts(value, 'body', max: _maxParagraph);
+    final body = _texts(value, 'body', max: _maxText);
     if (body.length < _minParagraphs || body.length > _maxParagraphs) {
       _fail(
         'body',
@@ -90,7 +93,7 @@ class _LessonReader {
     final task = _object(value, 'task', const {
       'question', 'options', 'answer', 'why', //
     });
-    final options = _texts(task['options'], 'task.options');
+    final options = _texts(task['options'], 'task.options', max: _maxOption);
     if (options.length != _optionCount) {
       _fail('task.options',
           'must have $_optionCount options, has ${options.length}');
@@ -103,13 +106,13 @@ class _LessonReader {
       _fail('task.answer',
           'must be the index of the right option, 0 to ${_optionCount - 1}');
     }
-    final why = _texts(task['why'], 'task.why');
+    final why = _texts(task['why'], 'task.why', max: _maxText);
     if (why.length != _optionCount) {
       _fail('task.why',
           'must have one explanation per option, has ${why.length}');
     }
     return LessonTask(
-      question: _text(task['question'], 'task.question'),
+      question: _text(task['question'], 'task.question', max: _maxText),
       options: options,
       answer: answer,
       why: why,
@@ -155,19 +158,22 @@ class _LessonReader {
       ? value
       : _fail(field, value == null ? 'is missing' : 'must be a list');
 
-  List<String> _texts(Object? value, String field, {int? max}) =>
+  List<String> _texts(Object? value, String field, {required int max}) =>
       List.unmodifiable([
         for (final (i, item) in _list(value, field).indexed)
           _text(item, '$field[$i]', max: max),
       ]);
 
-  String _text(Object? value, String field, {int? max}) {
+  String _text(Object? value, String field, {required int max}) {
     if (value is! String) {
       _fail(field, value == null ? 'is missing' : 'must be text');
     }
     if (value.trim().isEmpty) _fail(field, 'must not be empty');
+    if (value.trim() != value) {
+      _fail(field, 'must not start or end with white space');
+    }
     final length = value.runes.length;
-    if (max != null && length > max) {
+    if (length > max) {
       _fail(field, 'must have at most $max characters, has $length');
     }
     return value;

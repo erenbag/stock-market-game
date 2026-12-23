@@ -38,18 +38,19 @@ const _forbidden = [
   'tavsiye ederiz',
 ];
 
-/// Lower case by the Turkish rules (I -> ı, İ -> i), with single spaces.
+/// Lower case with single spaces and without the difference between ı and i, so
+/// that text typed without Turkish letters ("GARANTI") is found too.
 String _fold(String text) => text
     .replaceAll('İ', 'i')
-    .replaceAll('I', 'ı')
     .toLowerCase()
+    .replaceAll('ı', 'i')
     .replaceAll(RegExp(r'\s+'), ' ');
 
 List<String> _forbiddenIn(String text) {
   final folded = _fold(text);
   return [
     for (final pattern in _forbidden)
-      if (folded.contains(pattern)) pattern,
+      if (folded.contains(_fold(pattern))) pattern,
   ];
 }
 
@@ -190,6 +191,9 @@ void main() {
       expect(_forbiddenIn('Bu hisseyi ALMALISIN.'), ['almalısın']);
       expect(_forbiddenIn('Hemen satmalısın!'), ['satmalısın']);
       expect(_forbiddenIn('Kesin\nkazanç, GARANTİ.'), ['kesin kazan', 'garanti']);
+      // Typed on a keyboard without Turkish letters.
+      expect(_forbiddenIn('GARANTI, KESIN KAZAN!'), ['kesin kazan', 'garanti']);
+      expect(_forbiddenIn('Bu hisseyi almalisin.'), ['almalısın']);
       expect(_forbiddenIn('Bunu öneriyoruz, tavsiye ederiz.'),
           ['öneriyoruz', 'tavsiye ederiz']);
       expect(_forbiddenIn('Fiyat düşebilir de çıkabilir de.'), isEmpty);

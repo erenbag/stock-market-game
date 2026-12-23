@@ -86,12 +86,25 @@ void main() {
         _valid()
           ..['title'] = 'ş' * 40
           ..['popup'] = 'ş' * 160
-          ..['body'] = List.filled(4, 'ş' * 280),
+          ..['body'] = List.filled(4, 'ş' * 280)
+          ..['example'] = {'text': 'ş' * 280}
+          ..['task'] = {
+            'question': 'ş' * 280,
+            'options': ['a' * 60, 'b' * 60, 'ş' * 60],
+            'answer': 0,
+            'why': List.filled(3, 'ş' * 280),
+          }
+          ..['real_life'] = 'ş' * 280,
         _withNote,
       );
       expect(lesson.title, hasLength(40));
       expect(lesson.popup, hasLength(160));
       expect(lesson.body, hasLength(4));
+      expect(lesson.exampleText, hasLength(280));
+      expect(lesson.task.question, hasLength(280));
+      expect(lesson.task.options.last, hasLength(60));
+      expect(lesson.task.why.last, hasLength(280));
+      expect(lesson.realLife, hasLength(280));
     });
 
     // Description -> (field named by the error, how the file is broken).
@@ -178,6 +191,38 @@ void main() {
         (j) => j['task']['why'] = ['a', 'b']
       ),
       'no real life note': ('real_life', (j) => j.remove('real_life')),
+      'an example text of 281 characters': (
+        'example.text',
+        (j) => j['example']['text'] = 'a' * 281
+      ),
+      'a question of 281 characters': (
+        'task.question',
+        (j) => j['task']['question'] = 'a' * 281
+      ),
+      'an option of 61 characters': (
+        'task.options[1]',
+        (j) => j['task']['options'] = ['A', 'b' * 61, 'C']
+      ),
+      'an explanation of 281 characters': (
+        'task.why[2]',
+        (j) => j['task']['why'] = ['a', 'b', 'c' * 281]
+      ),
+      'a real life note of 281 characters': (
+        'real_life',
+        (j) => j['real_life'] = 'a' * 281
+      ),
+      'a text that starts with a space': (
+        'title',
+        (j) => j['title'] = ' Başlık'
+      ),
+      'a text that ends with a line break': (
+        'body[1]',
+        (j) => j['body'] = ['Birinci.', 'İkinci.\n']
+      ),
+      'an option that ends with a space': (
+        'task.options[0]',
+        (j) => j['task']['options'] = ['A ', 'B', 'C']
+      ),
       'a blank real life note': ('real_life', (j) => j['real_life'] = ' '),
     };
     broken.forEach((what, row) {
