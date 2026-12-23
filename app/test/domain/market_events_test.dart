@@ -266,7 +266,7 @@ void main() {
       expect(
           run(market(hours: [candle(t, 4100, 4200, 3900, 3950)]), created - sec,
               created: created),
-          ['${t + 3590 * sec} stop 1 3950']);
+          ['1798336790000 stop 1 3950']);
     });
 
     test('in the hour and the day of the cursor only the close counts', () {
@@ -279,16 +279,16 @@ void main() {
           market(days: [candle(d, 4100, 4200, 3900, c)]), d + 5 * hour,
           created: d - day);
       expect(hourly(4100), isEmpty);
-      expect(hourly(3950), ['${h + 3590 * sec} stop 1 3950']);
+      expect(hourly(3950), ['1798336790000 stop 1 3950']);
       expect(daily(4100), isEmpty);
-      expect(daily(3950), ['${d + 86390 * sec} stop 1 3950']);
+      expect(daily(3950), ['1795294790000 stop 1 3950']);
     });
 
     test('the bucket rule at its edges', () {
       const h = d0 - 5 * day + 4 * hour;
       final s = market(hours: [candle(h, 4100, 4200, 3900, 4100)]);
       // The cursor is the last tick before the hour: the hour is whole.
-      expect(run(s, h - 10 * sec), ['${h + 3590 * sec} stop 1 4000']);
+      expect(run(s, h - 10 * sec), ['1798336790000 stop 1 4000']);
       // Its first tick is already behind the cursor.
       expect(run(s, h), isEmpty);
       // The hour is over.
@@ -300,7 +300,7 @@ void main() {
       expect(
           run(market(days: [candle(partial, 4100, 4200, 3900, 4100)]),
               partial - 10 * sec),
-          ['${partial + 86390 * sec} stop 1 4000']);
+          ['1796158790000 stop 1 4000']);
       // Once is enough: the hours of that day are not read as well.
       expect(
           run(
@@ -309,7 +309,7 @@ void main() {
                 days: [candle(partial, 4100, 4200, 3900, 4100)],
               ),
               partial - 10 * sec),
-          ['${partial + 86390 * sec} stop 1 4000']);
+          ['1796158790000 stop 1 4000']);
       // A cursor inside that day continues with the finer hours.
       expect(
           run(
@@ -318,7 +318,88 @@ void main() {
                 days: [candle(partial, 4100, 4200, 3900, 4100)],
               ),
               partial + 11 * hour),
-          ['${partial + 12 * hour + 3590 * sec} stop 1 4000']);
+          ['1796119190000 stop 1 4000']);
+    });
+
+    // In these the day starts at 1796072400000 and its hours at +10 h; the
+    // candle of +12 h ends at 1796119190000.
+    const dipHour = 1796115600000;
+
+    test('hours that start later in the day of the cursor are still read', () {
+      final s = market(hours: [candle(dipHour, 4100, 4200, 3900, 4100)]);
+      // +3 h, +9 h, the last tick before +10 h, +10 h and +11 h.
+      for (final cursor in [
+        1796083200000,
+        1796104800000,
+        1796108390000,
+        1796108400000,
+        1796112000000,
+      ]) {
+        final r = catchUp(
+            s,
+            account(cursor, stops: [stop(1, 4000, created: cursor - hour)]),
+            now);
+        expect(r.events.map(describe), ['1796119190000 stop 1 4000'],
+            reason: '$cursor');
+        expect(r.state.cursorMs, 1798765200000);
+      }
+    });
+
+    test('hours that start later in the day of the order are still read', () {
+      final s = market(hours: [candle(dipHour, 4100, 4200, 3900, 4100)]);
+      for (final created in [1796083205000, 1796104805000]) {
+        expect(run(s, 1796072390000, created: created),
+            ['1796119190000 stop 1 4000'],
+            reason: '$created');
+      }
+    });
+
+    test('such an hour comes before the close of the day', () {
+      final s = market(
+        hours: [candle(dipHour, 4100, 4200, 3900, 4100)],
+        days: [candle(1796072400000, 4200, 4200, 3900, 3950)],
+      );
+      expect(run(s, 1796083200000), ['1796119190000 stop 1 4000']);
+    });
+
+    group('an hour is missing after the cursor of the same day', () {
+      // The day starts at 1798318800000, the cursor is at +11 h.
+      const start = 1798318800000;
+      const cursor = 1798358400000;
+      MarketSnapshot holed(Set<int> without, {int close = 4100}) =>
+          handSnapshot(
+            windows: [flatTicks(w0, 6)],
+            c1h: {
+              'A': flatCandles(start, w0, hour,
+                  // +16 h
+                  but: [candle(1798376400000, 4100, 4200, 3900, 4100)],
+                  without: without),
+            },
+            c1d: {
+              'A': [candle(start, 4200, 4200, 3900, close)],
+            },
+          );
+
+      test('the hours behind it are read', () {
+        // +14 h and +15 h.
+        final s = holed({1798369200000, 1798372800000}, close: 3950);
+        expect(run(s, cursor), ['1798379990000 stop 1 4000']);
+      });
+
+      test('a target inside it waits before it', () {
+        final s = holed({1798369200000, 1798372800000});
+        final state = account(cursor, stops: [stop(1, 4000, created: cursor)]);
+        expect(coveredUntilMs(s, state, untilMs: 1798376380000), 1798369190000);
+        expect(coveredUntilMs(s, state, untilMs: 1798376390000), 1798376390000);
+      });
+
+      test('with nothing finer behind it the close of the day counts', () {
+        // From +16 h to the end of the day.
+        final rest = {for (var h = 16; h < 24; h++) start + h * hour};
+        expect(run(holed(rest), cursor), isEmpty);
+        expect(run(holed(rest, close: 3950), cursor),
+            ['1798405190000 stop 1 3950']);
+      });
     });
 
     test('nothing is lost or doubled where the sources meet', () {
@@ -329,11 +410,11 @@ void main() {
       expect(
           run(market(days: [candle(firstHour - day, 4100, 4200, 3900, 4100)]),
               cursor),
-          ['${firstHour - 10 * sec} stop 1 4000']);
+          ['1796158790000 stop 1 4000']);
       expect(
           run(market(hours: [candle(firstHour, 4100, 4200, 3900, 4100)]),
               cursor),
-          ['${firstHour + 3590 * sec} stop 1 4000']);
+          ['1796162390000 stop 1 4000']);
       expect(
           run(market(hours: [candle(w0 - hour, 4100, 4200, 3900, 4100)]),
               cursor),
@@ -351,7 +432,7 @@ void main() {
     final s = handSnapshot(dividends: [dividend(ex, 85)]);
 
     test('due for a held stock only', () {
-      expect(first(s, account(d0), ex), '$ex dividend A 85');
+      expect(first(s, account(d0), ex), '1798783200000 dividend A 85');
       expect(first(s, account(d0, held: ['B']), ex), isNull);
       expect(first(s, account(d0, held: []), ex), isNull);
     });
@@ -359,13 +440,13 @@ void main() {
     test('not after now, and not at the cursor (bought on the ex tick)', () {
       expect(first(s, account(d0), ex - 1), isNull);
       expect(first(s, account(ex), ex + day), isNull);
-      expect(first(s, account(ex - 10 * sec), ex + day), '$ex dividend A 85');
+      expect(first(s, account(ex - 10 * sec), ex + day), '1798783200000 dividend A 85');
     });
 
     test('a zero amount is still an event', () {
       expect(
           first(handSnapshot(dividends: [dividend(ex, 0)]), account(d0), ex),
-          '$ex dividend A 0');
+          '1798783200000 dividend A 0');
     });
 
     test('a stop at 05:00 comes before a dividend at 06:00 and ends it', () {
@@ -376,8 +457,8 @@ void main() {
         dividends: [dividend(ex, 85)],
       );
       final state = account(d0, stops: [stop(1, 4000, created: d0)]);
-      expect(first(market, state, ex), '${d0 + 8 * hour} stop 1 3950');
-      expect(all(market, state, ex), ['${d0 + 8 * hour} stop 1 3950']);
+      expect(first(market, state, ex), '1798779600000 stop 1 3950');
+      expect(all(market, state, ex), ['1798779600000 stop 1 3950']);
     });
 
     test('at the same time the dividend comes first', () {
@@ -389,7 +470,7 @@ void main() {
       );
       expect(
           all(market, account(d0, stops: [stop(1, 4000, created: d0)]), ex),
-          ['$ex dividend A 85', '$ex stop 1 3950']);
+          ['1798783200000 dividend A 85', '1798783200000 stop 1 3950']);
     });
   });
 
@@ -498,13 +579,13 @@ void main() {
     });
 
     test('between the cursor and the oldest candle: the cursor stays', () {
-      expect(covered(hourly(from: d0 - 4 * day)), d0 - 5 * day - 10 * sec);
+      expect(covered(hourly(from: d0 - 4 * day)), 1798318790000);
     });
 
     test('in the middle: the last tick before the gap', () {
       const hole = d0 - 2 * day + 7 * hour;
       final s = hourly(without: {hole});
-      expect(covered(s), hole - 10 * sec);
+      expect(covered(s), 1798603190000);
       // From a cursor behind the gap it does not matter.
       expect(
           covered(s,
@@ -519,14 +600,28 @@ void main() {
       ]);
       final inWindow = account(w0, stops: [stop(1, 4000, created: w0)]);
       expect(covered(s, of: inWindow, until: w0 + 13 * hour),
-          w0 + 6 * hour - 10 * sec);
+          1798783190000);
     });
 
     test('a company without any price', () {
       final s = hourly();
       final other = account(w0,
           stops: [stop(1, 4000, company: 'ZZZ', created: w0)]);
-      expect(covered(s, of: other), w0);
+      expect(covered(s, of: other), 1798761600000);
+    });
+
+    test('a target at or behind the cursor stays at the cursor', () {
+      final behind = account(1798761620000,
+          stops: [stop(1, 4000, created: 1798761600000)]);
+      expect(covered(hourly(), of: behind, until: 1798761610000),
+          1798761620000);
+      expect(covered(hourly(), of: behind, until: 1798761620000),
+          1798761620000);
+      expect(
+          nextEvent(hourly(), behind,
+              after: const EventKey.afterCursor(1798761620000),
+              untilMs: 1798761610000),
+          isNull);
     });
 
     test('without an active stop a gap does not matter', () {
@@ -547,8 +642,8 @@ void main() {
         ],
       );
       final r = catchUp(s, state, w0 + hour);
-      expect(r.events.map(describe), ['${hole - hour} dividend A 11']);
-      expect(r.state.cursorMs, hole - 10 * sec);
+      expect(r.events.map(describe), ['1798599600000 dividend A 11']);
+      expect(r.state.cursorMs, 1798603190000);
     });
 
     test('a stop that fired before the gap no longer holds the cursor', () {
@@ -568,8 +663,8 @@ void main() {
               held: ['A', 'B'], stops: state.activeStops),
           w0 + hour);
       expect(r.events.map(describe), [
-        '${hole - hour - 10 * sec} stop 1 4000',
-        '${hole + hour} dividend B 22',
+        '1798599590000 stop 1 4000',
+        '1798606800000 dividend B 22',
       ]);
       expect(r.state.cursorMs, 1798765200000);
     });
@@ -583,9 +678,9 @@ void main() {
       });
       final r = catchUp(s, state, t + 3589 * sec);
       expect(r.events, isEmpty);
-      expect(r.state.cursorMs, t - 10 * sec);
+      expect(r.state.cursorMs, 1798333190000);
       expect(catchUp(s, r.state, t + 3590 * sec).events.map(describe),
-          ['${t + 3590 * sec} stop 1 4000']);
+          ['1798336790000 stop 1 4000']);
     });
 
     test('a gap filled by the daily candle is no gap', () {
@@ -599,7 +694,7 @@ void main() {
           'A': [candle(start, 4100, 4200, 3900, 4100)],
         },
       );
-      expect(all(s, state, w0 + hour), ['${start + 86390 * sec} stop 1 4000']);
+      expect(all(s, state, w0 + hour), ['1798664390000 stop 1 4000']);
     });
 
     test('a tick window that runs into such a day does not hide its low', () {
@@ -649,7 +744,7 @@ void main() {
       ]);
       final r = catchUp(s, both, w0 + hour);
       expect(r.events, isEmpty);
-      expect(r.state.cursorMs, start - 10 * sec);
+      expect(r.state.cursorMs, 1798577990000);
     });
   });
 
@@ -737,6 +832,7 @@ void main() {
       var stops = 0;
       var candleStops = 0;
       var held = 0;
+      var firstDay = 0;
       for (var m = 0; m < 6; m++) {
         final (:s, :path) = build(r);
         for (var k = 0; k < 150; k++) {
@@ -794,13 +890,37 @@ void main() {
             }
 
             final next = (base ~/ 10000 + 1) * 10000;
-            if (hit == null) {
-              // Only the day of the cursor or the order may hide a low.
-              final nextDay = d0 - ((d0 - base) / day).floor() * day;
-              expect(crossed(nextDay, once.state.cursorMs), isFalse,
-                  reason: '$why stop ${o.id}');
-              continue;
+            final hours = {
+              for (final c in s.candles1h.byCompany[o.instrumentId]!) c.tMs,
+            };
+            final nextDay = d0 - ((d0 - next) / day).ceil() * day + day;
+            // On the first day a price is known only from a tick or a whole
+            // hour; an hour entered in the middle, or without a candle, may
+            // hide a low. Later days hide nothing.
+            bool visible(int t) =>
+                t >= tickFrom ||
+                t >= nextDay ||
+                (t - t % hour >= next && hours.contains(t - t % hour));
+            int? dip;
+            for (var t = next; t <= once.state.cursorMs; t += 10000) {
+              if (visible(t) &&
+                  series[(t - start) ~/ 10000] <= o.triggerPriceKurus) {
+                dip = t;
+                break;
+              }
             }
+            if (dip != null) {
+              expect(hit, isNotNull, reason: '$why stop ${o.id} lost at $dip');
+              // At the latest at the end of its hour, or its day.
+              expect(
+                  hit!.timeMs,
+                  lessThan(dip < nextDay
+                      ? dip - dip % hour + hour
+                      : dip + day),
+                  reason: '$why stop ${o.id}');
+              if (dip < nextDay && dip < tickFrom) firstDay++;
+            }
+            if (hit == null) continue;
             stops++;
             expect(hit.timeMs, greaterThan(base), reason: why);
             expect(hit.priceKurus, lessThanOrEqualTo(o.triggerPriceKurus));
@@ -817,6 +937,7 @@ void main() {
       expect(stops, greaterThan(200));
       expect(candleStops, greaterThan(50));
       expect(held, greaterThan(50));
+      expect(firstDay, greaterThan(20));
     });
   });
 

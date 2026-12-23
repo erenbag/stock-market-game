@@ -12,6 +12,7 @@
 ///   apply e, update state (not its cursorMs), after = e.key
 /// new cursor = coveredUntilMs(s, state, untilMs: target)
 /// ```
+/// If target <= state.cursorMs there is nothing to do: do not start the loop.
 /// A new cursor below the target means that prices are missing: events pending.
 library;
 
@@ -150,16 +151,15 @@ MarketEvent? nextEvent(MarketSnapshot s, AccountState state,
   return best;
 }
 
-/// How far events can be applied: [untilMs], or, if an active stop has no
-/// price somewhere in (cursor, untilMs], the last tick before that gap (never
-/// below the cursor). A candle that ends after [untilMs] is no price either:
+/// How far events can be applied, never below the cursor: [untilMs], or, if an active stop has no
+/// price somewhere in (cursor, untilMs], the last tick before that gap. A candle that ends after [untilMs] is no price either:
 /// its low may lie in the future.
 ///
 /// Call it when [nextEvent] has returned null: a stop that has fired by then
 /// no longer needs prices.
 int coveredUntilMs(MarketSnapshot s, AccountState state,
     {required int untilMs}) {
-  if (untilMs <= state.cursorMs) return untilMs;
+  if (untilMs <= state.cursorMs) return state.cursorMs;
   final history = _PriceHistory(s);
   var limit = untilMs;
   while (true) {
@@ -185,10 +185,19 @@ class _Piece {
   const _Piece.ticks(this.lastMs, this.ticks) : candle = null;
   const _Piece.candle(this.lastMs, Candle this.candle) : ticks = null;
 
+  /// Prices inside an entered day that only its daily candle has.
+  const _Piece.unknown(this.lastMs)
+      : ticks = null,
+        candle = null;
+
   /// Time of its last tick.
   final int lastMs;
   final ({List<int> prices, int index, int stepMs})? ticks;
   final Candle? candle;
+
+  /// Whether it can be used up to [untilMs]. Ticks can be cut there; anything
+  /// else has to end by then.
+  bool fits(int untilMs) => ticks != null || lastMs <= untilMs;
 }
 
 /// Reads each moment from the finest source that has it: ticks, hourly
@@ -267,7 +276,18 @@ class _PriceHistory {
       final day = _day(id, t);
       if (day != null && !_dayIsFine(id, t)) return day;
     }
-    return _ticks(id, t) ?? _hour(id, t) ?? _day(id, t);
+    final fine = _ticks(id, t) ?? _hour(id, t);
+    if (fine != null) return fine;
+    final day = _day(id, t);
+    if (day == null) return null;
+    // Entered in the middle, the daily candle only tells its close. Finer
+    // prices later that day say more, so the stretch before them is given up.
+    for (var h = t - t % hourMs + hourMs; h <= day.lastMs; h += hourMs) {
+      if (_ticks(id, h) != null || _hour(id, h) != null) {
+        return _Piece.unknown(h - _tickMs);
+      }
+    }
+    return day;
   }
 
   /// Last tick up to [untilMs] such that [order] has every price until then.
@@ -275,7 +295,7 @@ class _PriceHistory {
     var t = _nextTick(max(cursorMs, order.createdMs));
     while (t <= untilMs) {
       final piece = _pieceAt(order.instrumentId, t);
-      if (piece == null || (piece.candle != null && piece.lastMs > untilMs)) {
+      if (piece == null || !piece.fits(untilMs)) {
         return t - _tickMs;
       }
       t = piece.lastMs + _tickMs;
@@ -298,14 +318,15 @@ class _PriceHistory {
     t = max(t, MarketPlayback.marketDayStart(after.timeMs));
     while (t <= neededMs) {
       final piece = _pieceAt(id, t);
-      if (piece == null || (piece.candle != null && piece.lastMs > untilMs)) {
+      if (piece == null || !piece.fits(untilMs)) {
         return (hit: null, gap: true);
       }
-      final hit = piece.candle != null
-          ? _candleHit(order, piece.candle!, piece.lastMs,
-              whole: t == piece.candle!.tMs)
-          : _tickHit(
-              order, piece.ticks!, t, min(piece.lastMs, untilMs), after);
+      final _Piece(:ticks, :candle, :lastMs) = piece;
+      final hit = ticks != null
+          ? _tickHit(order, ticks, t, min(lastMs, untilMs), after)
+          : candle != null
+              ? _candleHit(order, candle, lastMs, whole: t == candle.tMs)
+              : null;
       if (hit != null && hit.key.compareTo(after) > 0) {
         return (hit: hit, gap: false);
       }
