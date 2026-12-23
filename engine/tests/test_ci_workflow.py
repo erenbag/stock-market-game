@@ -70,9 +70,16 @@ def test_generated_drift_code_and_schema_dump_checked():
     dump = runs.index(
         "dart run drift_dev schema dump lib/data/ledger/ledger_database.dart drift_schemas/"
     )
-    diff = runs.index("git add -N lib/data/ledger drift_schemas && git diff --exit-code")
-    assert runs.index("flutter pub get") < build < dump < diff < runs.index("flutter analyze")
-    assert all(steps[i]["working-directory"] == "app" for i in (build, dump, diff))
+    helpers = runs.index(
+        "dart run drift_dev schema generate drift_schemas/ test/generated/ledger_schemas/"
+    )
+    diff = runs.index(
+        "git add -N lib/data/ledger drift_schemas test/generated && git diff --exit-code"
+    )
+    assert (
+        runs.index("flutter pub get") < build < dump < helpers < diff < runs.index("flutter analyze")
+    )
+    assert all(steps[i]["working-directory"] == "app" for i in (build, dump, helpers, diff))
 
 
 def test_golden_test_runs_on_windows():
@@ -89,3 +96,15 @@ def test_engine_suite_runs_in_parallel_with_the_coverage_gate():
     suite = next(r for r in runs if r.startswith("pytest engine/tests scripts/tests"))
     assert "-n auto --dist loadfile" in suite
     assert "--cov-fail-under=96" in suite
+
+
+def test_app_tests_run_with_the_coverage_gate():
+    steps = _steps("app")
+    runs = [s.get("run", "") for s in steps]
+    tests = runs.index("flutter test --coverage")
+    gate = runs.index("python scripts/check_dart_coverage.py")
+    assert runs.index("flutter analyze") < tests < gate
+    assert steps[tests]["working-directory"] == "app"
+    assert "working-directory" not in steps[gate]
+    # a second, plain run would only cost time
+    assert "flutter test" not in runs

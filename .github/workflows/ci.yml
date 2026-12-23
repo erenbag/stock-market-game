@@ -72,10 +72,13 @@ jobs:
         working-directory: app
       - run: dart run drift_dev schema dump lib/data/ledger/ledger_database.dart drift_schemas/
         working-directory: app
-      - name: Check generated drift code and the schema dump are committed and current
-        run: git add -N lib/data/ledger drift_schemas && git diff --exit-code
+      - run: dart run drift_dev schema generate drift_schemas/ test/generated/ledger_schemas/
+        working-directory: app
+      - name: Check generated drift code, the schema dump and its test helpers are committed and current
+        run: git add -N lib/data/ledger drift_schemas test/generated && git diff --exit-code
         working-directory: app
       - run: flutter analyze
         working-directory: app
-      - run: flutter test
+      - run: flutter test --coverage
         working-directory: app
+      - run: python scripts/check_dart_coverage.py
