@@ -269,6 +269,16 @@ void main() {
           ['1798336790000 stop 1 3950']);
     });
 
+    test('a close exactly at the trigger fires in the hour of the order', () {
+      const t = d0 - 5 * day + 4 * hour;
+      const created = t + 1800 * sec;
+      List<String> closeAt(int c) => run(
+          market(hours: [candle(t, 4100, 4200, 3900, c)]), created - sec,
+          created: created);
+      expect(closeAt(4000), ['1798336790000 stop 1 4000']);
+      expect(closeAt(4001), isEmpty);
+    });
+
     test('in the hour and the day of the cursor only the close counts', () {
       const h = d0 - 5 * day + 4 * hour;
       const d = d0 - 41 * day;

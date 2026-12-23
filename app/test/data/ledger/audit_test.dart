@@ -333,6 +333,12 @@ UPDATE trades SET commission_kurus = 9223372036854775807 WHERE id = 1''');
 ${trade(4, 'buy', 'F1', 1, 1000, commission: 1, balance: 9963041)}
 UPDATE positions SET qty = 33333334, cost_basis_kurus = 11011 WHERE instrument_id = 'F1\'''');
     });
+    test('a mixed instrument whose row has the kind of the last trade',
+        () async {
+      await finds(['A-13'], '''
+${trade(4, 'buy', 'F1', 1, 1000, commission: 1, balance: 9963041)}
+UPDATE positions SET instrument_kind = 'stock', qty = 33333334, cost_basis_kurus = 11011 WHERE instrument_id = 'F1\'''');
+    });
     test('a sold-out instrument without a row', () async {
       await finds(['A-13'], '''
 ${trade(4, 'buy', 'C2', 5, 1000, commission: 5, balance: 9959037)}

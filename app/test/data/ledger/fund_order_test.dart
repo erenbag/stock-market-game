@@ -140,6 +140,16 @@ void main() {
     expect(await desk.buy(1), rejectedWith(TradeError.insufficientCash));
   });
 
+  test('a buy for all the cash is filled and leaves 0', () async {
+    // 9 990 010 + 9 990 is everything.
+    expect(await desk.buyFund(9990010), isA<OrderQueued>());
+    final result = await desk.catchUp(nav1);
+    expect(result.events.map(describeApplied),
+        ['32400 fund 1 filled: buy 97463512195 for 9990010']);
+    expect(await desk.orders('fund_orders'), [('filled', nav1)]);
+    expect(await desk.cash(), 0);
+  });
+
   test('zero and negative amounts or units are invalidQty', () async {
     for (final n in [0, -1]) {
       expect(await desk.buyFund(n), rejectedWith(TradeError.invalidQty));

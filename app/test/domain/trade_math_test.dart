@@ -234,6 +234,9 @@ void main() {
     expect(averageCostKurus(42142, 10), 4214);
     expect(averageCostKurus(42145, 10), 4215);
     expect(averageCostE4(10010, 97560975), 10260);
+    // 0.02 TL for 3 units is 0.006666... each; 0.01 TL for 8 is 0.00125.
+    expect(averageCostE4(2, 3000000), 67);
+    expect(averageCostE4(1, 8000000), 13);
     expect(averageCostE4(0, 5), 0);
   });
 }
