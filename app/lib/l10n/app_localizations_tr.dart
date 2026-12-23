@@ -462,6 +462,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu kadar az pay satılamaz. Daha çok pay yaz.';
 
   @override
+  String fundErrorAllTooSmall(String units) {
+    return 'Satabileceğin $units pay, şimdiki fiyattan satılamayacak kadar az.';
+  }
+
+  @override
+  String fundErrorNoPrice(String time) {
+    return 'Bu fonun şu an fiyatı yok. Sonraki fiyat: $time. Emrini ondan sonra verebilirsin.';
+  }
+
+  @override
   String get stockNotFound => 'Hisse bulunamadı';
 
   @override

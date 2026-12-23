@@ -839,6 +839,18 @@ abstract class AppLocalizations {
   /// **'Bu kadar az pay satılamaz. Daha çok pay yaz.'**
   String get fundErrorSaleTooSmall;
 
+  /// No description provided for @fundErrorAllTooSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satabileceğin {units} pay, şimdiki fiyattan satılamayacak kadar az.'**
+  String fundErrorAllTooSmall(String units);
+
+  /// No description provided for @fundErrorNoPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu fonun şu an fiyatı yok. Sonraki fiyat: {time}. Emrini ondan sonra verebilirsin.'**
+  String fundErrorNoPrice(String time);
+
   /// No description provided for @stockNotFound.
   ///
   /// In tr, this message translates to:

@@ -479,6 +479,80 @@ void main() {
     });
   });
 
+  group('the sheet explains', () {
+    const note = 'Kalan pay satılamayacak kadar az olurdu. '
+        'Bu yüzden 97,560975 payın tamamı satılacak.';
+
+    test('a full sale, in sight above the keyboard', height: 640,
+        (tester, app) async {
+      await app.holdFund();
+      await app.openFund();
+      await app.openSheet('SAT');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await _enter(tester, '97,5609');
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(find.text(note));
+      expect(rect.bottom, lessThan(tester.getRect(_confirm).top));
+      expect(find.text(note).hitTestable(), findsOneWidget);
+    });
+
+    tradingTest('and with large text before the amounts', market: fundMarket,
+        textScale: 2, (tester, app) async {
+      await app.holdFund();
+      await app.openFund();
+      await app.openSheet('SAT');
+      await _enter(tester, '97,5609');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text(note)).bottom,
+          lessThan(tester.getRect(find.text('Yaklaşık tutar')).top));
+    });
+
+    test('cash that another order has set aside', (tester, app) async {
+      await app.openFund('KMBR');
+      await app.openSheet('AL');
+      expect(find.text('Fon emrine ayrılan nakit'), findsNothing);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      await app.orderFund(amountKurus: 5000000); // DNGE
+      await app.openSheet('AL');
+      expect(find.text('Fon emrine ayrılan nakit'), findsOneWidget);
+      expect(_inSheet(find.text('₺50.050,00')), findsOneWidget);
+    });
+
+    tradingTest('a fund without a price: when it comes',
+        market: () => fundMarket(tkfnIsNew: true), (tester, app) async {
+      await app.openFund('TKFN');
+      await app.openSheet('AL');
+      const reason = 'Bu fonun şu an fiyatı yok. Sonraki fiyat: '
+          '2 Oca Cmt 00.00. Emrini ondan sonra verebilirsin.';
+      expect(find.text(reason), findsOneWidget);
+      expect(find.textContaining('günlük fiyatla gerçekleşir'), findsNothing);
+      expect(_enabled(tester, _confirm), isFalse);
+      await _enter(tester, '1,2,3');
+      expect(find.text(reason), findsOneWidget);
+      await _enter(tester, '100');
+      await app.jumpTo(nav1);
+      expect(find.text(reason), findsNothing);
+      expect(find.text(_navAfterThat), findsOneWidget);
+      expect(_enabled(tester, _confirm), isTrue);
+    });
+
+    test('that what is left is too little, not to enter more',
+        (tester, app) async {
+      await app.holdFund();
+      await app.orderFund(units: 97560974);
+      await app.openFund();
+      await app.openSheet('SAT');
+      expect(_text(tester), '0,000001');
+      expect(
+          find.text('Satabileceğin 0,000001 pay, şimdiki fiyattan '
+              'satılamayacak kadar az.'),
+          findsOneWidget);
+      expect(find.textContaining('Daha çok pay yaz'), findsNothing);
+      expect(_enabled(tester, _confirm), isFalse);
+    });
+  });
+
   group('order', () {
     test('a double tap is one order', (tester, app) async {
       await app.openFund();

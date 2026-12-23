@@ -466,6 +466,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'This is too little to sell. Enter more units.';
 
   @override
+  String fundErrorAllTooSmall(String units) {
+    return 'The $units units you can sell are too few to sell at the current price.';
+  }
+
+  @override
+  String fundErrorNoPrice(String time) {
+    return 'This fund has no price right now. Next price: $time. You can place your order after that.';
+  }
+
+  @override
   String get stockNotFound => 'Stock not found';
 
   @override

@@ -69,8 +69,8 @@ MarketSnapshot tradingMarket({int hours = 4, Map<int, int> c1 = const {}}) {
 
 /// The seven funds from [noon] to midnight of the next day. DNGE has had NAVs of
 /// 1.0228 and 1.0250; [nextDnge] is published at [nav1], 1.0600 a day later.
-/// TKFN has its first NAV.
-MarketSnapshot fundMarket({int nextDnge = 10250}) {
+/// TKFN has its first NAV, or gets it at [nav1] when it [tkfnIsNew].
+MarketSnapshot fundMarket({int nextDnge = 10250, bool tkfnIsNew = false}) {
   final base = tradingMarket(hours: 36);
   const nav0 = nav1 - 86400000;
   List<(int, int)> navs(int before, int now) =>
@@ -96,7 +96,7 @@ MarketSnapshot fundMarket({int nextDnge = 10250}) {
     candles1d: base.candles1d,
     news: base.news,
     funds: FundNav({
-      'TKFN': const [(nav0, 11820), (nav1, 99999)],
+      'TKFN': [if (!tkfnIsNew) (nav0, 11820), (nav1, 99999)],
       'ENFN': navs(9697, 9615),
       'GDFN': navs(10281, 10312),
       'ULFN': navs(9904, 9904),

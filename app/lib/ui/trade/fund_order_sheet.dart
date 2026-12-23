@@ -50,7 +50,7 @@ class _Quote {
     required MarketController market,
     required AccountController controller,
     required this.account,
-    required String fundId,
+    required this.fundId,
     required TradeSide side,
     required String text,
     required String locale,
@@ -76,6 +76,7 @@ class _Quote {
 
   final int nowMs;
   final AccountState? account;
+  final String fundId;
   late final int? nav;
   late final TradeBlock? block;
   late final FundOrderPreview preview;
@@ -85,6 +86,17 @@ class _Quote {
   late final TradeError? error;
 
   bool get canSubmit => block == null && error == null && account != null;
+
+  bool get hasNav => (nav ?? 0) > 0;
+
+  /// Micro-units that no other sale has taken.
+  int get availableUnits => account?.availableUnits(fundId) ?? 0;
+
+  /// All units that could be sold are together worth 0 kurus.
+  bool get isWorthless =>
+      hasNav &&
+      availableUnits > 0 &&
+      fundGrossKurus(availableUnits, nav!) == 0;
 }
 
 class _FundOrderSheet extends StatefulWidget {
@@ -144,7 +156,8 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
   bool couldSubmit(MarketController market, AccountController controller) =>
       _quote(market, controller).canSubmit;
 
-  Future<void> _submit(FundOrderPreview preview, int availableUnits) {
+  Future<void> _submit(_Quote quote) {
+    final preview = quote.preview;
     final l10n = AppLocalizations.of(context)!;
     final locale = _locale;
     final dayTime = localDayTime(context);
@@ -161,30 +174,36 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
       doneText: (result) => result is OrderQueued
           ? _queuedText(l10n, locale, dayTime, result.order)
           : null,
-      refusalText: (error) =>
-          _errorText(l10n, locale, error, availableUnits),
+      refusalText: (error) => _errorText(l10n, locale, error, quote),
     );
   }
 
   String _errorText(AppLocalizations l10n, String locale, TradeError error,
-          int availableUnits) =>
+          _Quote quote) =>
       switch (error) {
         TradeError.insufficientQty =>
-          l10n.fundErrorUnits(formatUnits(availableUnits, locale)),
+          l10n.fundErrorUnits(formatUnits(quote.availableUnits, locale)),
+        TradeError.amountTooSmall when !_isBuy && quote.isWorthless =>
+          l10n.fundErrorAllTooSmall(formatUnits(quote.availableUnits, locale)),
         TradeError.amountTooSmall when !_isBuy => l10n.fundErrorSaleTooSmall,
         _ => tradeErrorText(l10n, error),
       };
 
-  String? _reason(
-      AppLocalizations l10n, String locale, _Quote quote, int availableUnits) {
+  String? _reason(AppLocalizations l10n, String locale, _Quote quote) {
+    if (quote.block == null && !quote.hasNav) {
+      return l10n.fundErrorNoPrice(_nextNavTime(quote));
+    }
     if (quote.block == null && quote.isMalformed) {
       return _isBuy
           ? l10n.fundAmountFormat(formatKurus(100050, locale, grouped: false))
           : l10n.fundUnitsFormat(formatUnits(12345678, locale));
     }
     return closedOrRefusedText(l10n, quote.block, quote.error ?? refusal,
-        (error) => _errorText(l10n, locale, error, availableUnits));
+        (error) => _errorText(l10n, locale, error, quote));
   }
+
+  String _nextNavTime(_Quote quote) =>
+      localDayTime(context)(MarketPlayback.nextNavMs(quote.nowMs));
 
   @override
   Widget build(BuildContext context) {
@@ -205,10 +224,22 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
     final _Quote(:account, :nav, :block, :preview) = quote;
     final fundId = widget.fund.id;
     final held = account?.position(fundId)?.qty ?? 0;
-    final available = account?.availableUnits(fundId) ?? 0;
+    final available = quote.availableUnits;
+    final reserved = account?.reservedKurus ?? 0;
     final largeText = isLargeText(context);
-    final reason = _reason(l10n, locale, quote, available);
     final units = preview.units;
+    final reason = _reason(l10n, locale, quote);
+    // They stay in sight, unless the text is so large that they would fill the
+    // space above the keyboard together with the button.
+    final notices = [
+      if (block == null && preview.roundedToAll && units != null)
+        Semantics(
+          liveRegion: true,
+          child: Text(l10n.fundRoundedToAll(formatUnits(units, locale)),
+              style: AppText.body),
+        ),
+      if (reason != null) ReasonBox(reason),
+    ];
 
     return SheetFrame(
       title: _isBuy
@@ -243,7 +274,8 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
             ? _quickAmounts(l10n, locale, account, largeText)
             : _sellAll(l10n, locale, available),
         const SizedBox(height: 12),
-        if (reason != null && largeText) ReasonBox(reason),
+        if (largeText)
+          for (final notice in notices) ...[notice, const SizedBox(height: 8)],
         if (block == null) ...[
           if (!_isBuy) ...[
             if (available != held)
@@ -260,31 +292,21 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
           if (_isBuy)
             AmountRow(l10n.fundApproxUnits,
                 units == null ? '—' : formatUnitsShort(units, locale)),
-          if (preview.roundedToAll && units != null) ...[
-            const SizedBox(height: 4),
-            Semantics(
-              liveRegion: true,
-              child: Text(l10n.fundRoundedToAll(formatUnits(units, locale)),
-                  style: AppText.body),
-            ),
+          if (reserved > 0) AmountRow(l10n.tradeReserved, money(reserved)),
+          if (quote.hasNav) ...[
+            const SizedBox(height: 8),
+            Text(l10n.fundNextPrice(_nextNavTime(quote)),
+                style: AppText.caption),
           ],
-          const SizedBox(height: 8),
-          Text(
-            l10n.fundNextPrice(
-                localDayTime(context)(MarketPlayback.nextNavMs(quote.nowMs))),
-            style: AppText.caption,
-          ),
         ],
       ],
       footer: [
-        if (reason != null && !largeText) ...[
-          ReasonBox(reason),
-          const SizedBox(height: 12),
-        ],
+        if (!largeText)
+          for (final notice in notices) ...[notice, const SizedBox(height: 12)],
         FilledButton(
           key: const ValueKey('fund-confirm'),
           onPressed: !busy && quote.canSubmit
-              ? () => _submit(preview, available)
+              ? () => _submit(quote)
               : null,
           style: tradeButtonStyle(widget.side),
           child: Text(_isBuy ? l10n.fundBuyOrder : l10n.fundSellOrder,
