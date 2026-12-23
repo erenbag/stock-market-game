@@ -7,7 +7,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 ## [Unreleased]
 
 ### Added
-- App: a schema migration of the ledger first writes a checked backup next to the file and does not start without it (#37). There is only schema v1 so far, so no migration runs yet.
+- App: a schema migration of the ledger first writes a checked backup next to the file and does not start without it (#37). There is only schema v1 so far, so no migration runs yet. A backup whose ledger is gone is kept under another name and never deleted.
 - Tests: the ledger survives a writer process killed at 20 moments and 1,000 random operations with injected failures (#37). CI checks the line coverage of `lib/domain/` (96%) and `lib/data/ledger/` (95%) with `scripts/check_dart_coverage.py`.
 - App: stop-loss orders, fund orders filled at the next NAV, and their cancellation (#33, #34); dividends, fund fills and stop-losses that came due while the app was closed are applied in time order in one transaction (#35). No screen uses them yet.
 - App: buying and selling a stock as one atomic ledger transaction, with rejections returned as codes; repeated orders apply once and selling a whole holding cancels its stop order (#31). No screen uses it yet.

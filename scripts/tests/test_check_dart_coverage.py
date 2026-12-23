@@ -123,7 +123,10 @@ def test_a_source_file_that_no_test_loads_is_an_error(tmp_path, capsys):
         sources=(DOMAIN, LEDGER, "lib/data/ledger/forgotten.dart"),
     )
     assert run(app) == 2
-    assert "lib/data/ledger/forgotten.dart" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "lib/data/ledger/forgotten.dart" in err
+    # lcov also leaves out a loaded file that only declares things
+    assert "no executable lines" in err
 
 
 def test_a_damaged_report_is_an_error(tmp_path, capsys):

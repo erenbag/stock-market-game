@@ -275,10 +275,47 @@ void main() {
     expect(extraFiles(), isEmpty);
   });
 
-  test('a new empty ledger does not remove the backup of a lost one', () async {
-    backup.writeAsStringSync('the only copy');
-    await temp.open(audit: false);
-    expect(extraFiles(), ['ledger.sqlite.backup-v1']);
+  group('the backup of a lost ledger', () {
+    File lost(String suffix) => File('${temp.file.path}.lost-$suffix');
+
+    test('survives the new ledger, however often that is opened', () async {
+      backup.writeAsStringSync('the only copy');
+      for (var visit = 1; visit <= 3; visit++) {
+        await (await temp.open(audit: false)).closeNow();
+        expect(extraFiles(), ['ledger.sqlite.lost-v1'], reason: '$visit');
+        expect(lost('v1').readAsStringSync(), 'the only copy');
+      }
+    });
+
+    test('never replaces an earlier one', () async {
+      for (final copy in ['first', 'second', 'third']) {
+        backup.writeAsStringSync(copy);
+        await (await temp.open(audit: false)).closeNow();
+        temp.file.deleteSync();
+      }
+      expect(extraFiles(), [
+        'ledger.sqlite.lost-v1',
+        'ledger.sqlite.lost-v1-2',
+        'ledger.sqlite.lost-v1-3',
+      ]);
+      expect(lost('v1').readAsStringSync(), 'first');
+      expect(lost('v1-2').readAsStringSync(), 'second');
+      expect(lost('v1-3').readAsStringSync(), 'third');
+    });
+
+    test('is kept if the app dies before the new ledger is complete', () async {
+      backup.writeAsStringSync('the only copy');
+      temp.file.createSync();
+      await (await temp.open(audit: false)).closeNow();
+      await (await temp.open(audit: false)).closeNow();
+      expect(lost('v1').readAsStringSync(), 'the only copy');
+    });
+
+    test('a half-written one is not kept', () async {
+      File('${backup.path}.tmp').writeAsStringSync('half');
+      await temp.open(audit: false);
+      expect(extraFiles(), isEmpty);
+    });
   });
 
   test('meta and file must agree before a migration', () async {

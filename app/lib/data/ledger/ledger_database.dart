@@ -83,8 +83,9 @@ class LedgerDatabase extends _$LedgerDatabase {
   ///
   /// Throws [LedgerTooNew] or [LedgerVersionMismatch], and SQLite's own errors
   /// for an unreadable file. A migration first writes a backup next to [file]
-  /// and does not start without it; a successful open removes it. A file that
-  /// cannot be opened is never deleted or reset.
+  /// and does not start without it; a successful open removes it. If [file] is
+  /// new, a backup next to it is of a lost ledger and is kept under another
+  /// name. A file that cannot be opened is never deleted or reset.
   static Future<LedgerDatabase> open(File file) =>
       openWith(file, LedgerDatabase.new);
 
@@ -97,8 +98,7 @@ class LedgerDatabase extends _$LedgerDatabase {
     try {
       // drift opens lazily; the first query runs the version check.
       await db.customSelect('SELECT 1').get();
-      // A backup next to a file that was just created is of a lost ledger.
-      if (!db._wasCreated) await deleteLedgerBackups(file);
+      await deleteLedgerBackups(file);
       return db;
     } catch (error, stackTrace) {
       await db.close();
@@ -113,10 +113,13 @@ class LedgerDatabase extends _$LedgerDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         // One transaction, version number included: a process killed here
         // leaves an empty file, not half a schema that can never be opened.
-        onCreate: (m) => transaction(() async {
-          await m.createAll();
-          await customStatement('PRAGMA user_version = $schemaVersion');
-        }),
+        onCreate: (m) async {
+          await keepLostLedgerBackups(this);
+          await transaction(() async {
+            await m.createAll();
+            await customStatement('PRAGMA user_version = $schemaVersion');
+          });
+        },
         // drift calls this for any other version, newer ones included. It must
         // throw before anything writes to the file, and `journal_mode` does:
         // that is why the settings are not in the executor's `setup`.
@@ -132,7 +135,6 @@ class LedgerDatabase extends _$LedgerDatabase {
           });
         },
         beforeOpen: (details) async {
-          _wasCreated = details.wasCreated;
           await _checkMetaVersion(schemaVersion);
           await _configureConnection();
         },
@@ -143,8 +145,6 @@ class LedgerDatabase extends _$LedgerDatabase {
   @protected
   Future<void> migrateSchema(Migrator m, int from, int to) async =>
       throw StateError('no migration from schema version $from');
-
-  var _wasCreated = false;
 
   String? _journalMode;
 

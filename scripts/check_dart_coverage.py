@@ -54,7 +54,7 @@ def covered(files, app, prefix):
     sources = {path.relative_to(app).as_posix() for path in (app / prefix).rglob("*.dart")}
     unloaded = sorted(s for s in sources - counted.keys() if not s.endswith(GENERATED))
     if unloaded:
-        raise ReportError(f"no test loads {', '.join(unloaded)}")
+        raise ReportError(f"no test loads these files, or they have no executable lines: {', '.join(unloaded)}")
     return sum(hits > 0 for lines in counted.values() for hits in lines.values()), total
 
 

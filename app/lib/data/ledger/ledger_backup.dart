@@ -17,11 +17,8 @@ import 'package:path/path.dart' as p;
 ///
 /// Throws if any of this fails; the migration must not start then.
 Future<void> writeLedgerBackup(DatabaseConnectionUser db, int version) async {
-  final main = await db
-      .customSelect("SELECT file FROM pragma_database_list WHERE name = 'main'")
-      .getSingle();
-  final path = main.read<String?>('file') ?? '';
-  if (path.isEmpty) return;
+  final path = await _pathOf(db);
+  if (path == null) return;
 
   final backup = '$path$_suffix$version';
   final partial = File('$backup$_partialSuffix');
@@ -38,6 +35,8 @@ Future<void> writeLedgerBackup(DatabaseConnectionUser db, int version) async {
     } finally {
       await handle.close();
     }
+    // Dart cannot sync a directory: a power loss may undo this rename, but the
+    // complete copy is then still there under its first name.
     await partial.rename(backup);
   } catch (_) {
     // It may be what filled the disk.
@@ -46,12 +45,32 @@ Future<void> writeLedgerBackup(DatabaseConnectionUser db, int version) async {
   }
 }
 
+/// Renames the backups next to the open ledger to `.lost-v<version>`, which
+/// [deleteLedgerBackups] leaves alone. Call it while a new ledger is created: a
+/// backup that is there already is of a ledger that was lost.
+///
+/// An earlier file is never replaced. Throws if a backup cannot be renamed; the
+/// new ledger must not be created then, or the next open would delete it.
+Future<void> keepLostLedgerBackups(DatabaseConnectionUser db) async {
+  final path = await _pathOf(db);
+  if (path == null) return;
+  final names = _backupNames(path);
+  for (final entry in await File(path).parent.list().toList()) {
+    final version = names.firstMatch(p.basename(entry.path));
+    if (entry is! File || version == null || version[2] != null) continue;
+    final lost = '$path$_lostSuffix${version[1]}';
+    var name = lost;
+    for (var n = 2; await _exists(name); n++) {
+      name = '$lost-$n';
+    }
+    await entry.rename(name);
+  }
+}
+
 /// Removes every backup of [ledger]. Call it only after that opened
 /// successfully. One that cannot be removed now is removed next time.
 Future<void> deleteLedgerBackups(File ledger) async {
-  final names = RegExp('^${RegExp.escape(p.basename(ledger.path) + _suffix)}'
-      r'\d+'
-      '(${RegExp.escape(_partialSuffix)})?\$');
+  final names = _backupNames(ledger.path);
   try {
     await for (final entry in ledger.parent.list()) {
       if (entry is File && names.hasMatch(p.basename(entry.path))) {
@@ -65,6 +84,25 @@ Future<void> deleteLedgerBackups(File ledger) async {
 
 const _suffix = '.backup-v';
 const _partialSuffix = '.tmp';
+const _lostSuffix = '.lost-v';
+
+/// Group 1 is the version, group 2 is there for a half-written copy.
+RegExp _backupNames(String ledgerPath) =>
+    RegExp('^${RegExp.escape(p.basename(ledgerPath) + _suffix)}'
+        r'(\d+)'
+        '(${RegExp.escape(_partialSuffix)})?\$');
+
+/// The file of the open ledger, null for an in-memory database.
+Future<String?> _pathOf(DatabaseConnectionUser db) async {
+  final main = await db
+      .customSelect("SELECT file FROM pragma_database_list WHERE name = 'main'")
+      .getSingle();
+  final path = main.read<String?>('file') ?? '';
+  return path.isEmpty ? null : path;
+}
+
+Future<bool> _exists(String path) async =>
+    await FileSystemEntity.type(path) != FileSystemEntityType.notFound;
 
 Future<void> _check(DatabaseConnectionUser db, String path, int version) async {
   await db.customStatement('ATTACH ? AS backup', [path]);

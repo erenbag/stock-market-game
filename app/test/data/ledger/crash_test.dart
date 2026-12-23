@@ -36,18 +36,33 @@ const _moments = [
   (6, 'wrote 6', 0),
 ];
 
+/// Starts a process that does not outlive the test. Its teardown runs before
+/// that of a directory made earlier, which cannot be deleted while in use.
+Future<Process> _start(String executable, List<String> arguments) async {
+  final process = await Process.start(executable, arguments);
+  addTearDown(() async {
+    process.kill(ProcessSignal.sigkill); // does nothing if it has ended
+    await process.exitCode;
+  });
+  return process;
+}
+
 /// Compiles the writer for this machine. `dart build cli` also runs the build
 /// hook of `sqlite3`, so the executable has the same SQLite as the tests.
 Future<String> _buildWriter(Directory out) async {
   final sdk = p.join(
       Platform.environment['FLUTTER_ROOT']!, 'bin', 'cache', 'dart-sdk');
   final exe = Platform.isWindows ? '.exe' : '';
-  final result = await Process.run(p.join(sdk, 'bin', 'dart$exe'), [
+  final build = await _start(p.join(sdk, 'bin', 'dart$exe'), [
     'build', 'cli', //
     '--target', 'test/support/crash_writer.dart',
     '--output', out.path,
   ]);
-  expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  final output = await Future.wait([
+    build.stdout.transform(utf8.decoder).join(),
+    build.stderr.transform(utf8.decoder).join(),
+  ]);
+  expect(await build.exitCode, 0, reason: output.join('\n'));
   return p.join(out.path, 'bundle', 'bin', 'crash_writer$exe');
 }
 
@@ -67,11 +82,7 @@ void main() {
     var whileCommitting = 0;
     for (final (round, (order, text, delayUs)) in _moments.indexed) {
       final why = 'round $round: $text of order $order';
-      final process = await Process.start(writer, [temp.file.path, 'r$round']);
-      var running = true;
-      addTearDown(() {
-        if (running) process.kill(ProcessSignal.sigkill);
-      });
+      final process = await _start(writer, [temp.file.path, 'r$round']);
       final errors = process.stderr.transform(utf8.decoder).join();
       final lines = <String>[];
       var killed = false;
@@ -92,7 +103,6 @@ void main() {
         killed = process.kill(ProcessSignal.sigkill);
       }
       await process.exitCode;
-      running = false;
       expect(killed, isTrue, reason: '$why, ${await errors}');
       expect(lines, isNot(contains('finished')), reason: why);
 
