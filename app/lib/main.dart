@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'account_controller.dart';
 import 'app_scope.dart';
 import 'app_version.dart';
 import 'config/game_config.g.dart';
+import 'data/ledger/ledger_database.dart';
 import 'data/market_repository.dart';
 import 'data/server_clock.dart';
 import 'data/site_verifier.dart';
@@ -32,9 +36,18 @@ Future<void> main() async {
     userAgent: version.userAgent,
   );
   final controller = MarketController(source: repository);
-  runApp(StockGameApp(controller: controller));
+  // The one connection to the ledger, in the app's private directory.
+  final ledgerFile = File(p.join(supportDir.path, 'ledger.sqlite'));
+  final account = AccountController(
+    market: controller,
+    openLedger: () => LedgerDatabase.open(ledgerFile),
+  );
+  runApp(StockGameApp(controller: controller, account: account));
   // Not awaited: the first frame never waits for the network.
   unawaited(controller.start());
+  // Nor for the database (NFR-02).
+  unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized
+      .then((_) => account.start()));
 }
 
 class StockGameApp extends StatelessWidget {
@@ -42,16 +55,21 @@ class StockGameApp extends StatelessWidget {
     super.key,
     this.locale = const Locale('tr'),
     required this.controller,
+    this.account,
   });
 
   /// First release ships in Turkish; tests pass other locales.
   final Locale locale;
   final MarketController controller;
 
+  /// Null only in tests of screens without an account.
+  final AccountController? account;
+
   @override
   Widget build(BuildContext context) {
     return AppScope(
       controller: controller,
+      account: account,
       child: MaterialApp(
         title: GameConfig.gameName,
         theme: buildAppTheme(),

@@ -174,12 +174,15 @@ class LedgerDatabase extends _$LedgerDatabase {
     }
   }
 
+  /// Whether the ledger has its starting state.
+  Future<bool> isInitialized() async =>
+      (await customSelect('SELECT 1 FROM meta').get()).isNotEmpty;
+
   /// Writes the starting state at market time [marketMs], all of it or none.
   /// Does nothing if the ledger already has one.
   Future<void> ensureInitialized({required int marketMs}) {
     return transaction(() async {
-      final existing = await customSelect('SELECT 1 FROM meta').get();
-      if (existing.isNotEmpty) return;
+      if (await isInitialized()) return;
       const cash = GameConfig.startingCashKurus;
       await customStatement(
         'INSERT INTO meta (id, schema_version, install_id, created_ms, '

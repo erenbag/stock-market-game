@@ -1,0 +1,487 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import 'data/ledger/ledger_database.dart';
+import 'data/ledger/ledger_store.dart';
+import 'data/market_snapshot.dart';
+import 'domain/account.dart';
+import 'domain/catch_up_result.dart';
+import 'domain/market_events.dart';
+import 'domain/ticker.dart';
+import 'market_controller.dart';
+
+/// `clockBehind`: the server clock is before the last applied tick, which
+/// happens after a device clock that was ahead has been corrected.
+enum AccountStatus { loading, ready, clockBehind, storageError }
+
+/// Why trading is closed.
+enum TradeBlock {
+  /// Market data or the ledger is not there yet.
+  loading,
+
+  /// No server time has ever been seen; the device clock alone is not trusted.
+  clockUnsynced,
+
+  /// The ledger cannot be read or written. Nothing was deleted.
+  storage,
+
+  /// The ledger is from a newer version of the app, which has to be updated.
+  appOutdated,
+
+  clockBehind,
+
+  /// No published tick covers the time: the downloaded data has run out.
+  dataEnded,
+
+  /// A stock with an active stop-loss has no prices for a stretch of time in
+  /// which the order may have fired. Trading opens when they arrive.
+  pricesMissing,
+}
+
+/// Owns the player's ledger: opens it, applies what the market did and places
+/// orders (docs/veri-modeli.md sections 6 and 7).
+///
+/// Nothing touches the ledger before [MarketController.settled] and a server
+/// time has been seen. Everything that uses it runs in one queue, one action
+/// at a time, and reads the time and the market data when it starts.
+///
+/// No method throws. After a failure trading is closed and [account] keeps its
+/// last value. A failure to write the file is retried at every tick; any other
+/// one, which would only repeat, when the app is resumed, when new market data
+/// arrives and by [retry].
+class AccountController extends ChangeNotifier with WidgetsBindingObserver {
+  AccountController({
+    required MarketController market,
+    required Future<LedgerDatabase> Function() openLedger,
+  })  : _market = market, // ignore: prefer_initializing_formals
+        _openLedger = openLedger; // ignore: prefer_initializing_formals
+
+  /// Without events the cursor is written when it is this far behind.
+  static const int _cursorLagMs = 60000;
+
+  final MarketController _market;
+  final Future<LedgerDatabase> Function() _openLedger;
+
+  LedgerDatabase? _ledger;
+  AccountState? _account;
+  List<AppliedEvent> _events = const [];
+  _Failure? _failure;
+  bool _pricesMissing = false;
+
+  bool _started = false;
+  bool _disposed = false;
+  Ticker? _ticker;
+  MarketSnapshot? _seenSnapshot;
+  String? _lastReport;
+  (AccountStatus, TradeBlock?) _published =
+      (AccountStatus.loading, TradeBlock.loading);
+
+  /// Completes, never with an error, when everything queued so far is done.
+  Future<void> _tail = Future.value();
+
+  /// The sync that is queued but has not started, and what it is to do.
+  Future<void>? _queuedSync;
+  bool _flushCursor = false;
+  bool _reopen = false;
+
+  /// The account after the last applied event or order; null until the first
+  /// market data has been applied.
+  AccountState? get account => _account;
+
+  /// Every market event applied since the app started, oldest first, those
+  /// applied by an order included. It only grows: a screen that remembers how
+  /// many it has shown finds the new ones behind them.
+  List<AppliedEvent> get appliedEvents => _events;
+
+  AccountStatus get status {
+    if (_failure != null) return AccountStatus.storageError;
+    final account = _account;
+    if (account == null) return AccountStatus.loading;
+    return _market.nowMs() < account.cursorMs
+        ? AccountStatus.clockBehind
+        : AccountStatus.ready;
+  }
+
+  bool canTrade(int nowMs) => tradeBlock(nowMs) == null;
+
+  /// Why nothing can be traded at [nowMs], null if it can. Cheap enough for
+  /// every build.
+  ///
+  /// Events that have come due since the last tick do not close trading: the
+  /// next order applies them first.
+  TradeBlock? tradeBlock(int nowMs) {
+    final failure = _failure;
+    if (failure != null) return failure.block;
+    if (_market.settled && !_market.clockSynced) return TradeBlock.clockUnsynced;
+    final account = _account;
+    final playback = _market.playback;
+    if (account == null || playback == null) return TradeBlock.loading;
+    if (nowMs < account.cursorMs) return TradeBlock.clockBehind;
+    final tickMs = playback.coveringTickMs(nowMs);
+    if (tickMs == null) return TradeBlock.dataEnded;
+    if (tickMs < account.cursorMs) return TradeBlock.clockBehind;
+    return _pricesMissing ? TradeBlock.pricesMissing : null;
+  }
+
+  /// Starts following the market. Call it after the first frame: the ledger is
+  /// opened as soon as there is market data.
+  void start() {
+    if (_started || _disposed) return;
+    _started = true;
+    _seenSnapshot = _market.snapshot;
+    _market.addListener(_marketChanged);
+    WidgetsBinding.instance.addObserver(this);
+    _startTicker();
+    unawaited(_requestSync());
+  }
+
+  /// Tries again after a failure, with a new connection to the ledger.
+  Future<void> retry() => _requestSync(reopen: true);
+
+  /// The orders and cancellations of [LedgerStore], at the time and with the
+  /// market data of the moment they start. Any failure to use the ledger is
+  /// [TradeError.storage]; before there is an account the result is
+  /// [TradeError.eventsPending]. Listeners are notified before the result
+  /// arrives.
+  Future<OrderResult> tradeStock({
+    required String clientOrderId,
+    required String companyId,
+    required TradeSide side,
+    required int qty,
+  }) =>
+      _order((store, snapshot, nowMs) => store.tradeStock(
+          clientOrderId: clientOrderId,
+          companyId: companyId,
+          side: side,
+          qty: qty,
+          snapshot: snapshot,
+          nowMs: nowMs));
+
+  Future<OrderResult> placeStop({
+    required String clientOrderId,
+    required String companyId,
+    required int qty,
+    required int triggerKurus,
+  }) =>
+      _order((store, snapshot, nowMs) => store.placeStop(
+          clientOrderId: clientOrderId,
+          companyId: companyId,
+          qty: qty,
+          triggerKurus: triggerKurus,
+          snapshot: snapshot,
+          nowMs: nowMs));
+
+  Future<OrderResult> buyFund({
+    required String clientOrderId,
+    required String fundId,
+    required int amountKurus,
+  }) =>
+      _order((store, snapshot, nowMs) => store.placeFundOrder(
+          clientOrderId: clientOrderId,
+          fundId: fundId,
+          side: TradeSide.buy,
+          amountKurus: amountKurus,
+          snapshot: snapshot,
+          nowMs: nowMs));
+
+  /// [units] are micro-units.
+  Future<OrderResult> sellFund({
+    required String clientOrderId,
+    required String fundId,
+    required int units,
+  }) =>
+      _order((store, snapshot, nowMs) => store.placeFundOrder(
+          clientOrderId: clientOrderId,
+          fundId: fundId,
+          side: TradeSide.sell,
+          units: units,
+          snapshot: snapshot,
+          nowMs: nowMs));
+
+  Future<OrderResult> cancelStop(int id) => _order((store, snapshot, nowMs) =>
+      store.cancelStop(id: id, snapshot: snapshot, nowMs: nowMs));
+
+  Future<OrderResult> cancelFundOrder(int id) =>
+      _order((store, snapshot, nowMs) =>
+          store.cancelFundOrder(id: id, snapshot: snapshot, nowMs: nowMs));
+
+  /// Done when everything queued so far is done.
+  @visibleForTesting
+  Future<void> get idle => _tail;
+
+  /// What happens at every tick.
+  @visibleForTesting
+  void tick() => unawaited(_requestSync());
+
+  // --------------------------------------------------------------- triggers
+
+  void _marketChanged() {
+    final snapshot = _market.snapshot;
+    final isNew = !identical(snapshot, _seenSnapshot);
+    _seenSnapshot = snapshot;
+    unawaited(_requestSync(reopen: isNew));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _stopTicker();
+      unawaited(_requestSync(flushCursor: true));
+    } else if (state == AppLifecycleState.resumed) {
+      _startTicker();
+      unawaited(_requestSync(reopen: true));
+    }
+  }
+
+  void _startTicker() {
+    _ticker ??= Ticker(nowMs: _market.nowMs)
+      ..addListener(tick)
+      ..start();
+  }
+
+  void _stopTicker() {
+    _ticker?.dispose();
+    _ticker = null;
+  }
+
+  // ------------------------------------------------------------------ queue
+
+  /// Runs [action] when everything queued before it is done, failed or not.
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.then((_) {}, onError: _report);
+    return result;
+  }
+
+  /// Queues a sync, or adds to one that has not started. [reopen] matters only
+  /// after a failure.
+  Future<void> _requestSync({bool flushCursor = false, bool reopen = false}) {
+    _flushCursor |= flushCursor;
+    _reopen |= reopen;
+    return _queuedSync ??= _enqueue(_sync);
+  }
+
+  bool get _dataReady => !_disposed && _market.settled && _market.clockSynced;
+
+  Future<void> _sync() async {
+    final flushCursor = _flushCursor;
+    final reopen = _reopen;
+    _queuedSync = null;
+    _flushCursor = false;
+    _reopen = false;
+    final snapshot = _market.snapshot;
+    if (!_dataReady || snapshot == null) {
+      _publish(changed: false);
+      return;
+    }
+    final nowMs = _market.nowMs();
+
+    final failure = _failure;
+    if (failure != null) {
+      if (!failure.retryable && !reopen) return;
+      if (reopen) await _closeLedger();
+    } else if (!_isDue(snapshot, nowMs, flushCursor: flushCursor)) {
+      _publish(changed: false);
+      return;
+    }
+    final before = _account;
+    final eventsBefore = _events.length;
+    await _catchUp(snapshot, nowMs);
+    _publish(changed: _changedSince(before, eventsBefore));
+  }
+
+  Future<OrderResult> _order(
+      Future<OrderResult> Function(
+              LedgerStore store, MarketSnapshot snapshot, int nowMs)
+          place) {
+    return _enqueue(() async {
+      final snapshot = _market.snapshot;
+      if (_disposed) return const OrderRejected(TradeError.storage);
+      if (!_dataReady || snapshot == null) {
+        return const OrderRejected(TradeError.eventsPending);
+      }
+      if (_failure case final failure? when !failure.retryable) {
+        return const OrderRejected(TradeError.storage);
+      }
+      final nowMs = _market.nowMs();
+      final before = _account;
+      final eventsBefore = _events.length;
+      final result = await _catchUpAndPlace(place, snapshot, nowMs);
+      _publish(changed: _changedSince(before, eventsBefore));
+      return result;
+    });
+  }
+
+  /// The catch-up comes first and on its own, because the result of an order
+  /// does not tell which events it applied: its own catch-up, at the same time
+  /// and with the same data, then finds none.
+  Future<OrderResult> _catchUpAndPlace(
+      Future<OrderResult> Function(LedgerStore, MarketSnapshot, int) place,
+      MarketSnapshot snapshot,
+      int nowMs) async {
+    await _catchUp(snapshot, nowMs);
+    final ledger = _ledger;
+    if (_failure != null || ledger == null) {
+      return const OrderRejected(TradeError.storage);
+    }
+    if (_account == null) return const OrderRejected(TradeError.eventsPending);
+
+    final store = LedgerStore(ledger);
+    final OrderResult result;
+    try {
+      result = await place(store, snapshot, nowMs);
+    } on Object catch (e, st) {
+      _fail(e, st);
+      return const OrderRejected(TradeError.storage);
+    }
+    if (result is OrderRejected) {
+      if (result.error == TradeError.storage) {
+        _failure = const _Failure(TradeBlock.storage, retryable: true);
+      }
+      return result;
+    }
+    try {
+      _account = await store.load();
+    } on Object catch (e, st) {
+      // The order is in the ledger, whatever this says.
+      _fail(e, st);
+    }
+    return result;
+  }
+
+  // ----------------------------------------------------------------- ledger
+
+  /// Whether a catch-up at [nowMs] has something to write: an event, or a
+  /// cursor that lags. Looks at the loaded account only, not at the ledger.
+  bool _isDue(MarketSnapshot snapshot, int nowMs, {required bool flushCursor}) {
+    final account = _account;
+    if (account == null) return true;
+    try {
+      final targetMs = catchUpTarget(snapshot, nowMs);
+      if (targetMs == null || targetMs <= account.cursorMs) return false;
+      final event = nextEvent(snapshot, account,
+          after: EventKey.afterCursor(account.cursorMs), untilMs: targetMs);
+      if (event != null) return true;
+      final coveredMs = coveredUntilMs(snapshot, account, untilMs: targetMs);
+      _pricesMissing = coveredMs < targetMs;
+      return coveredMs - account.cursorMs >= (flushCursor ? 1 : _cursorLagMs);
+    } on Object {
+      // The catch-up meets the same error and handles it.
+      return true;
+    }
+  }
+
+  /// Opens the ledger if it is not open, gives a new one its starting state,
+  /// applies the events up to [nowMs] and loads the account. Sets or clears
+  /// [_failure].
+  ///
+  /// A new ledger stays empty, and [account] null, while no tick has been
+  /// published at [nowMs].
+  Future<void> _catchUp(MarketSnapshot snapshot, int nowMs) async {
+    try {
+      final ledger = _ledger ??= await _openLedger();
+      if (!await ledger.isInitialized()) {
+        final tickMs = catchUpTarget(snapshot, nowMs);
+        if (tickMs == null) {
+          _failure = null;
+          return;
+        }
+        await ledger.ensureInitialized(marketMs: tickMs);
+      }
+      final store = LedgerStore(ledger);
+      final result = await store.catchUp(snapshot, nowMs);
+      if (result.events.isNotEmpty) {
+        _events = List.unmodifiable([..._events, ...result.events]);
+      }
+      _pricesMissing = result.pending;
+      _account = await store.load();
+      _failure = null;
+      _lastReport = null;
+    } on Object catch (e, st) {
+      _fail(e, st);
+    }
+  }
+
+  void _fail(Object error, StackTrace stack) {
+    final cause = ledgerErrorCause(error);
+    final retryable = isLedgerStorageFailure(cause);
+    _failure = _Failure(
+        cause is LedgerTooNew ? TradeBlock.appOutdated : TradeBlock.storage,
+        retryable: retryable);
+    // Those two are states of the device, not errors of the app.
+    if (!retryable && cause is! LedgerTooNew) _report(cause, stack);
+  }
+
+  /// Once for a row of failures with the same message.
+  void _report(Object error, StackTrace stack) {
+    final text = '$error';
+    if (text == _lastReport) return;
+    _lastReport = text;
+    FlutterError.reportError(FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+      library: 'account controller',
+    ));
+  }
+
+  Future<void> _closeLedger() async {
+    final ledger = _ledger;
+    _ledger = null;
+    try {
+      await ledger?.close();
+    } on Object catch (e, st) {
+      _report(e, st);
+    }
+  }
+
+  // ---------------------------------------------------------- notifications
+
+  /// Whether listeners see another account than [before]. The cursor is not
+  /// part of that. An open order never changes, so its id is enough.
+  bool _changedSince(AccountState? before, int eventsBefore) {
+    if (_events.length != eventsBefore) return true;
+    final after = _account;
+    if (identical(before, after)) return false;
+    if (before == null || after == null) return true;
+    return before.cashKurus != after.cashKurus ||
+        !listEquals(before.positions, after.positions) ||
+        !listEquals([for (final s in before.activeStops) s.id],
+            [for (final s in after.activeStops) s.id]) ||
+        !listEquals([for (final f in before.pendingFundOrders) f.id],
+            [for (final f in after.pendingFundOrders) f.id]);
+  }
+
+  /// Notifies once if the account [changed], or [status] or [tradeBlock] did
+  /// since the last time.
+  void _publish({required bool changed}) {
+    if (_disposed) return;
+    final state = (status, tradeBlock(_market.nowMs()));
+    if (!changed && state == _published) return;
+    _published = state;
+    notifyListeners();
+  }
+
+  /// The running action finishes, those behind it do nothing, then the ledger
+  /// is closed.
+  @override
+  void dispose() {
+    if (_started) {
+      _market.removeListener(_marketChanged);
+      WidgetsBinding.instance.removeObserver(this);
+    }
+    _stopTicker();
+    _disposed = true;
+    unawaited(_enqueue(_closeLedger));
+    super.dispose();
+  }
+}
+
+class _Failure {
+  const _Failure(this.block, {required this.retryable});
+  final TradeBlock block;
+
+  /// Whether the same call may work at the next tick.
+  final bool retryable;
+}

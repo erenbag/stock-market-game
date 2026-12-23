@@ -39,6 +39,21 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   /// Server time (ms) of the last successful refresh; null before the first.
   int? get lastRefresh => _lastRefresh;
 
+  /// True once the first refresh attempt has finished and there is market data:
+  /// the refresh worked, or it failed and the cache is used. It stays true.
+  ///
+  /// The attempt is what matters, because it corrects the clock: until then
+  /// [nowMs] rests on the offset saved by an earlier run. After a failed one
+  /// (offline start) it still does. A device clock that was moved ahead since
+  /// then makes [nowMs] too late; the ledger's cursor then goes forward too
+  /// far, but never past the last published tick, and trading is closed as
+  /// `clockBehind` from the moment the clock is corrected until the real time
+  /// reaches the cursor.
+  bool get settled => _settled && _snapshot != null;
+
+  /// Whether a server time was seen, now or in an earlier run.
+  bool get clockSynced => _source.clock.synced;
+
   /// Server-estimated "now" in epoch ms.
   int nowMs() => _source.clock.nowMs();
 
