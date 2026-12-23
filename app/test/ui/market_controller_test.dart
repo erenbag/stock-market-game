@@ -7,8 +7,35 @@ import 'package:stockgame/market_controller.dart';
 
 import '../support/fake_market_source.dart';
 import '../support/fixture_snapshot.dart';
+import '../support/hand_snapshot.dart';
+import '../support/trading_desk.dart' show noon, ticksFrom;
 
 void main() {
+  test('new market data replaces the playback too', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final old = handSnapshot(windows: [
+      ticksFrom(noon, {'C1': [4210]}),
+    ]);
+    final fresh = handSnapshot(windows: [
+      ticksFrom(noon, {'C1': [4210, 4230]}),
+    ]);
+    final source = FakeSource(
+        cached: old,
+        results: [const RefreshResult.failed('offline'), RefreshResult.updated],
+        deviceNowMs: () => noon + 10000);
+    final c = MarketController(source: source);
+    addTearDown(c.dispose);
+    await c.start();
+    expect(c.playback!.snapshot, same(old));
+    expect(c.status, MarketStatus.stale);
+
+    source.cached = fresh;
+    await c.refreshNow();
+    expect(c.snapshot, same(fresh));
+    expect(c.playback!.snapshot, same(fresh));
+    expect(c.status, MarketStatus.live);
+  });
+
   testWidgets('a resume during the initial cache load does not start a refresh',
       (tester) async {
     final source = FakeSource(

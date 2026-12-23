@@ -393,6 +393,20 @@ void main() {
       expect(rig.events, ['20 C1 pays 10 x 25 = 250']);
     });
 
+    test('new market data opens trading after the old has run out', () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      rig.now = noon + 5 * _hour;
+      await rig.start();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.dataEnded);
+      rig
+        ..source.cached = _market(hours: 12)
+        ..source.results.add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.account.tradeBlock(rig.now), isNull);
+      expect(await rig.buy(10), isA<OrderDone>());
+    });
+
     test('a missing company with an active stop closes trading', () async {
       final rig = _Rig();
       await rig.start();

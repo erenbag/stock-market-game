@@ -99,13 +99,14 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _refresh() async {
+    var latest = _snapshot;
     try {
       final result = await _source.refresh();
       if (_disposed) return;
       if (result.status == RefreshStatus.updated) {
         final fresh = await _source.loadCached();
         if (_disposed) return;
-        if (fresh != null) _snapshot = fresh;
+        if (fresh != null) latest = fresh;
         _lastRefresh = nowMs();
       } else if (result.status == RefreshStatus.unchanged) {
         _lastRefresh = nowMs();
@@ -116,7 +117,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_disposed) return;
     _settled = true;
-    _setSnapshot(_snapshot);
+    _setSnapshot(latest);
   }
 
   void _report(Object error, StackTrace stack) {
@@ -127,6 +128,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     ));
   }
 
+  /// The only place that sets [snapshot] and [playback], which belong together.
   void _setSnapshot(MarketSnapshot? snapshot) {
     if (_disposed) return;
     if (!identical(snapshot, _snapshot) || _playback == null) {

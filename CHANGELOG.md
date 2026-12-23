@@ -25,6 +25,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 - Config: new `concentration_warn_share` in `config/game.json`. The app's generated config now holds integers, `GameConfig.commissionPpm` and `GameConfig.concentrationWarnBp`; `GameConfig.commissionRate` is removed. `sync_config` rejects values with no exact integer form.
 
 ### Fixed
+- App: prices and the stale-data banner follow new market data as soon as a refresh has replaced the cache; until now they kept using the old data until the app was restarted.
 - Engine: a dividend whose amount rounds to 0 kuruş is no longer emitted (#47).
 - Config: the engine and `sync_config` reject a `commission_rate` outside 0 <= rate < 1.
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
