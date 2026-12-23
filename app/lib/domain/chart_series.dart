@@ -49,6 +49,22 @@ class ChartSeries {
     }
   }
 
+  /// The published NAVs of a fund in [period], oldest first, none after
+  /// [nowMs]. There is one a day.
+  static List<int> fundNavs(
+      MarketSnapshot s, String fundId, ChartPeriod period, int nowMs) {
+    final fromMs = switch (period) {
+      ChartPeriod.day => nowMs - dayMs,
+      ChartPeriod.week => nowMs - 7 * dayMs,
+      ChartPeriod.month => nowMs - 30 * dayMs,
+      ChartPeriod.all => null,
+    };
+    return [
+      for (final (navMs, navE4) in MarketPlayback(s).navsUntil(fundId, nowMs))
+        if (fromMs == null || navMs > fromMs) navE4,
+    ];
+  }
+
   static List<Candle> _completed(
     Candles source,
     String id,

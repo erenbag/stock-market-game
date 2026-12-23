@@ -18,4 +18,10 @@ void main() {
       expect(formatClockIstanbul(ms), text, reason: '$ms');
     });
   });
+
+  test('formatClock writes 24 hours the way of the language', () {
+    expect(formatClock(DateTime.utc(2027, 1, 2), 'tr'), '00.00');
+    expect(formatClock(DateTime.utc(2027, 1, 2), 'en'), '00:00');
+    expect(formatClock(DateTime.utc(2027, 1, 2, 16, 5), 'tr-TR'), '16.05');
+  });
 }

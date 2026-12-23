@@ -114,3 +114,7 @@ int maxBuyQty(int availableKurus, int priceKurus) {
   final cost = gross + _halfUp(gross * ppm, _ppmScale);
   return _toInt(cost <= available ? qty + BigInt.one : qty);
 }
+
+/// The largest amount for a fund order that, with its commission, fits
+/// [availableKurus]; 0 if there is none.
+int maxFundAmountKurus(int availableKurus) => maxBuyQty(availableKurus, 1);

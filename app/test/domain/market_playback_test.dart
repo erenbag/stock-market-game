@@ -21,6 +21,38 @@ void main() {
     expect(playback.navAt('G', 9000), isNull);
   });
 
+  test('a NAV after now is not among the known ones', () {
+    final playback = MarketPlayback(handSnapshot(navs: {
+      'F': [(1000, 10250), (2000, 10260)],
+    }));
+    expect(playback.navsUntil('F', 999), isEmpty);
+    expect(playback.navsUntil('F', 1999), [(1000, 10250)]);
+    expect(playback.navsUntil('F', 2000), [(1000, 10250), (2000, 10260)]);
+    expect(playback.navsUntil('G', 2000), isEmpty);
+  });
+
+  test('navChangeBp compares the last two known NAVs', () {
+    final playback = MarketPlayback(handSnapshot(navs: {
+      'F': [(1000, 10000), (2000, 10022), (3000, 9771), (4000, 9771)],
+      'Z': [(1000, 0), (2000, 10000)],
+    }));
+    expect(playback.navChangeBp('F', 999), isNull);
+    expect(playback.navChangeBp('F', 1000), isNull);
+    expect(playback.navChangeBp('F', 1999), isNull);
+    expect(playback.navChangeBp('F', 2000), 22);
+    expect(playback.navChangeBp('F', 3000), -250); // -250.4
+    expect(playback.navChangeBp('F', 4000), 0);
+    expect(playback.navChangeBp('Z', 2000), isNull);
+  });
+
+  test('nextNavMs is the first 21:00 UTC after the time', () {
+    const nav1 = 1798837200000; // 2027-01-01T21:00Z
+    expect(MarketPlayback.nextNavMs(1798804800000), nav1);
+    expect(MarketPlayback.nextNavMs(nav1 - 1), nav1);
+    expect(MarketPlayback.nextNavMs(nav1), 1798923600000);
+    expect(MarketPlayback.nextNavMs(nav1 + 1), 1798923600000);
+  });
+
   group('priceAt and status (hand-made windows)', () {
     // Two windows with a one-step gap-free join: [S, S+30s) and [S+30s, S+60s).
     const s = 1798761600000;

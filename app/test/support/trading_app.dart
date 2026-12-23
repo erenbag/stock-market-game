@@ -6,16 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/account_controller.dart';
+import 'package:stockgame/app_scope.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/account.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
+import 'package:stockgame/ui/fund/fund_screen.dart';
 import 'package:stockgame/ui/stock/stock_screen.dart';
 
 import 'fake_market_source.dart';
-import 'trading_desk.dart' show noon, ticksFrom;
+import 'trading_desk.dart' show nav1, nav2, noon, ticksFrom;
 
 /// An account that is never started: it stays without data and has no timers.
 /// For tests of screens that need one but do not look at it.
@@ -65,20 +67,78 @@ MarketSnapshot tradingMarket({int hours = 4, Map<int, int> c1 = const {}}) {
   );
 }
 
+/// The seven funds from [noon] to midnight of the next day. DNGE has had NAVs of
+/// 1.0228 and 1.0250; [nextDnge] is published at [nav1], 1.0600 a day later.
+/// TKFN has its first NAV.
+MarketSnapshot fundMarket({int nextDnge = 10250}) {
+  final base = tradingMarket(hours: 36);
+  const nav0 = nav1 - 86400000;
+  List<(int, int)> navs(int before, int now) =>
+      [(nav0 - 86400000, before), (nav0, now), (nav1, 99999)];
+  return MarketSnapshot(
+    manifest: base.manifest,
+    universe: Universe(
+      sectors: base.universe.sectors,
+      companies: base.universe.companies,
+      funds: const [
+        Fund(id: 'TKFN', name: 'Teknoloji Sektör Fonu', kind: 'sector', risk: 6, sectorId: 'tech'),
+        Fund(id: 'ENFN', name: 'Enerji Sektör Fonu', kind: 'sector', risk: 6, sectorId: 'energy'),
+        Fund(id: 'GDFN', name: 'Gıda Sektör Fonu', kind: 'sector', risk: 4, sectorId: 'food'),
+        Fund(id: 'ULFN', name: 'Ulaşım Sektör Fonu', kind: 'sector', risk: 5, sectorId: 'transport'),
+        Fund(id: 'SGFN', name: 'Sağlık Sektör Fonu', kind: 'sector', risk: 4, sectorId: 'health'),
+        Fund(id: 'KMBR', name: 'Kumbara Para Piyasası Fonu', kind: 'money_market', risk: 1),
+        Fund(id: 'DNGE', name: 'Denge Karma Fon', kind: 'balanced', risk: 3),
+      ],
+    ),
+    windows: base.windows,
+    candles1m: base.candles1m,
+    candles1h: base.candles1h,
+    candles1d: base.candles1d,
+    news: base.news,
+    funds: FundNav({
+      'TKFN': const [(nav0, 11820), (nav1, 99999)],
+      'ENFN': navs(9697, 9615),
+      'GDFN': navs(10281, 10312),
+      'ULFN': navs(9904, 9904),
+      'SGFN': navs(10032, 10077),
+      'KMBR': navs(10249, 10250),
+      'DNGE': [
+        for (var i = 30; i > 1; i--) (nav0 - i * 86400000, 10250 - 9 * i),
+        (nav0 - 86400000, 10228),
+        (nav0, 10250),
+        (nav1, nextDnge),
+        (nav2, 10600),
+      ],
+    }),
+    corporate: base.corporate,
+  );
+}
+
+/// Turkey has had no daylight saving time since 2016.
+DateTime istanbulTime(int ms) =>
+    DateTime.fromMillisecondsSinceEpoch(ms + 3 * 3600000, isUtc: true);
+
+/// India, UTC+05:30.
+DateTime indiaTime(int ms) =>
+    DateTime.fromMillisecondsSinceEpoch(ms + 19800000, isUtc: true);
+
 /// The real controller with ways to disturb an order.
 class TestAccount extends AccountController {
   TestAccount({required super.market, required super.openLedger});
 
-  /// The ids of the stock orders that were sent.
+  /// The ids of the stock and fund orders that were sent.
   final sentIds = <String>[];
 
-  /// While set, a stock order waits for it before it starts.
+  /// The amounts (buy) and micro-units (sale) of the fund orders sent.
+  final sentFundValues = <int>[];
+
+  /// While set, an order or a cancellation waits for it before it starts.
   Completer<void>? hold;
 
-  /// The next stock order is not placed but refused with this.
+  /// The next one is not placed but refused with this.
   TradeError? refuseNext;
 
-  /// The next stock order is placed, but reported as a storage failure.
+  /// The next one is placed, but reported as a storage failure.
   bool loseNextResult = false;
 
   /// While set, trading is closed for this reason.
@@ -98,17 +158,51 @@ class TestAccount extends AccountController {
     required String companyId,
     required TradeSide side,
     required int qty,
-  }) async {
+  }) {
     sentIds.add(clientOrderId);
+    return _disturb(() => super.tradeStock(
+        clientOrderId: clientOrderId,
+        companyId: companyId,
+        side: side,
+        qty: qty));
+  }
+
+  @override
+  Future<OrderResult> buyFund({
+    required String clientOrderId,
+    required String fundId,
+    required int amountKurus,
+  }) {
+    sentIds.add(clientOrderId);
+    sentFundValues.add(amountKurus);
+    return _disturb(() => super.buyFund(
+        clientOrderId: clientOrderId,
+        fundId: fundId,
+        amountKurus: amountKurus));
+  }
+
+  @override
+  Future<OrderResult> sellFund({
+    required String clientOrderId,
+    required String fundId,
+    required int units,
+  }) {
+    sentIds.add(clientOrderId);
+    sentFundValues.add(units);
+    return _disturb(() => super.sellFund(
+        clientOrderId: clientOrderId, fundId: fundId, units: units));
+  }
+
+  @override
+  Future<OrderResult> cancelFundOrder(int id) =>
+      _disturb(() => super.cancelFundOrder(id));
+
+  Future<OrderResult> _disturb(Future<OrderResult> Function() order) async {
     await hold?.future;
     final refuse = refuseNext;
     refuseNext = null;
     if (refuse != null) return OrderRejected(refuse);
-    final result = await super.tradeStock(
-        clientOrderId: clientOrderId,
-        companyId: companyId,
-        side: side,
-        qty: qty);
+    final result = await order();
     if (!loseNextResult) return result;
     loseNextResult = false;
     return const OrderRejected(TradeError.storage);
@@ -134,9 +228,12 @@ class TradingApp {
   late final TestAccount account;
   int now = noon;
 
-  Future<void> _start(Locale locale) async {
+  Future<void> _start(Locale locale, ToLocal toLocal) async {
     await tester.pumpWidget(StockGameApp(
-        controller: market, account: account, locale: locale));
+        controller: market,
+        account: account,
+        locale: locale,
+        toLocal: toLocal));
     account.start();
     await market.start();
     await account.idle;
@@ -159,7 +256,14 @@ class TradingApp {
     await tester.pumpAndSettle();
   }
 
-  /// Opens the sheet with the button on the stock screen, 'AL' or 'SAT'.
+  Future<void> openFund([String fundId = 'DNGE']) async {
+    unawaited(tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .pushNamed(FundScreen.routeName, arguments: fundId));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the sheet with the button on the screen, 'AL' or 'SAT'.
   Future<void> openSheet(String button) async {
     await tester.ensureVisible(find.text(button));
     await tester.tap(find.text(button));
@@ -175,6 +279,35 @@ class TradingApp {
     await tester.pump();
   }
 
+  /// Like [tickAt], without the ticks in between; [ms] is a tick.
+  Future<void> jumpTo(int ms) async {
+    now = ms - 10000;
+    await tester.pump(const Duration(seconds: 10));
+    await account.idle;
+    await tickAt(ms);
+  }
+
+  /// Orders DNGE without the screen.
+  Future<void> orderFund({int? amountKurus, int? units}) async {
+    final id = 'direct-${amountKurus ?? units}-${account.sentIds.length}-$now';
+    final result = amountKurus != null
+        ? await account.buyFund(
+            clientOrderId: id, fundId: 'DNGE', amountKurus: amountKurus)
+        : await account.sellFund(
+            clientOrderId: id, fundId: 'DNGE', units: units!);
+    expect(result, isA<OrderQueued>());
+    account.sentIds.clear();
+    account.sentFundValues.clear();
+    await tester.pump();
+  }
+
+  /// Has 97.560975 units of DNGE: 100 TL at 1.0250. The time is then [nav1].
+  Future<void> holdFund() async {
+    await orderFund(amountKurus: 10000);
+    await jumpTo(nav1);
+    expect(account.account!.position('DNGE')!.qty, 97560975);
+  }
+
   /// Buys without the screen.
   Future<void> buy(int qty, {String companyId = 'C1'}) async {
     final result = await account.tradeStock(
@@ -187,8 +320,11 @@ class TradingApp {
     await tester.pump();
   }
 
-  int get trades =>
-      _raw.select('SELECT COUNT(*) AS n FROM trades').single['n'] as int;
+  int get trades => _count('trades');
+  int get fundOrders => _count('fund_orders');
+
+  int _count(String table) =>
+      _raw.select('SELECT COUNT(*) AS n FROM $table').single['n'] as int;
 }
 
 /// A widget test with a running [TradingApp] on a 360 x [height] dp screen.
@@ -202,6 +338,7 @@ void tradingTest(
   Locale locale = const Locale('tr'),
   double height = 800,
   double textScale = 1,
+  ToLocal toLocal = istanbulTime,
 }) {
   testWidgets(name, (tester) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -211,7 +348,7 @@ void tradingTest(
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     final app = TradingApp._(tester, market());
-    await app._start(locale);
+    await app._start(locale, toLocal);
     await body(tester, app);
     await app._close();
   });

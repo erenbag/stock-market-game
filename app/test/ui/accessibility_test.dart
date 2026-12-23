@@ -219,6 +219,72 @@ void main() {
         });
       }
 
+      tradingTest('fund list and fund', market: fundMarket, height: 640,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await _openMonitor(tester);
+        await tester.tap(find.text('Fon'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await app.orderFund(amountKurus: 10000);
+        await app.openFund();
+        await check(tester);
+        expect(find.bySemanticsLabel('DNGE, risk 7 üzerinden 3'),
+            findsOneWidget);
+        await tester.drag(
+            find.byType(SingleChildScrollView), const Offset(0, -2000));
+        await tester.pumpAndSettle();
+        await check(tester);
+        expect(
+            find.bySemanticsLabel('Emri iptal et, Bekleyen alış · ₺100,00'),
+            findsOneWidget);
+        app.account.closeTrading(TradeBlock.pricesMissing);
+        await tester.pumpAndSettle();
+        await check(tester);
+        h.dispose();
+      });
+
+      tradingTest('fund buy, with the keyboard, too much and closed',
+          market: fundMarket, height: 640, textScale: scale,
+          (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.openFund();
+        await app.openSheet('AL');
+        await check(tester);
+        expect(find.bySemanticsLabel('En çok, ₺99.900,10'), findsOneWidget);
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.enterText(find.byType(TextField), '99999999');
+        await tester.pumpAndSettle();
+        await check(tester);
+        final button = find.byKey(const ValueKey('fund-confirm'));
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(340));
+        tester.view.viewInsets = FakeViewPadding.zero;
+        app.account.closeTrading(TradeBlock.dataEnded);
+        await tester.pumpAndSettle();
+        await check(tester);
+        h.dispose();
+      });
+
+      tradingTest('fund sale and its result', market: fundMarket, height: 640,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.holdFund();
+        await app.openFund();
+        await app.openSheet('SAT');
+        expect(find.bySemanticsLabel('Tümünü sat, 97,560975 pay'),
+            findsOneWidget);
+        await tester.enterText(find.byType(TextField), '97,5609');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('tamamı satılacak'), findsOneWidget);
+        await check(tester);
+        await tester.tap(find.byKey(const ValueKey('fund-confirm')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Satış emrin bekliyor'), findsOneWidget);
+        await check(tester);
+        h.dispose();
+      });
+
       tradingTest('monitor with a balance', height: 640, textScale: scale,
           (tester, app) async {
         final h = tester.ensureSemantics();

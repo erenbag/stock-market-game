@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
+import '../../domain/account.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
 import '../theme.dart';
-import 'market_list.dart';
+import 'market_tab.dart';
 import '../widgets/stale_banner.dart';
 import 'news_placeholder.dart';
 import 'portfolio_placeholder.dart';
@@ -35,6 +36,9 @@ class _MonitorScreenState extends State<MonitorScreen> {
   /// One 10 s ticker for the whole monitor; it exists only while the monitor
   /// is shown.
   Ticker? _ticker;
+
+  /// What the market tab lists; kept while another tab is open.
+  InstrumentKind _marketKind = InstrumentKind.stock;
 
   @override
   void didChangeDependencies() {
@@ -101,7 +105,11 @@ class _MonitorScreenState extends State<MonitorScreen> {
               Expanded(
                 child: TabBarView(
                   children: [
-                    MarketList(ticker: _ticker!),
+                    MarketTab(
+                      ticker: _ticker!,
+                      kind: _marketKind,
+                      onKind: (kind) => setState(() => _marketKind = kind),
+                    ),
                     const NewsPlaceholder(),
                     const PortfolioPlaceholder(),
                   ],

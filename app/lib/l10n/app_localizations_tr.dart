@@ -312,6 +312,156 @@ class AppLocalizationsTr extends AppLocalizations {
       'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.';
 
   @override
+  String get marketStocks => 'Hisse';
+
+  @override
+  String get marketFunds => 'Fon';
+
+  @override
+  String fundRisk(String risk) {
+    return 'Risk $risk/7';
+  }
+
+  @override
+  String fundRiskSemantics(String risk) {
+    return 'risk 7 üzerinden $risk';
+  }
+
+  @override
+  String fundDailyNote(String time) {
+    return 'Fon fiyatı günde bir kez, saat $time olunca yenilenir.';
+  }
+
+  @override
+  String get fundLastDay => 'son gün';
+
+  @override
+  String get fundLoading => 'Fon yükleniyor…';
+
+  @override
+  String get fundNotFound => 'Fon bulunamadı';
+
+  @override
+  String get fundSellNone => 'Elinde bu fondan yok.';
+
+  @override
+  String get fundSellAllPending =>
+      'Elindeki payların tamamı bekleyen satış emrinde.';
+
+  @override
+  String fundPendingBuy(String amount) {
+    return 'Bekleyen alış · $amount';
+  }
+
+  @override
+  String fundPendingSell(String units) {
+    return 'Bekleyen satış · $units pay';
+  }
+
+  @override
+  String fundPendingBuyNote(String time, String reserved) {
+    return '$time fiyatıyla gerçekleşir. $reserved ayrıldı.';
+  }
+
+  @override
+  String fundPendingSellNote(String time) {
+    return '$time fiyatıyla gerçekleşir. Bu paylar o zamana kadar yeniden satılamaz.';
+  }
+
+  @override
+  String get fundCancelOrder => 'Emri iptal et';
+
+  @override
+  String get fundCancelled => 'Emir iptal edildi.';
+
+  @override
+  String get fundAlreadyFilled => 'Bu emir gerçekleşti, artık iptal edilemez.';
+
+  @override
+  String fundPriceHeld(String price, String units) {
+    return 'Son fiyat $price · Elinde $units pay';
+  }
+
+  @override
+  String get fundUnits => 'Pay';
+
+  @override
+  String fundMaxSemantics(String amount) {
+    return 'En çok, $amount';
+  }
+
+  @override
+  String get fundSellAll => 'Tümünü sat';
+
+  @override
+  String fundSellAllSemantics(String units) {
+    return 'Tümünü sat, $units pay';
+  }
+
+  @override
+  String get fundCashToReserve => 'Ayrılacak nakit';
+
+  @override
+  String get fundApproxUnits => 'Yaklaşık pay';
+
+  @override
+  String get fundUnitsAvailable => 'Satılabilir pay';
+
+  @override
+  String get fundApproxGross => 'Yaklaşık tutar';
+
+  @override
+  String get fundApproxProceeds => 'Eline yaklaşık geçecek';
+
+  @override
+  String fundNextPrice(String time) {
+    return 'Emrin bir sonraki günlük fiyatla gerçekleşir: $time. O zamana kadar iptal edebilirsin.';
+  }
+
+  @override
+  String fundRoundedToAll(String units) {
+    return 'Kalan pay satılamayacak kadar az olurdu. Bu yüzden $units payın tamamı satılacak.';
+  }
+
+  @override
+  String get fundBuyOrder => 'Alış emri ver';
+
+  @override
+  String get fundSellOrder => 'Satış emri ver';
+
+  @override
+  String fundBuyQueued(String amount, String time) {
+    return 'Alış emrin bekliyor: $amount. $time fiyatıyla gerçekleşecek.';
+  }
+
+  @override
+  String fundSellQueued(String units, String time) {
+    return 'Satış emrin bekliyor: $units pay. $time fiyatıyla gerçekleşecek.';
+  }
+
+  @override
+  String get fundOrderFilled => 'Emrin gerçekleşti.';
+
+  @override
+  String fundAmountFormat(String example) {
+    return 'Tutarı $example gibi yaz; kuruş en çok 2 hanedir.';
+  }
+
+  @override
+  String fundUnitsFormat(String example) {
+    return 'Payı $example gibi yaz; ondalık kısım en çok 6 hanedir.';
+  }
+
+  @override
+  String fundErrorUnits(String units) {
+    return 'En çok $units pay satabilirsin. Daha az pay yaz.';
+  }
+
+  @override
+  String get fundErrorSaleTooSmall =>
+      'Bu kadar az pay satılamaz. Daha çok pay yaz.';
+
+  @override
   String get stockNotFound => 'Hisse bulunamadı';
 
   @override

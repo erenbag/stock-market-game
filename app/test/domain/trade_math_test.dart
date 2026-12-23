@@ -196,4 +196,21 @@ void main() {
       expect(() => maxBuyQty(100, 0), throwsArgumentError);
     });
   });
+
+  test('maxFundAmountKurus is exact at the boundary', () {
+    const cases = <(int, int)>[
+      (10000000, 9990010), // commission 9 990
+      (9999999, 9990009),
+      (10010, 10000),
+      (10009, 9999),
+      (500, 499), // 500 would cost 501
+      (501, 500),
+      (1, 1),
+      (0, 0),
+      (-5, 0),
+    ];
+    for (final (available, amount) in cases) {
+      expect(maxFundAmountKurus(available), amount, reason: '$available');
+    }
+  });
 }

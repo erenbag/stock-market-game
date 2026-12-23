@@ -20,6 +20,9 @@ Hazırlık: Ayarlar > Erişilebilirlik > TalkBack açık; Ayarlar > Ekran > Yaz�
 | AL / SAT penceresi | Odak sırası: başlık, kapat, fiyat ve eldeki adet, azalt, adet, artır, En çok / Tümü, tutarlar, düğme | | Faz 5, cihazda denenecek |
 | AL / SAT penceresi | Kapanma ya da ret nedeni çıkınca kendiliğinden okunur; sonuç mesajı okunur | | Faz 5, cihazda denenecek |
 | AL / SAT penceresi | "Emin misin?" penceresi okunur; Vazgeç ve Yine de al çalışır | | Faz 5, cihazda denenecek |
+| Monitör › Fon | Hisse / Fon seçimi seçili durumu söyler; satır "Fon, risk 7 üzerinden 3, fiyat, yükseliş/düşüş yüzde" diye okunur | | Faz 5, cihazda denenecek |
+| Fon | Odak sırası: geri, ad, kod ve risk, fiyat, değişim, grafik, dönem, bekleyen emir, AL/SAT; "Emri iptal et" hangi emir olduğunu söyler | | Faz 5, cihazda denenecek |
+| Fon emri penceresi | Tutar ya da pay, hızlı tutarlar, "En çok" ve "Tümünü sat" değeriyle okunur; tamamı satılacaksa not kendiliğinden okunur | | Faz 5, cihazda denenecek |
 | Eğitim | "Dersler yakında" ve açıklama okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Profil | Seviye, Dil, Veri ve sürüm satırı sırayla okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Bayat bant | "Veri güncel değil · son güncelleme SS:DD" okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |

@@ -18,6 +18,7 @@ import 'data/site_verifier.dart';
 import 'l10n/app_localizations.dart';
 import 'market_controller.dart';
 import 'ui/app_shell.dart';
+import 'ui/fund/fund_screen.dart';
 import 'ui/stock/stock_screen.dart';
 import 'ui/theme.dart';
 
@@ -73,6 +74,7 @@ class StockGameApp extends StatelessWidget {
     this.locale = const Locale('tr'),
     required this.controller,
     this.account,
+    this.toLocal,
   });
 
   /// First release ships in Turkish; tests pass other locales.
@@ -82,11 +84,15 @@ class StockGameApp extends StatelessWidget {
   /// Null only in tests of screens without an account.
   final AccountController? account;
 
+  /// The time zone; tests pass their own, see [AppScope.toLocal].
+  final ToLocal? toLocal;
+
   @override
   Widget build(BuildContext context) {
     return AppScope(
       controller: controller,
       account: account,
+      toLocal: toLocal ?? deviceLocalTime,
       child: MaterialApp(
         title: GameConfig.gameName,
         theme: buildAppTheme(),
@@ -98,16 +104,16 @@ class StockGameApp extends StatelessWidget {
         ],
         home: const AppShell(),
         onGenerateRoute: (settings) {
-          if (settings.name == StockScreen.routeName) {
-            final id = settings.arguments;
-            if (id is String) {
-              return MaterialPageRoute<void>(
-                settings: settings,
-                builder: (_) => StockScreen(companyId: id),
-              );
-            }
-          }
-          return null;
+          final id = settings.arguments;
+          if (id is! String) return null;
+          final screen = switch (settings.name) {
+            StockScreen.routeName => StockScreen(companyId: id),
+            FundScreen.routeName => FundScreen(fundId: id),
+            _ => null,
+          };
+          if (screen == null) return null;
+          return MaterialPageRoute<void>(
+              settings: settings, builder: (_) => screen);
         },
       ),
     );

@@ -611,6 +611,234 @@ abstract class AppLocalizations {
   /// **'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.'**
   String get errorStorage;
 
+  /// No description provided for @marketStocks.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisse'**
+  String get marketStocks;
+
+  /// No description provided for @marketFunds.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon'**
+  String get marketFunds;
+
+  /// No description provided for @fundRisk.
+  ///
+  /// In tr, this message translates to:
+  /// **'Risk {risk}/7'**
+  String fundRisk(String risk);
+
+  /// No description provided for @fundRiskSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'risk 7 üzerinden {risk}'**
+  String fundRiskSemantics(String risk);
+
+  /// No description provided for @fundDailyNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon fiyatı günde bir kez, saat {time} olunca yenilenir.'**
+  String fundDailyNote(String time);
+
+  /// No description provided for @fundLastDay.
+  ///
+  /// In tr, this message translates to:
+  /// **'son gün'**
+  String get fundLastDay;
+
+  /// No description provided for @fundLoading.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon yükleniyor…'**
+  String get fundLoading;
+
+  /// No description provided for @fundNotFound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon bulunamadı'**
+  String get fundNotFound;
+
+  /// No description provided for @fundSellNone.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elinde bu fondan yok.'**
+  String get fundSellNone;
+
+  /// No description provided for @fundSellAllPending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elindeki payların tamamı bekleyen satış emrinde.'**
+  String get fundSellAllPending;
+
+  /// No description provided for @fundPendingBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen alış · {amount}'**
+  String fundPendingBuy(String amount);
+
+  /// No description provided for @fundPendingSell.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen satış · {units} pay'**
+  String fundPendingSell(String units);
+
+  /// No description provided for @fundPendingBuyNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'{time} fiyatıyla gerçekleşir. {reserved} ayrıldı.'**
+  String fundPendingBuyNote(String time, String reserved);
+
+  /// No description provided for @fundPendingSellNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'{time} fiyatıyla gerçekleşir. Bu paylar o zamana kadar yeniden satılamaz.'**
+  String fundPendingSellNote(String time);
+
+  /// No description provided for @fundCancelOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emri iptal et'**
+  String get fundCancelOrder;
+
+  /// No description provided for @fundCancelled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emir iptal edildi.'**
+  String get fundCancelled;
+
+  /// No description provided for @fundAlreadyFilled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu emir gerçekleşti, artık iptal edilemez.'**
+  String get fundAlreadyFilled;
+
+  /// No description provided for @fundPriceHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son fiyat {price} · Elinde {units} pay'**
+  String fundPriceHeld(String price, String units);
+
+  /// No description provided for @fundUnits.
+  ///
+  /// In tr, this message translates to:
+  /// **'Pay'**
+  String get fundUnits;
+
+  /// No description provided for @fundMaxSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok, {amount}'**
+  String fundMaxSemantics(String amount);
+
+  /// No description provided for @fundSellAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümünü sat'**
+  String get fundSellAll;
+
+  /// No description provided for @fundSellAllSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümünü sat, {units} pay'**
+  String fundSellAllSemantics(String units);
+
+  /// No description provided for @fundCashToReserve.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ayrılacak nakit'**
+  String get fundCashToReserve;
+
+  /// No description provided for @fundApproxUnits.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yaklaşık pay'**
+  String get fundApproxUnits;
+
+  /// No description provided for @fundUnitsAvailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satılabilir pay'**
+  String get fundUnitsAvailable;
+
+  /// No description provided for @fundApproxGross.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yaklaşık tutar'**
+  String get fundApproxGross;
+
+  /// No description provided for @fundApproxProceeds.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eline yaklaşık geçecek'**
+  String get fundApproxProceeds;
+
+  /// No description provided for @fundNextPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emrin bir sonraki günlük fiyatla gerçekleşir: {time}. O zamana kadar iptal edebilirsin.'**
+  String fundNextPrice(String time);
+
+  /// No description provided for @fundRoundedToAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kalan pay satılamayacak kadar az olurdu. Bu yüzden {units} payın tamamı satılacak.'**
+  String fundRoundedToAll(String units);
+
+  /// No description provided for @fundBuyOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Alış emri ver'**
+  String get fundBuyOrder;
+
+  /// No description provided for @fundSellOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satış emri ver'**
+  String get fundSellOrder;
+
+  /// No description provided for @fundBuyQueued.
+  ///
+  /// In tr, this message translates to:
+  /// **'Alış emrin bekliyor: {amount}. {time} fiyatıyla gerçekleşecek.'**
+  String fundBuyQueued(String amount, String time);
+
+  /// No description provided for @fundSellQueued.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satış emrin bekliyor: {units} pay. {time} fiyatıyla gerçekleşecek.'**
+  String fundSellQueued(String units, String time);
+
+  /// No description provided for @fundOrderFilled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emrin gerçekleşti.'**
+  String get fundOrderFilled;
+
+  /// No description provided for @fundAmountFormat.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tutarı {example} gibi yaz; kuruş en çok 2 hanedir.'**
+  String fundAmountFormat(String example);
+
+  /// No description provided for @fundUnitsFormat.
+  ///
+  /// In tr, this message translates to:
+  /// **'Payı {example} gibi yaz; ondalık kısım en çok 6 hanedir.'**
+  String fundUnitsFormat(String example);
+
+  /// No description provided for @fundErrorUnits.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok {units} pay satabilirsin. Daha az pay yaz.'**
+  String fundErrorUnits(String units);
+
+  /// No description provided for @fundErrorSaleTooSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu kadar az pay satılamaz. Daha çok pay yaz.'**
+  String get fundErrorSaleTooSmall;
+
   /// No description provided for @stockNotFound.
   ///
   /// In tr, this message translates to:

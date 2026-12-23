@@ -315,6 +315,157 @@ class AppLocalizationsEn extends AppLocalizations {
       'The trade could not be saved. Free up space on your phone and try again.';
 
   @override
+  String get marketStocks => 'Stocks';
+
+  @override
+  String get marketFunds => 'Funds';
+
+  @override
+  String fundRisk(String risk) {
+    return 'Risk $risk/7';
+  }
+
+  @override
+  String fundRiskSemantics(String risk) {
+    return 'risk $risk out of 7';
+  }
+
+  @override
+  String fundDailyNote(String time) {
+    return 'Fund prices update once a day, at $time.';
+  }
+
+  @override
+  String get fundLastDay => 'last day';
+
+  @override
+  String get fundLoading => 'Loading fund…';
+
+  @override
+  String get fundNotFound => 'Fund not found';
+
+  @override
+  String get fundSellNone => 'You don\'t own this fund.';
+
+  @override
+  String get fundSellAllPending =>
+      'All your units are in a sell order that is waiting.';
+
+  @override
+  String fundPendingBuy(String amount) {
+    return 'Waiting to buy · $amount';
+  }
+
+  @override
+  String fundPendingSell(String units) {
+    return 'Waiting to sell · $units units';
+  }
+
+  @override
+  String fundPendingBuyNote(String time, String reserved) {
+    return 'Goes through at the price of $time. $reserved is set aside.';
+  }
+
+  @override
+  String fundPendingSellNote(String time) {
+    return 'Goes through at the price of $time. Until then these units cannot be sold again.';
+  }
+
+  @override
+  String get fundCancelOrder => 'Cancel order';
+
+  @override
+  String get fundCancelled => 'The order was cancelled.';
+
+  @override
+  String get fundAlreadyFilled =>
+      'This order has already gone through and can no longer be cancelled.';
+
+  @override
+  String fundPriceHeld(String price, String units) {
+    return 'Last price $price · You own $units units';
+  }
+
+  @override
+  String get fundUnits => 'Units';
+
+  @override
+  String fundMaxSemantics(String amount) {
+    return 'Max, $amount';
+  }
+
+  @override
+  String get fundSellAll => 'Sell all';
+
+  @override
+  String fundSellAllSemantics(String units) {
+    return 'Sell all, $units units';
+  }
+
+  @override
+  String get fundCashToReserve => 'Cash to set aside';
+
+  @override
+  String get fundApproxUnits => 'Units (approx.)';
+
+  @override
+  String get fundUnitsAvailable => 'Units you can sell';
+
+  @override
+  String get fundApproxGross => 'Amount (approx.)';
+
+  @override
+  String get fundApproxProceeds => 'You receive (approx.)';
+
+  @override
+  String fundNextPrice(String time) {
+    return 'Your order goes through at the next daily price: $time. You can cancel it until then.';
+  }
+
+  @override
+  String fundRoundedToAll(String units) {
+    return 'What is left would be too little to sell, so all $units units will be sold.';
+  }
+
+  @override
+  String get fundBuyOrder => 'Place buy order';
+
+  @override
+  String get fundSellOrder => 'Place sell order';
+
+  @override
+  String fundBuyQueued(String amount, String time) {
+    return 'Your buy order is waiting: $amount. It goes through at the price of $time.';
+  }
+
+  @override
+  String fundSellQueued(String units, String time) {
+    return 'Your sell order is waiting: $units units. It goes through at the price of $time.';
+  }
+
+  @override
+  String get fundOrderFilled => 'Your order has gone through.';
+
+  @override
+  String fundAmountFormat(String example) {
+    return 'Enter an amount like $example, with at most 2 decimals.';
+  }
+
+  @override
+  String fundUnitsFormat(String example) {
+    return 'Enter units like $example, with at most 6 decimals.';
+  }
+
+  @override
+  String fundErrorUnits(String units) {
+    return 'You can sell at most $units units. Enter fewer.';
+  }
+
+  @override
+  String get fundErrorSaleTooSmall =>
+      'This is too little to sell. Enter more units.';
+
+  @override
   String get stockNotFound => 'Stock not found';
 
   @override

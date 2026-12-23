@@ -177,4 +177,19 @@ void main() {
       expect(all.last.tMs, playback.marketDayStartMs(now));
     });
   });
+
+  test('fund chart: known NAVs of the last 7 or 30 days, or all', () {
+    const day = 86400000;
+    const now = 100 * day;
+    final s = handSnapshot(navs: {
+      'F': [for (var i = 1; i <= 102; i++) (i * day, i)],
+    });
+    List<int> build(ChartPeriod p) => ChartSeries.fundNavs(s, 'F', p, now);
+    expect(build(ChartPeriod.week), [94, 95, 96, 97, 98, 99, 100]);
+    expect(build(ChartPeriod.month), hasLength(30));
+    expect(build(ChartPeriod.month).first, 71);
+    expect(build(ChartPeriod.month).last, 100);
+    expect(build(ChartPeriod.all), hasLength(100));
+    expect(ChartSeries.fundNavs(s, 'G', ChartPeriod.all, now), isEmpty);
+  });
 }

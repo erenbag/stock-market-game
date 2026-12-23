@@ -7,6 +7,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 ## [Unreleased]
 
 ### Added
+- App: funds (#34): a Stocks | Funds choice above the market list, seven funds with risk, daily price and last change, a fund screen with chart and waiting orders, and an order sheet that takes an amount to buy or units to sell. It says that the order is filled at the next daily price and when that is in the phone's time zone; a waiting order can be cancelled. A sale that would leave less than half a kuruş becomes a sale of everything, and the sheet says so.
 - App: buy and sell sheet on the stock screen (#31, #32): quantity with "max"/"all", amount, commission, total and cash afterwards at the live price, the share of the portfolio after a buy and an "Are you sure?" question above the limit. The result shows the trade as it was booked; a closed market or a refused order says why, in Turkish and English. The monitor header shows the real balance.
 - App: the ledger is connected to the running app: it opens after the first frame, dividends, fund orders and stop-losses are applied as the market moves, and a failure closes trading with a reason instead of touching the file (#37).
 - App: a schema migration of the ledger first writes a checked backup next to the file and does not start without it (#37). There is only schema v1 so far, so no migration runs yet. A backup whose ledger is gone is kept under another name and never deleted.

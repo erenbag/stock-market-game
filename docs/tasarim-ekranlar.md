@@ -35,7 +35,7 @@ kullanıcının "beklemeden devam et" talimatıyla kod bu çizimlere göre yazı
 | 14 · Zarar kes penceresi | Tetik fiyatı, adet, şimdiki fiyattan uzaklık, "daha aşağıdan satılabilir" notu |
 | 15 · Piyasa › Fon | Listenin üstünde Hisse / Fon seçimi; satır: ad, kod · Risk x/7, NAV (4 ondalık), son gün değişimi |
 | 16 · Fon ekranı | NAV, son gün değişimi, 1H/1A/Tümü (günde tek fiyat olduğundan 1G yok), bekleyen emir kartı, AL/SAT |
-| 17 · Fon emri penceresi | Tutar ve hızlı tutarlar, komisyon, ayrılacak nakit, yaklaşık pay, gerçekleşme zamanı |
+| 17 · Fon emri penceresi | AL: tutar ve hızlı tutarlar, komisyon, ayrılacak nakit, yaklaşık pay. SAT (çizilmedi): pay, "Tümünü sat", yaklaşık tutar ve ele geçecek; geriye yarım kuruştan az değerde pay kalacaksa tamamı satılır ve pencere bunu söyler. İkisinde de gerçekleşme zamanı, telefonun saat dilimiyle |
 | 18 · Portföy (dolu) | Toplam değer ve getiri, nakit, dağılım çubuğu, varlıklar (adet, ortalama maliyet, değer, kâr/zarar), hisse satırında "Zarar kes koy" |
 | 19 · Portföy (emirler, hareketler) | Bekleyen emirler ("İptal"), son hareketler |
 | 20 · Portföy (boş) | Toplam değer, ilk alıma yönlendirme |

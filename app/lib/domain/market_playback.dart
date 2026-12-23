@@ -108,17 +108,29 @@ class MarketPlayback {
     return (prices: series, index: i, stepMs: w.stepMs);
   }
 
+  /// The NAVs of [fundId] at or before [nowMs], oldest first, as (time, TL x
+  /// 10^4). The file also has the next one, which must not be shown.
+  List<(int, int)> navsUntil(String fundId, int nowMs) => [
+        ...(snapshot.funds.byFund[fundId] ?? const <(int, int)>[])
+            .takeWhile((nav) => nav.$1 <= nowMs),
+      ];
+
   /// The last NAV (TL x 10^4) of [fundId] at or before [nowMs]; null if there
   /// is none yet.
-  int? navAt(String fundId, int nowMs) {
-    int? last;
-    for (final (navMs, navE4)
-        in snapshot.funds.byFund[fundId] ?? const <(int, int)>[]) {
-      if (navMs > nowMs) break;
-      last = navE4;
-    }
-    return last;
+  int? navAt(String fundId, int nowMs) =>
+      navsUntil(fundId, nowMs).lastOrNull?.$2;
+
+  /// Change of the NAV at [nowMs] since the one before it, in basis points like
+  /// [changeTodayBp]. Null for the first NAV.
+  int? navChangeBp(String fundId, int nowMs) {
+    final navs = navsUntil(fundId, nowMs);
+    if (navs.length < 2) return null;
+    return _changeBp(navs.last.$2, navs[navs.length - 2].$2);
   }
+
+  /// Time of the first NAV after [ms]: one is due at the start of every market
+  /// day. At exactly that time it is the one of the next day.
+  static int nextNavMs(int ms) => marketDayStart(ms) + dayMs;
 
   /// Every tick price of [companyId] whose time is in (fromMs, toMs], in
   /// order. Only ticks that exist in the windows are returned.
@@ -172,8 +184,12 @@ class MarketPlayback {
         break;
       }
     }
-    if (ref == null || ref == 0) return null;
-    final num = (price - ref) * 10000;
+    return ref == null ? null : _changeBp(price, ref);
+  }
+
+  static int? _changeBp(int value, int ref) {
+    if (ref == 0) return null;
+    final num = (value - ref) * 10000;
     final q = (num.abs() * 2 + ref) ~/ (2 * ref);
     return num < 0 ? -q : q;
   }
