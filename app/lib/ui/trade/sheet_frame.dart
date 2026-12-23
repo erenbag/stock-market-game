@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'sheet_widgets.dart';
 
 /// Opens a sheet whose content is a [SheetFrame].
 Future<void> showAppSheet(BuildContext context, WidgetBuilder builder) =>
@@ -12,23 +13,33 @@ Future<void> showAppSheet(BuildContext context, WidgetBuilder builder) =>
       builder: builder,
     );
 
-/// Title with a close button, a [body] that scrolls when space is short and a
-/// [footer] that always stays in sight, above the keyboard and the system
-/// navigation bar.
+/// Title with a close button, a part that scrolls when space is short, [input]
+/// and [details], and a [button] that always stays in sight, above the keyboard
+/// and the system navigation bar.
+///
+/// The [notices] stay in sight above the button, unless the text is so large
+/// that together they would fill the space above the keyboard: then they come
+/// between [input] and [details].
 class SheetFrame extends StatelessWidget {
   const SheetFrame({
     super.key,
     required this.title,
-    required this.body,
-    required this.footer,
+    required this.input,
+    this.notices = const [],
+    required this.details,
+    required this.button,
   });
 
   final String title;
-  final List<Widget> body;
-  final List<Widget> footer;
+  final List<Widget> input;
+  final List<Widget> notices;
+  final List<Widget> details;
+  final Widget button;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    final noticesScroll = isLargeText(context);
+    return Padding(
         padding:
             EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         // An open keyboard covers the bar, and the padding is then 0.
@@ -55,7 +66,13 @@ class SheetFrame extends StatelessWidget {
                           const CloseButton(color: AppColors.textMuted),
                         ],
                       ),
-                      ...body,
+                      ...input,
+                      if (noticesScroll)
+                        for (final notice in notices) ...[
+                          notice,
+                          const SizedBox(height: 8),
+                        ],
+                      ...details,
                     ],
                   ),
                 ),
@@ -64,11 +81,19 @@ class SheetFrame extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: footer,
+                  children: [
+                    if (!noticesScroll)
+                      for (final notice in notices) ...[
+                        notice,
+                        const SizedBox(height: 12),
+                      ],
+                    button,
+                  ],
                 ),
               ),
             ],
           ),
         ),
       );
+  }
 }

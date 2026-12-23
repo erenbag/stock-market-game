@@ -229,23 +229,12 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
     final largeText = isLargeText(context);
     final units = preview.units;
     final reason = _reason(l10n, locale, quote);
-    // They stay in sight, unless the text is so large that they would fill the
-    // space above the keyboard together with the button.
-    final notices = [
-      if (block == null && preview.roundedToAll && units != null)
-        Semantics(
-          liveRegion: true,
-          child: Text(l10n.fundRoundedToAll(formatUnits(units, locale)),
-              style: AppText.body),
-        ),
-      if (reason != null) ReasonBox(reason),
-    ];
 
     return SheetFrame(
       title: _isBuy
           ? l10n.tradeBuyTitle(widget.fund.name)
           : l10n.tradeSellTitle(widget.fund.name),
-      body: [
+      input: [
         Text(
           l10n.fundPriceHeld(
               nav == null ? '—' : l10n.moneyTl(formatNav(nav, locale)),
@@ -274,8 +263,13 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
             ? _quickAmounts(l10n, locale, account, largeText)
             : _sellAll(l10n, locale, available),
         const SizedBox(height: 12),
-        if (largeText)
-          for (final notice in notices) ...[notice, const SizedBox(height: 8)],
+      ],
+      notices: [
+        if (block == null && preview.roundedToAll && units != null)
+          SheetNote(l10n.fundRoundedToAll(formatUnits(units, locale))),
+        if (reason != null) ReasonBox(reason),
+      ],
+      details: [
         if (block == null) ...[
           if (!_isBuy) ...[
             if (available != held)
@@ -300,19 +294,13 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
           ],
         ],
       ],
-      footer: [
-        if (!largeText)
-          for (final notice in notices) ...[notice, const SizedBox(height: 12)],
-        FilledButton(
-          key: const ValueKey('fund-confirm'),
-          onPressed: !busy && quote.canSubmit
-              ? () => _submit(quote)
-              : null,
-          style: tradeButtonStyle(widget.side),
-          child: Text(_isBuy ? l10n.fundBuyOrder : l10n.fundSellOrder,
-              style: tradeButtonText, textAlign: TextAlign.center),
-        ),
-      ],
+      button: FilledButton(
+        key: const ValueKey('fund-confirm'),
+        onPressed: !busy && quote.canSubmit ? () => _submit(quote) : null,
+        style: tradeButtonStyle(widget.side),
+        child: Text(_isBuy ? l10n.fundBuyOrder : l10n.fundSellOrder,
+            style: tradeButtonText, textAlign: TextAlign.center),
+      ),
     );
   }
 

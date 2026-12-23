@@ -1,6 +1,3 @@
-import 'dart:math';
-
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../account_controller.dart';
@@ -211,13 +208,11 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
     final reserved = account?.reservedKurus ?? 0;
     final reason = quote.reason(l10n, refusal);
 
-    // The reason stays in sight, unless the text is so large that it would fill
-    // the space above the keyboard together with the button.
     return SheetFrame(
       title: _isBuy
           ? l10n.tradeBuyTitle(widget.company.name)
           : l10n.tradeSellTitle(widget.company.name),
-      body: [
+      input: [
         Text(
           l10n.tradePriceHeld(
               money(price), held == null ? '—' : formatQty(held, locale)),
@@ -227,9 +222,20 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
         ExcludeSemantics(
             child: Text(l10n.tradeQty, style: AppText.caption)),
         const SizedBox(height: 4),
-        _qtyRow(l10n, locale, _maxQty(account, price)),
+        QuantityRow(
+          controller: _qtyText,
+          maxQty: _maxQty(account, price),
+          enabled: !busy,
+          onSet: _setQty,
+          onTyped: inputChanged,
+          fillLabel: _isBuy ? l10n.tradeMax : l10n.tradeAll,
+          fillSemantics:
+              _isBuy ? l10n.tradeMaxSemantics : l10n.tradeAllSemantics,
+        ),
         const SizedBox(height: 12),
-        if (reason != null && isLargeText(context)) ReasonBox(reason),
+      ],
+      notices: [if (reason != null) ReasonBox(reason)],
+      details: [
         if (block == null) ...[
           AmountRow(l10n.tradeGross, money(preview.grossKurus)),
           AmountRow(
@@ -254,83 +260,17 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
           ],
         ],
       ],
-      footer: [
-        if (reason != null && !isLargeText(context)) ...[
-          ReasonBox(reason),
-          const SizedBox(height: 12),
-        ],
-        FilledButton(
-          key: const ValueKey('trade-confirm'),
-          onPressed: !busy && quote.canSubmit && qty != null
-              ? () => _submit(qty, ask: quote.isConcentrated)
-              : null,
-          style: tradeButtonStyle(widget.side),
-          child: Text(_isBuy ? l10n.stockBuy : l10n.stockSell,
-              style: tradeButtonText,
-              semanticsLabel: _isBuy
-                  ? l10n.stockBuySemantics
-                  : l10n.stockSellSemantics),
-        ),
-      ],
-    );
-  }
-
-  Widget _qtyRow(AppLocalizations l10n, String locale, int? maxQty) {
-    final qty = _qty ?? 0;
-    final canAdd = !busy && maxQty != null && qty < maxQty;
-    final canTake = !busy && qty > 1;
-    final maxText = formatQty(maxQty ?? 0, locale);
-    final maxButton = FilledButton(
-      onPressed: !busy && maxQty != null && maxQty > 0
-          ? () => _setQty(maxQty)
-          : null,
-      style: fillButtonStyle(),
-      child: Text(
-        _isBuy ? l10n.tradeMax : l10n.tradeAll,
-        semanticsLabel: _isBuy
-            ? l10n.tradeMaxSemantics(maxText)
-            : l10n.tradeAllSemantics(maxText),
+      button: FilledButton(
+        key: const ValueKey('trade-confirm'),
+        onPressed: !busy && quote.canSubmit && qty != null
+            ? () => _submit(qty, ask: quote.isConcentrated)
+            : null,
+        style: tradeButtonStyle(widget.side),
+        child: Text(_isBuy ? l10n.stockBuy : l10n.stockSell,
+            style: tradeButtonText,
+            semanticsLabel:
+                _isBuy ? l10n.stockBuySemantics : l10n.stockSellSemantics),
       ),
-    );
-    // The button would leave no room for the number.
-    final largeText = isLargeText(context);
-    final row = Row(
-      children: [
-        StepButton(
-          key: const ValueKey('qty-less'),
-          icon: Icons.remove,
-          label: l10n.tradeQtyLess,
-          holdHint: l10n.tradeQtyLessHint,
-          onStep: canTake ? (step) => _setQty(max(1, qty - step)) : null,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: SheetNumberField(
-            label: l10n.tradeQty,
-            controller: _qtyText,
-            enabled: !busy,
-            onChanged: inputChanged,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(12),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        StepButton(
-          key: const ValueKey('qty-more'),
-          icon: Icons.add,
-          label: l10n.tradeQtyMore,
-          holdHint: l10n.tradeQtyMoreHint,
-          onStep: canAdd ? (step) => _setQty(min(maxQty, qty + step)) : null,
-        ),
-        if (!largeText) ...[const SizedBox(width: 8), maxButton],
-      ],
-    );
-    if (!largeText) return row;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [row, const SizedBox(height: 8), maxButton],
     );
   }
 }
