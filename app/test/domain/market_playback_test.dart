@@ -50,6 +50,24 @@ void main() {
       expect(playback.changeTodayBp('ZZZ', s + 5000), isNull);
     });
 
+    test('the covering tick exists only inside a window', () {
+      expect(playback.coveringTickMs(s - 1), isNull);
+      expect(playback.coveringTickMs(s), s);
+      expect(playback.coveringTickMs(s + 9999), s);
+      expect(playback.coveringTickMs(s + 10000), s + 10000);
+      expect(playback.coveringTickMs(s + 30000), s + 30000);
+      expect(playback.coveringTickMs(s + 59999), s + 50000);
+      expect(playback.coveringTickMs(s + 60000), isNull);
+      expect(MarketPlayback(handSnapshot()).coveringTickMs(s), isNull);
+      const gap = [
+        TickWindow(startMs: s, stepMs: 10000, prices: {'A': [10]}),
+        TickWindow(startMs: s + 30000, stepMs: 10000, prices: {'A': [40]}),
+      ];
+      final holed = MarketPlayback(handSnapshot(windows: gap));
+      expect(holed.coveringTickMs(s + 10000), isNull);
+      expect(holed.coveringTickMs(s + 30000), s + 30000);
+    });
+
     test('no windows at all: null price, live status', () {
       final empty = MarketPlayback(handSnapshot());
       expect(empty.priceAt('A', s), isNull);

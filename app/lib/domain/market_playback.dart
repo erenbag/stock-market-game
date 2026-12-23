@@ -51,6 +51,9 @@ class MarketPlayback {
     return found;
   }
 
+  /// Index of the step of [w] that contains [t]; [t] is not before the window.
+  static int _tickIndex(TickWindow w, int t) => (t - w.startMs) ~/ w.stepMs;
+
   /// The price (kurus) at [nowMs]: the tick that is current at that time.
   /// Before the first window it is null; after the last it stays at the last
   /// price. Unknown companies give null.
@@ -60,8 +63,20 @@ class MarketPlayback {
     final w = snapshot.windows[k];
     final series = w.prices[companyId];
     if (series == null || series.isEmpty) return null;
-    final i = (nowMs - w.startMs) ~/ w.stepMs;
+    final i = _tickIndex(w, nowMs);
     return i < series.length ? series[i] : series.last;
+  }
+
+  /// Time of the published tick that covers [nowMs], null outside the windows.
+  /// Unlike [priceAt] it does not hold the last tick once the data has ended:
+  /// trades need a tick that is really there. `priceAt` at the returned time is
+  /// that tick's price.
+  int? coveringTickMs(int nowMs) {
+    final k = _windowIndex(nowMs);
+    if (k < 0) return null;
+    final w = snapshot.windows[k];
+    if (nowMs >= _windowEnd(w)) return null;
+    return w.startMs + _tickIndex(w, nowMs) * w.stepMs;
   }
 
   /// Every tick price of [companyId] whose time is in (fromMs, toMs], in

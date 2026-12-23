@@ -7,7 +7,8 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 ## [Unreleased]
 
 ### Added
-- App: on-device ledger database (SQLite via drift): append-only tables, triggers, audits A-1 to A-13 and first-run setup (#37). Nothing writes trades to it yet. CI checks that the generated drift code and the v1 schema dump are current.
+- App: buying and selling a stock as one atomic ledger transaction, with rejections returned as codes; repeated orders apply once and selling a whole holding cancels its stop order (#31). No screen uses it yet.
+- App: on-device ledger database (SQLite via drift): append-only tables, triggers, audits A-1 to A-13 and first-run setup (#37). CI checks that the generated drift code and the v1 schema dump are current.
 
 ### Changed
 - App: Android cloud backup and device-to-device transfer of game data are turned off until the Phase 7 account sync.

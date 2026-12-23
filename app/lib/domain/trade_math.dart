@@ -73,6 +73,9 @@ int fundGrossKurus(int units, int navE4) {
       _halfUp(BigInt.from(units) * BigInt.from(navE4), _fundScale));
 }
 
+/// [a] + [b]. Throws [TradeOverflow] if the sum does not fit in int64.
+int checkedSum(int a, int b) => _toInt(BigInt.from(a) + BigInt.from(b));
+
 /// Part of [costBasis] that leaves the position when [sellQty] of [qty] is
 /// sold (average cost), half up; selling everything removes all of it.
 ///

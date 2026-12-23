@@ -416,13 +416,15 @@ Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca 
 
 **Red, istisna değil sonuç değeridir** (`TradeError`): reddedilen emir hiçbir satır yazmaz, ama aynı işlem içinde daha önce uygulanmış piyasa olayları ve imleç kalır. Emrin satırları yazılmaya başladıktan sonraki her hata istisnadır ve her şeyi geri alır.
 
+**SQLite hataları** işlemi her zaman tümüyle geri alır (imleç ve olaylar dahil). Cihazın dosyaya yazamadığını gösteren kodlar (`SQLITE_BUSY`, `SQLITE_READONLY`, `SQLITE_IOERR`, `SQLITE_FULL`, `SQLITE_CANTOPEN`) geri almadan sonra çağırana `storage` reddi olarak döner; aynı `client_order_id` ile yeniden denemek güvenlidir. Diğer kodlar istisna olarak çıkar: kısıt ya da tetikleyici hatası (`SQLITE_CONSTRAINT`) programlama hatasıdır, kullanıcı hatası gibi gösterilmez; bozuk dosya (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) yeniden denemeyle düzelmez.
+
 **İlk açılış:** `meta` satırı yoksa, veri yerleştikten ve sunucu saati eşitlendikten sonra tek işlemde çalışır: `INSERT meta` → `INSERT cash_ledger (initial, +starting_cash_kurus)` → `INSERT market_cursor` → `INSERT progress (level 1)`. `meta.created_ms`, `initial` satırının `time_ms`'i ve `applied_ms` aynı piyasa anıdır: o anda eldeki veride yayımlanmış, `now`'ı geçmeyen son tick. Veri yoksa ilk açılış bekler. Yarım kalırsa hiçbiri yoktur ve sonraki açılış yeniden dener.
 
 **Ortak başlangıç (bütün emir ve iptaller).** Hisse AL/SAT, zarar kes, fon emri, `cancelStop` ve `cancelFundOrder` tek bir `transaction` içinde, önce şu adımları bu sırayla çalıştırır:
 
-- a. Aynı `client_order_id` varsa hiçbir şey yazılmaz, var olan işlem ya da emir sonuç olarak döner (hata değil). İptallerde bu adım yoktur.
+- a. Aynı `client_order_id` varsa hiçbir şey yazılmaz, var olan işlem ya da emir sonuç olarak döner (hata değil); diğer parametreler farklı olsa da böyledir. İptallerde bu adım yoktur.
 - b. `now < applied_ms` → `clockBehind`.
-- c. `now`'ı kapsayan tick yoksa → `noPrice` (veri bitince işlem kapalıdır, FR-17).
+- c. `now`'ı kapsayan tick yoksa → `noPrice` (veri bitince işlem kapalıdır, FR-17). Tick imleçten gerideyse (yalnız tick ızgarası değişmiş veride olabilir) → `clockBehind`.
 - d. Bekleyen olaylar bu tick anına kadar uygulanır ve imleç yazılır (§7).
 - e. Uygulanamayan olay kaldıysa → `eventsPending`.
 
@@ -430,8 +432,8 @@ Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca 
 
 **Hisse AL / SAT:** emir kimliği (`client_order_id`, UUID v4) onay penceresi açılırken üretilir; çift dokunuş aynı kimliği gönderir.
 
-1. `gross_kurus`, `commission_kurus` hesaplanır (§2); sığmazsa `overflow`.
-2. `qty ≤ 0` → `invalidQty`. AL: `bakiye − bloke < gross + commission` → `insufficientCash` (FR-04). SAT: satılabilir adet yetmiyorsa ya da satır yoksa → `insufficientQty`.
+1. Şirketin o tick'te fiyatı yoksa ya da 0 ise → `noPrice`. `qty ≤ 0` → `invalidQty`. SAT: `qty > positions.qty` ya da satır yoksa → `insufficientQty`.
+2. `gross_kurus`, `commission_kurus` hesaplanır (§2); sığmazsa `overflow`. AL: `bakiye − bloke < gross + commission` → `insufficientCash` (FR-04). Yeni bakiye, adet ya da maliyet int64'e sığmayacaksa `overflow`.
 3. `INSERT INTO trades …` (`time_ms` = tick anı).
 4. `INSERT INTO cash_ledger` AL: `buy −gross`, sonra `commission −commission_kurus` (yalnızca > 0); SAT: `sell +gross`, sonra `commission`. `balance_after_kurus` bir önceki satırdan hesaplanır; tutarı tetikleyici yeniden denetler.
 5. Pozisyon: AL `INSERT … ON CONFLICT(instrument_id) DO UPDATE SET qty = qty + ?, cost_basis_kurus = cost_basis_kurus + gross + commission`; SAT `UPDATE positions SET qty = qty − ?, cost_basis_kurus = cost_basis_kurus − removed_cost WHERE instrument_id = ? AND qty >= ?`. SAT'ta `changes()` tam 1 değilse istisna.

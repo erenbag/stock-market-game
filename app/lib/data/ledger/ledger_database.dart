@@ -36,13 +36,21 @@ class LedgerVersionMismatch implements Exception {
 }
 
 /// The original of an [error] thrown by a ledger query. Errors arrive wrapped
-/// from the background isolate, those of the migration twice.
+/// from the background isolate, those of the migration twice. drift wraps once
+/// more when its `ROLLBACK` fails because SQLite has already rolled back by
+/// itself, which it may do on a full disk or an I/O error.
 Object ledgerErrorCause(Object error) {
   var cause = error;
-  while (cause is DriftRemoteException) {
-    cause = cause.remoteCause;
+  while (true) {
+    switch (cause) {
+      case DriftRemoteException(:final remoteCause):
+        cause = remoteCause;
+      case CouldNotRollBackException(cause: final original):
+        cause = original;
+      default:
+        return cause;
+    }
   }
-  return cause;
 }
 
 @DriftDatabase(include: {'ledger.drift'})
@@ -93,9 +101,6 @@ class LedgerDatabase extends _$LedgerDatabase {
         },
       );
 
-  /// Every setting except `journal_mode` belongs to the connection, not to the
-  /// file. `foreign_keys` is ignored inside a transaction; drift runs
-  /// `beforeOpen` outside one.
   String? _journalMode;
 
   /// The journal mode SQLite uses, null before the database is open. `wal` is
@@ -103,6 +108,9 @@ class LedgerDatabase extends _$LedgerDatabase {
   /// That is accepted: with `synchronous = FULL` both survive a crash.
   String? get journalMode => _journalMode;
 
+  /// Every setting except `journal_mode` belongs to the connection, not to the
+  /// file. `foreign_keys` is ignored inside a transaction; drift runs
+  /// `beforeOpen` outside one.
   Future<void> _configureConnection() async {
     final mode = await customSelect('PRAGMA journal_mode = WAL').getSingle();
     _journalMode = mode.read<String>('journal_mode');

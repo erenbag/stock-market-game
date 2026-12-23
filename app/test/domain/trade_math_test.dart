@@ -85,6 +85,13 @@ void main() {
     });
   });
 
+  test('checkedSum reports a sum outside int64', () {
+    expect(checkedSum(42100, 42), 42142);
+    expect(checkedSum(9223372036854775806, 1), 9223372036854775807);
+    expect(() => checkedSum(9223372036854775807, 1), _overflows);
+    expect(() => checkedSum(-9223372036854775808, -1), _overflows);
+  });
+
   group('removedCostKurus', () {
     test('partial sale removes the average cost, half up', () {
       expect(removedCostKurus(42142, 3, 10), 12643);
