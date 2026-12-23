@@ -17,7 +17,7 @@ Tek geliştirici için hafif bir yöntem: sprint yok, akış var. Bu doküman ya
 ## Bitti tanımı (iş kapanmadan önce)
 - Testler önce yazıldı (RED kanıtı raporda).
 - CI yeşil, kod incelemesi yapıldı.
-- Doküman ve `CHANGELOG.md` güncel, güvenlik maddeleri işaretli.
+- Doküman ve `CHANGELOG.md` güncel, güvenlik maddeleri işaretli; faz kapanışında `README.md` > Roadmap da güncellenir.
 - Issue PR'la kapandı (`Closes #N`).
 
 ## Kapsam kuralı
