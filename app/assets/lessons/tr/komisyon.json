@@ -1,0 +1,24 @@
+{
+  "id": "komisyon",
+  "title": "Komisyon",
+  "popup": "Her alımda ve satımda küçük bir ücret ödersin.",
+  "body": [
+    "Borsada alım satımı senin adına aracı kurum yapar. Komisyon, onun bu iş için aldığı ücrettir. Oyunda oran binde 1'dir: 1.000 TL'lik işlemde 1 TL ödersin.",
+    "Komisyonu hem alırken hem satarken ödersin. Alırken ödediğin paraya eklenir, satarken eline geçen paradan düşülür. Hissede de fonda da oran aynıdır. Sonuç en yakın kuruşa yuvarlanır: 421,00 TL'lik işlemde komisyon 0,42 TL'dir.",
+    "Tek işlemde küçük görünür, ama her işlemde yeniden ödenir. Aldığın hisseyi satınca zarar etmemen için fiyatın yaklaşık binde 2 yükselmiş olması gerekir. İşlem sayısı arttıkça ödediğin toplam komisyon da artar."
+  ],
+  "example": {
+    "text": "10.000 TL'lik hisse aldın: komisyon 10 TL. Fiyat hiç değişmeden hepsini sattın: komisyon yine 10 TL. Hissenin fiyatı aynı kaldı, ama paran 20 TL azaldı."
+  },
+  "task": {
+    "question": "Her biri 10.000 TL'lik 10 işlem yaptın. Toplam kaç TL komisyon ödedin?",
+    "options": ["10 TL", "100 TL", "1.000 TL"],
+    "answer": 1,
+    "why": [
+      "10 TL, tek bir işlemin komisyonudur. Sen 10 işlem yaptın.",
+      "10.000 TL'nin binde 1'i 10 TL eder. 10 işlemde 10 × 10 = 100 TL ödersin.",
+      "1.000 TL, 10 işlemin toplam tutarı olan 100.000 TL'nin yüzde 1'idir. Oyunda oran yüzde 1 değil, binde 1'dir."
+    ]
+  },
+  "real_life": "Komisyon oranı aracı kurumdan aracı kuruma değişir. Komisyonun yanında vergi ve başka ücretler de olabilir."
+}
