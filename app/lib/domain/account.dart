@@ -7,16 +7,53 @@ library;
 
 import 'trade_math.dart';
 
-enum InstrumentKind { stock, fund }
+// `dbName` is the text stored in the ledger; every database mapping goes
+// through it, so renaming a Dart value cannot change stored data.
 
-enum TradeSide { buy, sell }
+enum InstrumentKind {
+  stock('stock'),
+  fund('fund');
 
-enum TradeSource { user, stopLoss }
+  const InstrumentKind(this.dbName);
+  final String dbName;
+}
 
-/// `voided` is the `void` status of the table (a reserved word in Dart).
-enum StopOrderStatus { active, triggered, cancelled, voided }
+enum TradeSide {
+  buy('buy'),
+  sell('sell');
 
-enum FundOrderStatus { pending, filled, cancelled, voided }
+  const TradeSide(this.dbName);
+  final String dbName;
+}
+
+enum TradeSource {
+  user('user'),
+  stopLoss('stop_loss');
+
+  const TradeSource(this.dbName);
+  final String dbName;
+}
+
+/// `void` is a reserved word in Dart, hence `voided`.
+enum StopOrderStatus {
+  active('active'),
+  triggered('triggered'),
+  cancelled('cancelled'),
+  voided('void');
+
+  const StopOrderStatus(this.dbName);
+  final String dbName;
+}
+
+enum FundOrderStatus {
+  pending('pending'),
+  filled('filled'),
+  cancelled('cancelled'),
+  voided('void');
+
+  const FundOrderStatus(this.dbName);
+  final String dbName;
+}
 
 enum TradeError {
   insufficientCash,
@@ -201,6 +238,9 @@ class AccountState {
 
   /// Ledger balance, the reserved part included.
   final int cashKurus;
+
+  /// Held positions only (`qty > 0`): the table keeps a row after everything is
+  /// sold, that row is left out here.
   final List<Position> positions;
   final List<StopOrder> activeStops;
   final List<FundOrder> pendingFundOrders;
@@ -211,15 +251,18 @@ class AccountState {
 
   /// Cash held back for pending fund buys: amount plus commission, order by
   /// order. Computed, never stored.
+  ///
+  /// Throws [TradeOverflow] if the total does not fit in int64.
   int get reservedKurus {
-    var total = 0;
+    var total = BigInt.zero;
     for (final order in pendingFundOrders) {
       final amount = order.amountKurus;
       if (order.side == TradeSide.buy && amount != null) {
-        total += amount + commissionKurus(amount);
+        total += BigInt.from(amount) + BigInt.from(commissionKurus(amount));
       }
     }
-    return total;
+    if (!total.isValidInt) throw TradeOverflow();
+    return total.toInt();
   }
 
   int get availableKurus => cashKurus - reservedKurus;

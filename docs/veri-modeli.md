@@ -489,7 +489,7 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-16 | `migration_vN_to_vN+1_preserves_ledger` | Her göç için; `SchemaVerifier` + değişmez tablolar aynı |
 | T-17 | `random_operation_sequences_keep_invariants` | Tohumlu rastgele AL/SAT/zarar kes/fon/temettü/hata dizileri (≥ 1.000 adım); her adımdan sonra A-1…A-13 boş |
 | T-18 | `order_transition_rules` | Kapanmış zarar kes ya da fon emri değişmez ve silinmez (`INSERT OR REPLACE` dahil); tetik fiyatı, tutar ve pay değiştirilemez |
-| T-19 | `rounding_vectors_match_engine` | Ortak test vektörleri Dart ve Python'da aynı sonucu verir (ADR-0005) |
+| T-19 | `rounding_vectors_match_adr_0005` | Ortak test vektörleri Dart ve Python'da aynı sonucu verir (ADR-0005) |
 | T-20 | `zero_dividend_skipped_once` | `amount_per_share_kurus = 0` → `skipped` satırı, defter satırı yok; yordam iki kez → tek satır |
 | T-21 | `trade_rejected_while_event_unapplied` | Etkin zarar keste fiyat boşluğu → hisse AL/SAT, zarar kes, fon emri ve iki iptal `eventsPending`; emir yazılmaz, imleç boşluğu geçmez; veri gelince olay sonra işlem uygulanır |
 | T-22 | `first_run_is_atomic` | İlk açılış işleminin ortasında hata → `meta`, `cash_ledger`, `market_cursor` boş; yeniden açılış hepsini birlikte yazar |
