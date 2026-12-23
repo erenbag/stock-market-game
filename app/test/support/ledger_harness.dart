@@ -30,8 +30,8 @@ Future<LedgerDatabase> openMemoryLedger({
   return db;
 }
 
-/// Gives the player every level up to [level] at the time of the cursor, without
-/// the conditions for it.
+/// Gives the player every level up to [level] at the time of the cursor,
+/// without the conditions for it.
 Future<void> raiseLevel(LedgerDatabase db, int level) =>
     db.transaction(() async {
       final now = await db.value('SELECT level FROM progress') as int;

@@ -1032,6 +1032,42 @@ void main() {
       expect(await rig.account.completeLesson('al-sat'), isTrue);
     });
 
+    test('a mark that could not be read back shows after the next tick',
+        () async {
+      final rig = _Rig(level: 1);
+      await rig.start();
+      rig.faults
+        ..failWhere = 'SELECT * FROM "lesson_popups"'
+        ..failWhereWith = _diskFull;
+      expect(await rig.account.markPopupSeen('al-sat'), isTrue);
+      expect(rig.count('lesson_popups'), 1);
+      expect(rig.account.progress!.popupsSeen, isEmpty);
+      rig.faults.failWhere = null;
+      await rig.tickAt(noon + 10000);
+      expect(rig.account.progress!.popupsSeen, {'al-sat'});
+    });
+
+    test('a lesson done while the clock is checked raises the level', () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      await rig.buy(1000);
+      for (final id in _lessons.skip(1)) {
+        await rig.account.completeLesson(id);
+      }
+      await rig.tickAt(_close3 + 60000);
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      expect(await rig.account.completeLesson('al-sat'), isTrue);
+      expect(rig.account.progress!.level, 2);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.canTrade(rig.now), isTrue);
+    });
+
     test('a bug in storing a mark is reported without its values', () async {
       final rig = _Rig(level: 1);
       await rig.start();

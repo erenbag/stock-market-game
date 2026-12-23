@@ -486,7 +486,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       try {
         _progress = (await store.loadStored()).withNext(before.next);
       } on Object catch (e, st) {
-        // It is in the ledger, whatever this says.
+        // It is in the ledger, whatever this says; the evaluation at the next
+        // tick reads it again.
+        _evaluatedAt = null;
         if (!isLedgerStorageFailure(e)) _report(e, st);
       }
       if (evaluate) {
@@ -721,8 +723,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         !listEquals(check(before), check(after));
   }
 
-  /// Notifies once if the account or the progress [changed], or [status] or [tradeBlock] did
-  /// since the last time.
+  /// Notifies once if the account or the progress [changed], or [status] or
+  /// [tradeBlock] did since the last time.
   void _publish({required bool changed}) {
     if (_disposed) return;
     final state = (status, tradeBlock(_market.nowMs()));
