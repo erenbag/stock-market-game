@@ -357,6 +357,10 @@ class _PriceHistory {
 
   /// [whole]: every tick of the candle is after the cursor and the order. If
   /// not, the low may be older than they are and only the close is certain.
+  ///
+  /// A whole candle does not tell the price of the tick that fired. The close
+  /// counts too: a jump inside the candle would otherwise sell at the trigger,
+  /// better than ticks do, and staying away would pay on average.
   static StopHit? _candleHit(StopOrder order, Candle c, int lastMs,
       {required bool whole}) {
     final trigger = order.triggerPriceKurus;
@@ -366,7 +370,7 @@ class _PriceHistory {
       price = c.c;
     } else {
       if (c.l > trigger) return null;
-      price = min(c.o, trigger);
+      price = min(min(c.o, trigger), c.c);
     }
     return StopHit(lastMs, orderId: order.id, priceKurus: price);
   }
