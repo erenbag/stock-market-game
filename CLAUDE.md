@@ -36,8 +36,8 @@ Ayrıntı ve tehdit modeli: `docs/guvenlik.md`; bildirim yolu: `SECURITY.md`.
 
 ## Komutlar
 Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanılır; Flutter PATH'te değildir, tam yolla çağrılır.
-- Motor testleri: `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests`
-- Kapsama (motor): `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests --cov=market_engine --cov-report=term-missing` (CI eşiği `--cov-fail-under=96`)
+- Motor testleri: `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests -n 6 --dist loadfile` (paralel; tek test için `-n` verme)
+- Kapsama (motor): `engine/.venv/Scripts/python -m pytest engine/tests scripts/tests -n 6 --dist loadfile --cov=market_engine --cov-report=term-missing` (CI eşiği `--cov-fail-under=96`)
 - Lint: `engine/.venv/Scripts/python -m ruff check engine scripts`
 - Config'ten uygulamayı üret: `engine/.venv/Scripts/python scripts/sync_config.py` (CI'daki denetim: `--check`)
 - Uygulama (`app/` içinde): `/c/dev/flutter/bin/flutter pub get`, `/c/dev/flutter/bin/flutter analyze`, `/c/dev/flutter/bin/flutter test`
