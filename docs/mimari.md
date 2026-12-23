@@ -57,4 +57,4 @@ Durum yönetimi ek paket olmadan `ChangeNotifier` + `ListenableBuilder` ile, gra
 
 ## Kararlar (ADR)
 
-0001 statik dosya ve zamanlanmış motor; 0002 GitHub Pages; 0003 repoda şifreli durum; 0004 sayaç tabanlı RNG; 0005 kuruş tamsayı; 0006 gelecek veri dosyada, istemci kırpar; 0007 cihazda SQLite (drift); 0008 Supabase (Firebase yerine); 0009 Kanban, TDD, kısa dallar; [0010](adr/0010-crash-reporting.md) çökme raporu yalnızca Play Console vitals (Kabul edildi, 2026-12-18). Ayrıntı: `docs/adr/`.
+0001 statik dosya ve zamanlanmış motor; 0002 GitHub Pages; 0003 repoda şifreli durum; 0004 sayaç tabanlı RNG; 0005 kuruş tamsayı; 0006 gelecek veri dosyada, istemci kırpar; 0007 cihazda SQLite (drift); 0008 Supabase (Firebase yerine); 0009 Kanban, TDD, kısa dallar; [0010](adr/0010-crash-reporting.md) çökme raporu yalnızca Play Console vitals (Kabul edildi, 2026-12-18); [0011](adr/0011-forward-priced-fund-orders.md) fon emri bir sonraki günlük fiyattan (2026-12-23). Ayrıntı: `docs/adr/`.

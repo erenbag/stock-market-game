@@ -7,6 +7,9 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 ## [Unreleased]
 
 ### Changed
+- App: Android cloud backup and device-to-device transfer of game data are turned off until the Phase 7 account sync.
+- Data model for the on-device database is final (`docs/veri-modeli.md`); fund orders fill at the next daily NAV (ADR-0011).
+- App: added `drift`, `sqlite3` and `path` (dev: `drift_dev`, `build_runner`); no ledger code yet.
 - Engine test suite runs in parallel (`pytest-xdist`, one worker per test file); same tests and coverage gate.
 - Engine: daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.
 - Engine: `corporate.json` keeps dividends for 400 days after the announcement (news and earnings stay at 30 days), so a player returning after a long absence can still collect them.
@@ -14,6 +17,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ### Fixed
 - Engine: a dividend whose amount rounds to 0 kuruş is no longer emitted (#47).
+- Config: the engine and `sync_config` reject a `commission_rate` outside 0 <= rate < 1.
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
 
 Phase 2b: process, quality and security docs.

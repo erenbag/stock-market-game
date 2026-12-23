@@ -24,6 +24,13 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 - [ ] **Faz 5 (depolama):** yerel veritabanı kişisel veri tutmaz; yedekleme kuralı yazılı.
 - [ ] **Faz 7:** RLS testleri geçer; `service_role` uygulamada yok; Play App Signing; gizlilik politikası, KVKK/GDPR veri silme isteği, yaş 13+.
 
+## Yedekleme (Faz 5)
+
+Android bulut yedeği ve cihazlar arası aktarım Faz 7'ye kadar **kapalıdır**: `AndroidManifest.xml` içinde `android:allowBackup="false"` ve `res/xml/data_extraction_rules.xml` (`cloud-backup` ve `device-transfer` için bütün alanlar dışarıda). `allowBackup` tek başına bazı Android 12+ üreticilerinde cihazdan cihaza aktarımı durdurmaz; kural dosyası bunun içindir. `app/test/platform_config_test.dart` denetler.
+
+- **Neden:** oyun verisi telefondan yalnız oyuncunun açtığı hesapla çıkar (Faz 7). WAL kipindeki veritabanının dosya yedeği yarım kopya verebilir.
+- **Bedeli:** telefon değişince ya da uygulama silinince ilerleme taşınmaz. Faz 7'deki hesap bunu çözer; o fazda bu kural yeniden değerlendirilir.
+
 ## Depo ve CI
 
 - [x] **Faz 3:** iş bazında en az `permissions`; secrets yalnızca gereken adımda; deploy yalnızca `main`'den; durum dosyası yayınlanmaz.

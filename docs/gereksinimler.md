@@ -29,26 +29,30 @@ Kaynak: Sürümler (al-sat, komisyon). Faz 5.
 - Verilen: eldeki hisse. Olduğunda: SAT. O zaman: gelirden komisyon ayrıca (satışta ayrı) kesilir; alt sınır yoktur.
 - Verilen: tüm tutarlar kuruş tamsayısıdır. Olduğunda: komisyon kuruş altı çıkar. O zaman: yarım yukarı yuvarlanır, en çok 2 ondalık gösterilir.
 - Verilen: işlem sırasında uygulama kapanır ya da AL'a iki kez dokunulur. Olduğunda: uygulama yeniden açılır. O zaman: işlem ya tamamen vardır ya hiç yoktur; çift dokunuş istemci emir kimliğiyle tek işlem olur (tek atomik SQLite işlemi).
-- Verilen: nakitten fazla tutarlı AL. Olduğunda: onay penceresi. O zaman: işlem reddedilir ve neden gösterilir (olmayan para harcanamaz; "korkutur ama engellemez" uyarılar içindir).
+- Verilen: nakitten fazla tutarlı AL. Olduğunda: onay penceresi. O zaman: işlem reddedilir ve neden gösterilir (olmayan para harcanamaz; "korkutur ama engellemez" uyarılar içindir). Bekleyen fon alımına ayrılan (bloke) tutar da harcanamaz.
+- Verilen: AL onay penceresi. Olduğunda: alım sonrası bu hissenin portföydeki payı %50'yi aşar (`concentration_warn_share`). O zaman: "Emin misin?" sorulur; oyuncu devam edebilir.
 
 ### FR-05 Zarar kes
 Kaynak: Sürümler (zarar kes), Seviye 2. Faz 5.
 - Verilen: 10 adet hisse ve 40,00 TL tetiği olan emir. Olduğunda: tick fiyatı 39,50 TL'ye düşer. O zaman: 10 adet 39,50 TL'den satılır (piyasa emri, kayma olabilir) ve komisyon kesilir.
-- Verilen: uygulama kapalıyken fiyat tetiğin altına inmiş. Olduğunda: uygulama açılır. O zaman: emir geriye dönük, tetiklendiği tick'in fiyatından uygulanır ve "Sen yokken" özetinde görünür. Uyarı: kapalılık yayımlanan pencereden uzunsa tetik anı fiyatı bulunmayabilir ([açık soru 9](#açık-sorular)).
+- Verilen: uygulama kapalıyken fiyat tetiğin altına inmiş. Olduğunda: uygulama açılır. O zaman: emir geriye dönük, tetiklendiği tick'in fiyatından uygulanır ve "Sen yokken" özetinde görünür. Kapalılık tick dosyalarından (yaklaşık 2 gün) uzunsa tetik saatlik, sonra günlük mumdan bulunur ve fiyat yaklaşık olur ([`veri-modeli.md`](veri-modeli.md) §7).
+- Verilen: etkin zarar kesi olan hisse. Olduğunda: ikinci emir verilir ya da hissenin tamamı elle satılır. O zaman: ikinci emir reddedilir (hisse başına tek etkin emir); tam satış emri kendiliğinden iptal eder.
 
 ### FR-06 Fonlar
 Kaynak: Sürümler (fonlar), Kararlar #7 (6 ondalık pay). Faz 2 (NAV), 5 (işlem).
 - Verilen: sektör fonu ve 2 bağımsız fon (para piyasası tipi ve daha oynak olanı). Olduğunda: motor günde bir NAV üretir. O zaman: sektör fonu üyelerini izler, para piyasası fonu düşmez, risk değeri 1-7 aralığındadır.
-- Verilen: fon alımı. Olduğunda: 100,00 TL'lik AL. O zaman: pay günlük NAV'dan, 6 ondalığa kesirli alınır; komisyon hisselerle aynıdır (binde 1, alış ve satışta ayrı).
+- Verilen: fon alımı. Olduğunda: 100,00 TL'lik AL. O zaman: emir bir sonraki günlük NAV'dan gerçekleşir; pay 6 ondalığa kesirli alınır; komisyon hisselerle aynıdır (binde 1, alış ve satışta ayrı) ([ADR-0011](adr/0011-forward-priced-fund-orders.md)).
+- Verilen: bekleyen fon emri. Olduğunda: NAV henüz gelmemiştir. O zaman: alım tutarı ve komisyonu bloke görünür, satıştaki pay ikinci kez satılamaz, emir iptal edilebilir.
 
 ### FR-07 Temettü
 Kaynak: Sürümler (temettü). Faz 2 (olay), 5 (ödeme).
 - Verilen: temettü dağıtan şirket ve ex anında elde 10 adet hisse. Olduğunda: ex anı gelir. O zaman: hak, hak kullanım (ex) anında eldeki adede göredir; adet × temettü o anda nakde yazılır (motorda ayrı ödeme günü yoktur) ve fiyat temettü kadar düşer.
-- Verilen: ex anı uygulama kapalıyken geçmiş. Olduğunda: uygulama açılır. O zaman: kaçırılan temettü, ex anındaki adetle işlenir, tek kez.
+- Verilen: ex anı uygulama kapalıyken geçmiş. Olduğunda: uygulama açılır. O zaman: kaçırılan temettü, ex anındaki adetle işlenir, tek kez (temettü yayın dosyasında 400 gün durur).
 
 ### FR-08 Portföy
 Kaynak: Ekranlar (hisse ekranı, Portföy). Faz 5.
 - Verilen: açık pozisyonlar. Olduğunda: Portföy açılır. O zaman: her pozisyonun adedi, maliyeti, kâr/zararı ve toplam dağılım görünür; hisse ekranında yalnızca fiyat, grafik, AL/SAT ve eldeki adet vardır.
+- Verilen: işlem yapmış oyuncu. Olduğunda: Portföy açılır. O zaman: son 20 hareket (alım, satım, zarar kes, fon emri, temettü) listelenir; maliyet ortalamadır ve alış komisyonunu içerir, temettü maliyeti düşürmez.
 - Verilen: kayıt telefonda. Olduğunda: uygulama yeniden başlar. O zaman: nakit, pozisyon ve emirler aynen geri gelir (şema sürümlü yerel veritabanı).
 
 ### FR-09 Haberler
@@ -91,7 +95,7 @@ Kaynak: Ekranlar ve akış. Faz 4.
 
 ### FR-17 İnternetsiz devam
 Kaynak: Geliştirme fazları (Faz 4). Faz 4.
-- Verilen: son indirilmiş veri. Olduğunda: bağlantı yok. O zaman: uygulama son veriyle açılır, bayat veri uyarısı gösterir, işlem ve ders çalışır.
+- Verilen: son indirilmiş veri. Olduğunda: bağlantı yok. O zaman: uygulama son veriyle açılır, bayat veri uyarısı gösterir, ders çalışır. İşlem yalnız indirilmiş fiyat penceresi içinde (en çok yaklaşık 12 saat) çalışır; pencere bitince kapalıdır.
 
 ### FR-18 Motorun kesintisiz devamı
 Kaynak: Teknik yapı (sürekli çalışma). Faz 2.
@@ -109,7 +113,7 @@ Kaynak: Teknik yapı (yayın). Faz 3.
 | --- | --- | --- | --- |
 | NFR-01 | Monitöre geçiş süresi | ≤ 0,5 sn | Karar (`tasarim.md`) |
 | NFR-02 | Uygulama açılışı (orta segment Android) | ≤ 3 sn | Öneri |
-| NFR-03 | İnternetsiz çalışma | Son veriyle tüm yerel özellikler çalışır | Karar (Faz 4) |
+| NFR-03 | İnternetsiz çalışma | Son veriyle tüm yerel özellikler çalışır (işlem: yalnız indirilmiş pencere içinde, FR-17) | Karar (Faz 4) |
 | NFR-04 | İlk indirme boyutu | ≤ 2 MB (1 yıllık geçmiş dahil); ölçülen 815 KiB (2026-12-17) | Öneri |
 | NFR-05 | Yayın hattı gecikme toleransı | ≥ 6 sa (pencere 12 sa, her çalışmada yenilenir) | Öneri |
 | NFR-06 | Determinizm | Aynı tohum ve girdi aynı çıktı; bölünmüş ve tek seferlik ilerleme aynı | Karar |
@@ -191,10 +195,10 @@ Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 3. **Gecikme toleransı (NFR-05):** ≥ 6 sa öneri. Pencere 12 sa ve her çalışma yeniler (`plan.md`); 6 sa hedefinin tanımı (en kötü çalıştırma boşluğu mu?) onaylanmalı.
 4. **Desteklenen en eski Android (NFR-12):** şimdilik Flutter varsayılanı (`flutter.minSdkVersion`); bilinçli bir karar verilmedi.
 5. **Erişilebilirlik (NFR-09):** %200 yazı ölçeği hedefi öneri; ekran okuyucu ve kontrast oranı kapsamı belirsiz.
-6. **AL ekranında risk göstergesi ve büyük alımda "Emin misin?" (`tasarim.md` > öneri):** karar değil; eşik değeri yok. FR'ye alınmadı.
+6. **AL ekranında risk göstergesi ve büyük alımda "Emin misin?":** kapandı (2026-12-23). Alım sonrası tek hissenin payı portföyün %50'sini aşınca uyarılır, engellenmez (FR-04).
 7. **"Sen yokken" özetinin kapsamı ve 2 dakikalık turun içeriği (`tasarim.md` > öneri):** FR-15 yalnızca asgari davranışı yazar.
 8. **Seviye atlama şartları ve unvanlar (FR-12):** issue #20'de karar bekliyor.
-9. **Zarar kes tetiği kapalıyken (FR-05):** "geriye dönük" uygulama kararı var, ama tetik anındaki fiyatın dosyada bulunma süresi (pencere 2 gün) uzun bir kapalılıkta yetmeyebilir; sınır davranışı Faz 5 planında yazılmalı.
+9. **Zarar kes tetiği kapalıyken (FR-05):** kapandı (2026-12-23). Tick yoksa saatlik, sonra günlük mumdan bulunur (FR-05, `veri-modeli.md` §7).
 10. **Sinyalin tanımı (FR-10):** neyin "sinyal" sayıldığı (haberin yön ipucu mu, ayrı bir gösterge mi) Faz 6 planında netleşmeli.
 
 2. aşama özellikleri (kaldıraç, açığa satış, halka arz, opsiyon, fiyat etkisi, bulmaca, lig, bildirimler) bu dokümanın kapsamı dışındadır; fiyat etkisi için motor yapısı hazırdır (`test_simulator.py::test_no_impact_equals_default`, `::test_constant_impact_raises_prices`).

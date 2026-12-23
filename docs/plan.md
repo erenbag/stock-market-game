@@ -47,7 +47,7 @@ Ortak tanım; her fazın kendine özgü kısmı fazın başındaki "Kapı" satı
 - **Giriş kapısı:** o fazın ayrıntılı planı `docs/superpowers/plans/` altında yazılmış ve onaylanmış (`CLAUDE.md`); fazın issue'ları Hazır tanımını sağlıyor ([`surec.md`](surec.md)); önceki fazın çıkış kapısı geçilmiş.
 - **Çıkış kapısı:** işler Bitti tanımını sağlıyor (`surec.md`); faz sonunda denenebilir çıktı gösterilebiliyor; kod incelemesi ve doğrulama çıktısı var; `CHANGELOG.md` güncel ve sürüm etiketi atılmış; backlog birlikte gözden geçirilmiş; ilgili [güvenlik](guvenlik.md) maddeleri işaretli; faza özgü ek şart varsa "Kapı" satırında yazılı.
 
-Gereksinim numaraları [`gereksinimler.md`](gereksinimler.md), güvenlik maddeleri [`guvenlik.md`](guvenlik.md), veri tabloları [`veri-modeli.md`](veri-modeli.md) (taslak, Faz 5 planı onayında kesinleşir), test katmanları [`test-stratejisi.md`](test-stratejisi.md) içindedir.
+Gereksinim numaraları [`gereksinimler.md`](gereksinimler.md), güvenlik maddeleri [`guvenlik.md`](guvenlik.md), veri tabloları [`veri-modeli.md`](veri-modeli.md) (cihaz veritabanı 2026-12-23'te kesinleşti; Supabase bölümü Faz 7'ye kadar taslak), test katmanları [`test-stratejisi.md`](test-stratejisi.md) içindedir.
 
 ---
 
@@ -253,7 +253,7 @@ def test_load_config_rejects_missing_key(tmp_path):
 - 5.6 Portföy ekranı: maliyet, kâr/zarar, dağılım.
 - 5.7 Yerel kayıt (öneri: `drift`/sqlite) + şema sürümü.
 
-Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (Faz 5 planı onayında kesinleşir; açık noktaları o planda karara bağlanır, özellikle uzun kapalılıkta zarar kes). Göç testleri (§8, `SchemaVerifier`) ve defter değişmezlik testleri (T-01...T-22, A-1...A-10) ayrı iş olarak planlanır; ayrı issue açılmaz, #31-#37'nin kabul ölçütüne girer.
+Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinleşti; uzun kapalılıkta zarar kes mum yedeğiyle bulunur). Göç testleri (§8, `SchemaVerifier`) ve defter değişmezlik testleri (T-01...T-27, A-1...A-12) ayrı iş olarak planlanır; ayrı issue açılmaz, #31-#37'nin kabul ölçütüne girer.
 
 **Gereksinimler:** FR-04, 05, 06, 07, 08; NFR-13. **Güvenlik:** MASVS Faz 5 (depolama). **Yayın/işletme:** iç sürüm; şema sürümü ve göç yedeği (`VACUUM INTO`) cihazda.
 
@@ -301,7 +301,7 @@ Olasılık / etki: D düşük, O orta, Y yüksek. Her fazın çıkış kapısın
 | R4 | Python ya da kütüphane sürümü/işletim sistemi farkıyla belirlenimin bozulması | D | Y | Altın test, sabit Python 3.12 ve aynı runner türü; çapraz işletim sistemi denetimi ([#11](https://github.com/erenbag/stock-market-game/issues/11)) | 3 |
 | R5 | Yayınlanan dosyaların değiştirilmesi (imza yok) | D | Y | Dosya imzası ve uygulamada doğrulama ([#48](https://github.com/erenbag/stock-market-game/issues/48)); o zamana dek şema doğrulama | 3, 4 |
 | R6 | Pages boyut/trafik sınırları ya da Actions kotası | D | O | Eski pencereleri sil (3.2); NFR-04 boyut ölçümü; barındırma değiştirmek ADR-0002'yi günceller | 3 |
-| R7 | Uzun kapalılıkta zarar kes/temettü tetik fiyatı dosyada yok | O | O | Mum yedeği önerisi, Faz 5 planında karara bağlanır ([`veri-modeli.md`](veri-modeli.md) Açık noktalar 1) | 5 |
+| R7 | Uzun kapalılıkta zarar kes/temettü tetik fiyatı dosyada yok | O | O | Zarar kes için mum yedeği ([`veri-modeli.md`](veri-modeli.md) §7); temettü dosyada 400 gün durur | 5 |
 | R8 | Play politikası: finans temalı uygulama, yaş sınırı | O | Y | Gerçek para/tavsiye yok, 13+ (NFR-08); politika taraması ve gizlilik politikası ([#46](https://github.com/erenbag/stock-market-game/issues/46)) | 7 |
 | R9 | Kapalı test için 12 testçi bulunamaması (14 gün) | O | O | Erken davet listesi; 7.4 başında başlanır, takvime pay bırakılır | 7 |
 | R10 | Tek geliştirici: zaman darlığı, kapsam kayması, kişi bağımlılığı | Y | O | Kanban sınırı 2, kapsam kuralı ([`surec.md`](surec.md)); her şey yazılı ve depoda | tümü |
