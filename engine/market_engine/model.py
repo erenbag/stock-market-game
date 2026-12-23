@@ -34,6 +34,7 @@ class ModelParams:
 
 
 def params_for(company: Company) -> ModelParams:
+    # Frozen while a live model uses it: params_v2 takes drift, reversion and floor from here.
     m = _VOL_MULTIPLIER[company.vol_class]
     reversion = math.log(2) / 2.0
     stationary_std = 0.04 * m

@@ -2,13 +2,15 @@ import hashlib
 import json
 import re
 from collections import Counter
-from dataclasses import FrozenInstanceError, asdict, replace
+from dataclasses import FrozenInstanceError, replace
 from itertools import pairwise
 from statistics import median
 
 import pytest
 
 from market_engine.config import load_config
+from market_engine.corporate import earnings_surprise, earnings_time
+from market_engine.model import params_v2
 from market_engine.news import load_templates as load_old_templates
 from market_engine.news_v2 import (
     LIVE_SCHEDULE,
@@ -583,18 +585,46 @@ def test_another_version_uses_its_own_streams_and_constants():
     assert effect.halflife_ms == 300_000
 
 
+# Named one by one: a new field with a neutral default does not change version 2.
+FROZEN_MODEL_FIELDS = (
+    "version", "accuracy", "templates", "company_news_per_day", "sector_news_per_day",
+    "kind_cuts", "fundamental_strength", "major_strength", "long_term_strength",
+    "rumor_strength", "sector_strength", "class_factors", "after_ms", "after_halflife_ms",
+    "after_mean", "after_sd", "long_term_ms", "long_term_mean", "long_term_sd", "rumor_jump",
+    "confirmed_jump", "rumor_after_sd", "resolve_min_ms", "resolve_ratio", "leak_probability",
+    "false_moves_per_day", "move_share", "move_strength", "move_min_ms", "move_max_ms",
+    "earnings_share", "value_vol", "noise_std",
+)
+FROZEN_PARAMS = (
+    "drift_per_day", "value_vol", "reversion", "price_vol", "rumor_halflife_days", "log_floor",
+)
+
+
+def _computed_inputs(c):
+    """What the engine computes for a company from constants outside the model."""
+    params = params_v2(c, MODEL.value_vol, MODEL.noise_std)
+    surprise = earnings_surprise(c, ScriptedRng({}, normal=1.0), 0)
+    # 12 digits: the last bits of log() may differ between platforms
+    return [
+        *(f"{getattr(params, name):.12g}" for name in FROZEN_PARAMS),
+        earnings_time(c, 0),
+        f"{surprise:.12g}",
+    ]
+
+
 def test_inputs_of_model_2_are_frozen():
     frozen = {
-        "model": asdict(NewsModel(2)),
+        "model": {name: getattr(MODELS[2], name) for name in FROZEN_MODEL_FIELDS},
         "templates": [
             [i, t.id, t.kind, t.direction]
             for i, t in enumerate(load_templates("news_templates_v2.json"))
         ],
         "universe": [[c.id, c.vol_class, c.sector_id, c.earnings_weekday] for c in U.companies],
+        "computed": [[c.id, *_computed_inputs(c)] for c in U.companies],
     }
     data = json.dumps(frozen, sort_keys=True, separators=(",", ":")).encode()
     assert hashlib.sha256(data).hexdigest() == (
-        "2a6bb85cada49b5db93c4f177e33851b6165a959f9ebdf5ba5e6cc5fc8369790"
+        "f84b203805faf2c0a3a0251915dea33f14a98d1dd4a23d34831ce91cc1e1963c"
     ), "inputs of a live model changed: open a new model version and a new switch time"
 
 

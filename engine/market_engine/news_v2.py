@@ -201,6 +201,7 @@ def _after_news(model: NewsModel, t_ms: int, amount: float) -> Effect:
 def _company_event(
     c: Company, t_ms: int, tpl: Template, effect: float, follow_up_of: str | None = None
 ) -> NewsEvent:
+    # Follow-ups of two rumors can very rarely share an id; the simulator handles it.
     return NewsEvent(
         id=f"{t_ms}-{c.id}-{tpl.id}",
         time_ms=t_ms,

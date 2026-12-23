@@ -52,6 +52,7 @@ def earnings_time(company: Company, week_index: int) -> int:
 
 def earnings_surprise(company: Company, rng: Rng, week_index: int) -> float:
     """Hidden surprise of one report; it does not depend on the price path."""
+    # 0.15 and the formula are frozen while a live model uses them.
     return 0.15 * rng.normal(f"earn|{company.id}", earnings_time(company, week_index))
 
 
