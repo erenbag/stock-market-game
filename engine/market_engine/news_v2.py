@@ -11,6 +11,7 @@ Strengths, the outcome of a rumor, leaks and fake moves are secret. They stay in
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -127,6 +128,17 @@ class NewsModel:
 
     def factor(self, c: Company) -> float:
         return self.class_factors[c.vol_class - 1]
+
+    @property
+    def lookback_ms(self) -> int:
+        """Longest time from a first item to the end of its last effect."""
+        settled = math.ceil(self.resolve_min_ms * self.resolve_ratio) + self.after_ms
+        return max(self.after_ms, self.long_term_ms, self.move_max_ms, settled)
+
+    @property
+    def lookahead_ms(self) -> int:
+        """Longest time from the start of a leak to its news."""
+        return self.move_max_ms
 
 
 MODELS: dict[int, NewsModel] = {2: NewsModel(2)}
