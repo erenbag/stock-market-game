@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Durum: Taslak (2026-12-23), kullanıcı onayı bekliyor.** Onaydan önce ürün kodu yazılmaz. Sondaki "Kullanıcı kararları" onaylanınca başlar. Faz 5 birleşmiş olmalıdır. Görev 7 (Figma) ile Görev 8-10 (ders metinleri) ayrı onay kapısıdır.
+> **Durum: Kararlar verildi (2026-12-23), plan son onayı bekliyor.** Onaydan önce ürün kodu yazılmaz. Faz 5 ve [Faz 6a haber modeli](2026-12-23-faz-6a-haber-modeli.md) (PR 1) birleşmiş olmalıdır. Görev 7 (Figma) ile Görev 8-10 (ders metinleri) ayrı onay kapısıdır.
 
 **Goal:** Oyuncu haberleri okur, 1-3. seviye derslerini tamamlar, şartları sağlayınca seviye atlar; ofisi değişir ve yeni araçlar (zarar kes, sektör fonu, mum grafiği, göstergeler, değer tablosu) açılır.
 
@@ -10,7 +10,8 @@
 - `domain/` saf Dart'tır: haber akışı, günlük portföy geçmişi, seviye kuralı, gösterge ve oran hesabı. Veritabanı, saat ve ekran metni bilmez.
 - İlerleme aynı SQLite defterindedir (şema v2). Portföy geçmişi saklanmaz; işlemler, günlük mumlar ve NAV'lardan yeniden kurulur.
 - Ders kataloğu (kimlik, seviye, tetik) Dart'ta, ders metni dil başına JSON'dadır. Haber metni ARB'dedir.
-- Motorda yeni iş yoktur: yayımlanan dosyalar yeterlidir, `schema_version` 1 kalır, piyasa sıfırlanmaz.
+- Haber modeli Faz 6a'da ayrı değişir; bu planda motor işi yoktur. `schema_version` 1 kalır, piyasa sıfırlanmaz.
+- Seviye şartları kodda değil `config/levels.json`'dadır; yeni şart türü eklenebilir.
 
 **Tech Stack:** Flutter 3.50.3, Dart 3.14, drift 2.36 (mevcut). Yeni paket yok.
 
@@ -37,7 +38,7 @@
 
 ## Review Focus
 
-1. **Oyuncu haftalarca yoktur.** Kapalı geçen günler yeniden kurulur, seviye bir kez ve doğru günle yazılır; 30 günden eski haberler için hata değil açıklama çıkar. → Görev 3, 6, 12.
+1. **Oyuncu haftalarca yoktur.** Kapalı geçen günler yeniden kurulur, seviye bir kez ve doğru günle yazılır; listenin kapsamı dışında kalan haberler için hata değil açıklama çıkar. → Görev 3, 6, 12.
 2. **Faz 5 defteri olan telefon güncellenir.** Para, emir ve hareketler aynen kalır; etkin zarar kes çalışmaya devam eder. → Görev 1, 6.
 3. **Cihaz saati ileri alınır.** Gelecek haber gösterilmez; seviye en çok yayımlanmış veri kadar (yaklaşık 12 saat) ilerleyebilir. → Görev 2, 6.
 4. **Dosyada tanınmayan haber şablonu, şirket ya da tür vardır.** Genel metin çıkar, liste çökmez. → Görev 2, 12.
@@ -49,7 +50,7 @@
 
 ### Haber verisi (koddan okundu)
 
-`news.json` satırı: `id, time_ms, kind, template_id, company_id, sector_id, params`. `kind` = `fundamental | rumor | sector`. `params` yalnız `{"company": id}` ya da `{"sector": id}` taşır; ad `universe.json`'dan (şirket) ya da ARB'den (sektör) gelir. Dosyada son 30 gün ve yaklaşık 12 saatlik gelecek vardır. Uygulama bunu zaten ayrıştırır (`NewsItem`, `MarketSnapshot.news`), göstermez.
+`news.json` satırı: `id, time_ms, kind, template_id, company_id, sector_id, params`. `kind` = `fundamental | major | long_term | rumor | rumor_confirmed | rumor_denied | sector`; takip haberinde ayrıca isteğe bağlı `follow_up_of` (ilk haberin `id`'si) vardır (Faz 6a). `params` yalnız `{"company": id}` ya da `{"sector": id}` taşır; ad `universe.json`'dan (şirket) ya da ARB'den (sektör) gelir. Dosyada son 30 gün ve yaklaşık 12 saatlik gelecek vardır. Uygulama bunu zaten ayrıştırır (`NewsItem`, `MarketSnapshot.news`), göstermez.
 
 Bilanço ve temettü duyurusu `news.json`'da **yoktur**, `corporate.json`'dadır. Uygulama şimdilik yalnız `dividends` alanından `company_id`, `ex_ms`, `amount_per_share_kurus` okur; `earnings` ve `announce_ms` okunmaz. Haber akışı üç kaynağı birleştirir (Görev 2).
 
@@ -61,30 +62,24 @@ Evet, motor değişmez. Dosyada `net_income_kurus`, `book_value_per_share_kurus`
 - **PD/DD** = fiyat ÷ son bilançodaki hisse başına defter değeri.
 - `eps_kurus` kullanılmaz: haftalık hisse başı kâr yaklaşık 2-33 kuruştur ve tam sayıya yuvarlanınca ucuz hissede büyük hata verir.
 
-### Ölçüm: motorun getiri dağılımı
+### Ölçüm: yeni haber modeliyle getiri dağılımı
 
-Yöntem: 60 deneme tohumu, 60 gün ısınma + 120 gün, saatlik adım, komisyon dahil; strateji başına 300 örnek (haberi izleyen iki kuralda 60). Ders ve yoğunlaşma şartı hesaba katılmadı, 3. seviye 2. seviyeyi beklemeden sayıldı; bu yüzden süreler alt sınırdır.
+Yöntem: Faz 6a modelinin denemesi, 60 tohum × 120 gün, saatlik kayıt, komisyon dahil; strateji başına 300 örnek (haberi izleyen iki kuralda 60; günde bir kez bakar). Ders ve yoğunlaşma şartı hesaba katılmadı, 3. seviye 2. seviyeyi beklemeden sayıldı; bu yüzden süreler alt sınırdır. Eski modelin aynı yöntemle değerleri parantezdedir.
 
 | Oyuncu | 30 günlük getiri (%10 / ortanca / %90) | +%2, 3 gün: 30 / 60 günde ulaşan; ortanca | +%10, 7 gün: 30 / 60 günde ulaşan; ortanca |
 | --- | --- | --- | --- |
-| 5 hisse alıp bekleyen | −11,0 / +3,0 / +18,7 | %73 / %83; 12 gün | %21 / %46; 72 gün |
-| Yarısı hisse, yarısı para piyasası fonu | −5,1 / +1,9 / +9,7 | %63 / %79; 19 gün | %3 / %23; 120 günden uzun |
-| Her gün rastgele hisse değiştiren | −9,2 / +1,3 / +15,5 | %67 / %78; 16 gün | %15 / %38; 94 gün |
-| Söylentiyi izleyip 3 gün tutan | −9,9 / +4,9 / +21,6 | %73 / %82; 15,5 gün | %27 / %47; 73 gün |
-| Doğrulanmış iyi haberi izleyip 3 gün tutan | +10,7 / +28,4 / +41,7 | %98 / %100; 7 gün | %80 / %100; 21 gün |
-
-Haberin yönü ile fiyatın gerçekten o yöne gitmesi:
-
-| Haber | 1 gün sonra | 3 gün sonra | 7 gün sonra |
-| --- | --- | --- | --- |
-| Doğrulanmış (`fundamental`) | %70, ortalama +%1,9 | %73, +%4,1 | %71, +%5,9 |
-| Söylenti (`rumor`) | %58, +%0,7 | %56, +%1,0 | %52, +%0,5 |
+| 5 hisse alıp bekleyen | −8,7 / +4,5 / +21,0 | %75 / %83; 11 gün (%73 / %84; 11) | %28 / %50; 61 gün (%23 / %48; 64) |
+| Yarısı hisse, yarısı para piyasası fonu | −4,0 / +2,7 / +10,9 | %72 / %81; 15 gün (%66 / %80; 18) | %8 / %30; 106 gün (%5 / %25; 114) |
+| Her gün rastgele hisse değiştiren | −10,1 / +1,9 / +15,5 | %70 / %81; 14 gün (%73 / %84; 16) | %17 / %41; 77 gün (%19 / %44; 74) |
+| Söylentiyi izleyip 3 gün tutan | −13,0 / +1,4 / +16,9 | %62 / %70; 12 gün (%73 / %87; 14) | %22 / %40; 80 gün (%13 / %55; 57) |
+| İyi haberi izleyip 3 gün tutan | −9,6 / +3,8 / +19,8 | %68 / %77; 13 gün (%100 / %100; 6) | %18 / %48; 68 gün (%90 / %100; 20) |
 
 Sonuçlar:
 
-1. Motorda "10'da 7" yalnız söylentinin **ilk itişinin** yönüdür. Etki sönümlendiği için oyuncu fiyatta 10'da 5-6 görür. Ders "söylentilerin 10'da 7'si tutar" diyemez.
-2. Doğrulanmış haberin yönü motorda hep doğrudur ve fiyat ona günler içinde yaklaşır (yarı ömür 2 gün). Haberi izlemek gerçekte olmayacak kadar kolay kazandırır (120 günde ortanca +%157). Tek oyunculu oyunda oynanabilir, ligde sorun olur (Karar 4).
-3. F/K değerlerinin %90'ı 10,4-15,1, PD/DD'ninki 1,36-2,02 arasındadır. Bütün şirketler aynı orandan üretildiği için farklar sektörden değil, fiyatın değerden sapmasından ve bilanço gürültüsünden gelir. Tablo öğretmeye yeter.
+1. **Seviye rakamları aynı kalır.** Sıradan oyuncularda süreler neredeyse değişmedi; haber kestirmesi kapandı.
+2. Haberin çıktığı saatten sonra alan için fiyat yazı tura gibidir: 1, 3 ve 7 gün sonra haberin yönünde olma oranı %50.
+3. "10'da 7" artık tam doğrudur: söylentilerin 10'da 7'si doğrulanır. Yine de söylenti almak ortalamada kazandırmaz, çünkü fiyat bu olasılığı anında içerir.
+4. F/K değerlerinin %90'ı 10,1-15,6, PD/DD'ninki 1,34-2,08 arasındadır. Bütün şirketler aynı orandan üretildiği için farklar sektörden değil, fiyatın değerden sapmasından ve bilanço gürültüsünden gelir. Tablo öğretmeye yeter.
 
 ## Alan denetimi: Faz 5 ve Faz 7 ile karşılaştırma
 
@@ -97,12 +92,14 @@ Sonuçlar:
 | Zarar kes kilidi | Faz 5'te herkese açık; tasarımda 2. seviyede | Etkin emirler çalışır ve iptal edilebilir; yenisi 2. seviyeye kadar konamaz |
 | Sektör fonu kilidi | Faz 5'te herkese açık | Eldeki pay tutulur ve satılabilir, bekleyen emir gerçekleşir; yeni alım 2. seviyede |
 | Temettü | Tasarımda 2. seviyede "açılır"; FR-12 kilitli sayar; Faz 5 herkese öder | Para her seviyede ödenir; 2. seviyede açılan şey dersidir (Karar 3) |
-| Sinyal tanımı | `gereksinimler.md` açık soru 10 | Sinyal = söylenti (`kind = rumor`) (Karar 4) |
+| Sinyal tanımı | `gereksinimler.md` açık soru 10 | Sinyal = söylenti (`kind = rumor`); tuttuğu = `rumor_confirmed` geldiği (Karar 4) |
+| Haberi kaçırma | Bildirim yok, oyuncu günde birkaç kez bakar | Kaçıran zarar etmez (Faz 6a ölçümü); uzun vadeli haber 21 gün listede kalır |
+| Zarar kes ve büyük haber | Fiyat bir tick'te %10-20 oynayabilir; satış tetiğin belirgin altından olur | Kural değişmez; zarar kes penceresine tek cümle ve ders 2, 12'de anlatım (Görev 9, 13) |
 | Bulmaca (2. aşama) | Günde 20 × 100 TL = 2.000 TL, yani başlangıç parasının %2'si; seviye hedefini 1-2 günde doldurur | Bugün etkisi yok. Bulmaca gelince ödül, seviye ölçüsünden düşülmelidir; #20'ye not |
 | Lig (#21) | Lig bakiyesi ayrıdır; seviye kilitleri ligde geçerli mi belli değil | Seviye yalnız ana defterden ölçülür; soru #21'e yazılır |
 | Eşitleme çakışması (Faz 7) | "Bu cihaz / bulut" seçiminde eski kopya seçilirse unvan geri alınır | Faz 7'ye kural: seviye ve ders kayıtlarında iki kopyanın birleşimi alınır |
 | "Sen yokken" (Faz 7) | Yoklukta atlanan seviye özetlenmeli | `level_events.attained_ms` bunu taşır |
-| Gösterge ve model | Oyunda fiyat gerçek değere geri çekilir; aşırılık göstergeleri gerçekte olduğundan iyi çalışabilir | 3. seviye derslerinde "Unutma" notu |
+| Gösterge ve model | Oyunda fiyatın küçük bir kısmı geri çekilir; aşırılık göstergeleri gerçekte olduğundan biraz iyi çalışabilir | 3. seviye derslerinde "Unutma" notu |
 | Piyasa sıfırlama | `genesis --force` günlük mumları değiştirir, geçmiş yanlış hesaplanır | Faz 5'teki "manifest'e piyasa kimliği" işi Faz 7'den önce şart; bu fazda çözülmez |
 
 ---
@@ -111,7 +108,7 @@ Sonuçlar:
 
 Seviye N'ye geçiş için ikisi de gerekir:
 
-1. **Portföy:** arka arkaya `hold_days` piyasa günü kapanışında toplam değer ≥ başlangıç parası × (1 + hedef) **ve** en büyük tek hissenin değeri ≤ toplamın %50'si (`concentration_warn_share`, Faz 5 uyarısıyla aynı ölçü). Fon tek hisse sayılmaz.
+1. **Portföy:** arka arkaya `hold_days` piyasa günü kapanışında toplam değer ≥ başlangıç parası × (1 + hedef) **ve** en büyük tek hissenin değeri ≤ toplamın %50'si (`max_stock_share`; Faz 5'teki uyarının ölçüsüyle aynı hesap). Fon tek hisse sayılmaz.
 2. **Ders:** bulunduğu seviyenin bütün dersleri tamam (Karar 2).
 
 Ayrıntılar:
@@ -121,16 +118,25 @@ Ayrıntılar:
 - Kazanma anı = son gerekli kapanış ile o seviyenin son dersinin zamanından geç olanı. 2. seviyenin günleri defterin açılışından sayılır. 3. seviyenin günleri bu andan **sonraki** kapanışlardan sayılır; uzun yokluktan sonra iki seviye birden atlanmaz.
 - Değerlendirme yalnız ileri gider; değer sonra düşerse seviye kalır.
 
-`config/game.json` (geçici, #20):
+Şartlar `config/levels.json`'dadır (geçici rakamlar, #20):
 
-| Anahtar | Değer | Dart (`GameConfig`) |
-| --- | --- | --- |
-| `level2_target_return` | 0.02 | `level2TargetBp = 200` |
-| `level2_hold_days` | 3 | `level2HoldDays = 3` |
-| `level3_target_return` | 0.10 | `level3TargetBp = 1000` |
-| `level3_hold_days` | 7 | `level3HoldDays = 7` |
+```json
+{"levels": [
+  {"level": 2, "conditions": [
+    {"type": "portfolio_hold", "target_return": 0.02, "hold_days": 3, "max_stock_share": 0.5},
+    {"type": "lessons_done"}]},
+  {"level": 3, "conditions": [
+    {"type": "portfolio_hold", "target_return": 0.10, "hold_days": 7, "max_stock_share": 0.5},
+    {"type": "lessons_done"}]}
+]}
+```
 
-Gerekçe yukarıdaki tablodur: 2. seviye çoğu oyuncuya 1-3 haftada gelir, 3. seviye 1-3 ay sürer. 5 hisse alıp bekleyenlerin %11'i 120 günde bile +%2'ye 3 gün ulaşamaz; hedefi büyütmek bu payı artırır.
+- **Rakam değiştirmek:** dosya düzenlenir, `sync_config.py` çalışır; kod değişmez.
+- **Şart eklemek ya da çıkarmak:** var olan türler listeye yazılır ya da silinir. Yeni bir tür (örnek: "en az 3 sektör") tek bir Dart sınıfı, denetleyicideki tür listesi, bir ARB metni ve test ister. `switch` tür listesini eksiksiz ister; unutulan yer derlenmez.
+- Bütün şartlar birlikte sağlanmalıdır. Ayrı dosya olduğu için motor ve `GameConfig` değişmez.
+- Rakam değişince kazanılmış unvanlar kalır; henüz kazanılmamış seviye yeni rakamlarla baştan değerlendirilir.
+
+Gerekçe yukarıdaki tablodur: 2. seviye çoğu oyuncuya 1-3 haftada gelir, 3. seviye 1-3 ay sürer. 5 hisse alıp bekleyenlerin %10'u 120 günde bile +%2'ye 3 gün ulaşamaz; hedefi büyütmek bu payı artırır.
 
 ## Veri modeli: şema v2
 
@@ -165,7 +171,7 @@ BEGIN SELECT RAISE(ABORT, 'level_transition'); END;
 
 ## Haber metinleri
 
-Anahtar kuralı: `template_id` → `news` + PascalCase. Türkçe metin `engine/market_engine/news_templates.json` > `text_tr` ile birebir aynıdır (test Görev 2).
+Anahtar kuralı: `template_id` → `news` + PascalCase. Türkçe metin `engine/market_engine/news_templates_v2.json` > `text_tr` ile birebir aynıdır (test Görev 12). 32 şablon vardır; yeni 12'sinin metni Faz 6a planındadır.
 
 | `template_id` | ARB anahtarı | Tür |
 | --- | --- | --- |
@@ -174,10 +180,16 @@ Anahtar kuralı: `template_id` → `news` + PascalCase. Türkçe metin `engine/m
 | `rumor_takeover`, `rumor_big_order`, `rumor_new_invention`, `rumor_record_sales` | `newsRumorTakeover`, `newsRumorBigOrder`, `newsRumorNewInvention`, `newsRumorRecordSales` | rumor, olumlu |
 | `rumor_ceo_leaving`, `rumor_debt_trouble`, `rumor_factory_stop`, `rumor_lost_client` | `newsRumorCeoLeaving`, `newsRumorDebtTrouble`, `newsRumorFactoryStop`, `newsRumorLostClient` | rumor, olumsuz |
 | `sector_boom`, `sector_support`, `sector_slump`, `sector_rule` | `newsSectorBoom`, `newsSectorSupport`, `newsSectorSlump`, `newsSectorRule` | sector |
+| `accounting_scandal`, `license_revoked`, `merger_offer`, `breakthrough` | `newsAccountingScandal`, `newsLicenseRevoked`, `newsMergerOffer`, `newsBreakthrough` | major |
+| `new_factory`, `research_program`, `strong_rival`, `aging_products` | `newsNewFactory`, `newsResearchProgram`, `newsStrongRival`, `newsAgingProducts` | long_term |
+| `rumor_confirmed_company`, `rumor_confirmed_documents` | `newsRumorConfirmedCompany`, `newsRumorConfirmedDocuments` | rumor_confirmed |
+| `rumor_denied_company`, `rumor_denied_source` | `newsRumorDeniedCompany`, `newsRumorDeniedSource` | rumor_denied |
 
 - **Uygulamanın kurduğu satırlar:** `newsEarnings` ("{company} bilançosunu açıkladı: haftalık net kâr {amount}."), `newsEarningsCompared` (aynısı + ", geçen haftaya göre {change}"), `newsDividend` ("{company} hisse başına {amount} temettü dağıtacak. Hak kazanmak için hisseyi {time} öncesinde almış olmak gerekir.").
 - **Tanınmayan şablon:** şirket varsa `newsUnknownCompany` ("{company} hakkında yeni bir haber var."), sektör varsa `newsUnknownSector`, hiçbiri yoksa `newsUnknown` ("Piyasada yeni bir haber var."). Tanınmayan şirket kimliği ad yerine kimliğiyle yazılır.
-- **Etiket:** Açıklama, Söylenti, Sektör, Bilanço, Temettü; tanınmayan türde "Haber". Yön oku ya da "olumlu/olumsuz" etiketi yoktur; yorum oyuncunundur.
+- **Etiket:** Açıklama (`fundamental`), Büyük haber, Uzun vadeli, Söylenti, Doğrulandı, Yalanlandı, Sektör, Bilanço, Temettü; tanınmayan türde "Haber". Yön oku ya da "olumlu/olumsuz" etiketi yoktur; yorum oyuncunundur.
+- **Takip haberi:** altında ilk söylentinin metni ve saati küçük yazıyla durur. Söylentinin kendi satırında, takip haberi görünür olunca "Sonradan doğrulandı" ya da "Sonradan yalanlandı" yazar; öncesinde sonucun beklendiği söylenmez. Eşleşme `follow_up_of` ile yapılır; ilk haber listede yoksa takip haberi tek başına durur.
+- **Ne kadar geriye:** 7 gün; `long_term` 21 gün (Faz 6a Karar 3). Dosyadaki daha eski kayıtlar gösterilmez.
 - **Okunmamış:** Haber sekmesinde ve hisse ekranındaki Haber düğmesinde nokta. Görünür bir haberin zamanı o listenin son görülme anından sonraysa yanar. Hisse listesi için `max(news_seen_ms, news_seen_ms:<şirket>)` geçerlidir. Hiç kayıt yoksa sınır `meta.created_ms − 24 saat`tir. Sayı gösterilmez.
 - **Hisse ekranının listesi:** şirketin kendi haberleri ve sektörünün haberleri.
 
@@ -215,10 +227,10 @@ Anahtar kuralı: `template_id` → `news` + PascalCase. Türkçe metin `engine/m
 | 6 | `mum-grafikleri` | 2 | Mum grafiği ilk kez açılır | Mum 40/43/39/42. Görev: açılış 40, kapanış 38 → (düşüş mumu) | — |
 | 7 | `trend` | 2 | — | Yükselen dipler çizimi. Görev: hangi dizi yükselen trenddir? (40, 43, 41, 45, 43, 47) | Trend geleceği söylemez |
 | 8 | `destek-direnc` | 2 | — | 38'den üç kez dönen fiyat. Görev: 38'e "destek" denir | Destek söz değildir, kırılabilir |
-| 9 | `haber` | 2 | Haber sekmesi ilk kez açılır | Açıklama, söylenti, sektör, bilanço farkı. Görev: "Kulislerde konuşuluyor" hangisidir? (söylenti) | Fiyat habere saniyeler içinde tepki verir, oyunda günler sürer; bilanço genellikle 3 ayda birdir, oyunda haftalık |
-| 10 | `tuzak-soylenti` | 2 | Akışta ilk kez söylenti görünür | Söylentinin etkisi geçicidir, bazen ters çıkar. Görev: 1 hafta sonra beklenen? (etkinin çoğu silinir) | Yalan haberle fiyat oynatmak suçtur |
+| 9 | `haber` | 2 | Haber sekmesi ilk kez açılır | Etkinin çoğu haber anında gelir; sonrası iki yöne de gidebilir; uzun vadeli haber haftalarca sürer. Örnek: 50,00 → haberle 53,00. Görev: haberden yarım saat sonra 53,00'ten alırsan haberin %6'sını kazanır mısın? (hayır, fiyat onu zaten içeriyor) | Gerçekte de haber fiyata saniyeler içinde girer; bilanço genellikle 3 ayda birdir, oyunda haftalık |
+| 10 | `tuzak-soylenti` | 2 | Akışta ilk kez söylenti görünür | 10 söylentinin yaklaşık 7'si doğrulanır, 3'ü yalanlanır. 100,00'lük hisse söylentiyle 107,00 olur; doğrulanırsa 110,00, yalanlanırsa 100,00. Görev: 107,00'den alan 10 denemede ne kazanır? (7 × 3 − 3 × 7 = 0, üstüne komisyon öder) | Yalan haberle fiyat oynatmak suçtur |
 | 11 | `tuzak-ucuzladi` | 2 | Zarardaki hisseden yeniden alınır | %50 düşen 100 → 50. Görev: 100'e dönmek için kaç artmalı? (%100) | Gerçek şirketler batabilir, oyunda batmaz |
-| 12 | `tuzak-zarari-buyutmek` | 2 | — | 10.000 TL'lik hissede %10 aşağıya zarar kes. Görev: kayıp yaklaşık? (1.000 TL) | Satış daha düşük fiyattan olabilir |
+| 12 | `tuzak-zarari-buyutmek` | 2 | — | 10.000 TL'lik hissede %10 aşağıya zarar kes. Görev: kayıp yaklaşık? (1.000 TL) | Büyük haberde satış tetiğin çok altından olabilir |
 | 13 | `temettu` | 2 | İlk temettü yatar | 10 adet × 0,85 = 8,50. Görev: fiyat 50,00, temettü 0,85; hak gününde beklenen fiyat? (49,15) | Genellikle yılda birdir, oyunda 4 haftada bir; vergi kesilir |
 | 14 | `fk` | 3 | Değer tablosu ilk kez açılır | Fiyat 40,00, yıllık hisse başı kâr 3,12 → 12,82. Görev: 60 ve 5? (12) | Son 4 çeyrek kullanılır, oyunda son 4 hafta |
 | 15 | `pd-dd` | 3 | — | 40,00 ÷ 24,00 = 1,67. Görev: 30 ve 20? (1,5) | Sektörden sektöre çok değişir |
@@ -244,7 +256,9 @@ Hisse, `KMBR` (para piyasası) ve `DNGE` (karma) 1. seviyede açıktır (Karar 6
 ```
 app/lib/domain/news_feed.dart           # visible feed, unread rule
 app/lib/domain/day_closes.dart          # portfolio value at each market day close
-app/lib/domain/level_rules.dart         # LevelRule, check, Feature locks
+config/levels.json                      # level conditions (temporary numbers)
+app/lib/config/level_rules.g.dart       # generated by sync_config.py
+app/lib/domain/level_rules.dart         # LevelCondition, check, Feature locks
 app/lib/domain/lesson.dart              # Lesson, lessonCatalog, LessonTrigger
 app/lib/domain/indicators.dart          # sma, rsi
 app/lib/domain/valuation.dart           # F/K, PD/DD
@@ -266,6 +280,7 @@ app/assets/office/{small_office,big_office}.png (+ 2.0x, 3.0x)
 
 | Dalga | Görevler | Neden birlikte yürür |
 | --- | --- | --- |
+| Ön koşul | Faz 6a, PR 1 | Yeni türler ve `news_templates_v2.json` olmadan Görev 2, 9 ve 12 başlamaz; canlı geçiş (PR 2) bu fazı bekletmez |
 | A | 0 | Herkes üstüne kurar |
 | B | 1, 2, 3, 4, 7, 15 | Ayrı dosyalar: `data/ledger/`; `schema.dart` + haber; iki yeni alan dosyası; ders dosyaları; Figma; `market_repository.dart` |
 | C | 5 (2'den sonra), 6 (1, 3, 4'ten sonra), 8, 9, 10 (4'ten sonra, birbirine paralel) | Ders görevleri yalnız kendi JSON'larını yazar |
@@ -274,16 +289,25 @@ app/assets/office/{small_office,big_office}.png (+ 2.0x, 3.0x)
 
 `CLAUDE.md`'deki "Yapılıyor ≤ 2" sınırı pano içindir; B ve C dalgasında daha çok görev yürütmek kullanıcının onayına bağlıdır. Faz dalı: `worktree-phase-6-education`.
 
-### Task 0: Belgeler ve seviye rakamları (#20)
+### Task 0: Belgeler ve seviye şartları (#20)
 
-**Files:** Modify `config/game.json`, `engine/market_engine/config.py`, `scripts/sync_config.py` (+ üretilen `game_config.g.dart`), `docs/{veri-modeli,gereksinimler,tasarim-ekranlar}.md`, `docs/adr/0006-*.md`; Test `engine/tests/test_config.py`, `scripts/tests/test_sync_config.py`.
+**Files:** Create `config/levels.json`, `app/lib/config/level_rules.g.dart` (üretilir), `app/lib/domain/level_condition.dart`; Modify `scripts/sync_config.py`, `docs/{veri-modeli,gereksinimler,tasarim-ekranlar}.md`, `docs/adr/0006-*.md`; Test `scripts/tests/test_sync_config.py`.
 
-**Interfaces — Produces:** "Seviye kuralı" tablosundaki dört anahtar ve dört Dart sabiti.
+**Interfaces — Produces:**
+```dart
+// domain/level_condition.dart
+sealed class LevelCondition { const LevelCondition(); }
+class PortfolioHold extends LevelCondition { int targetBp; int holdDays; int maxStockBp; }
+class LessonsDone extends LevelCondition {}        // all lessons of the level below
+class LevelRule { int level; List<LevelCondition> conditions; }
+// config/level_rules.g.dart
+const List<LevelRule> levelRules;
+```
 
-- [ ] Başarısız testler: 0.02 → `level2TargetBp = 200`, 0.10 → `level3TargetBp = 1000`; hedef `0`, negatif, 10'dan büyük ya da `0.00005` hata verir; gün `0`, `366` ve `2.5` hata verir; `level3` hedefi `level2`'den küçükse hata verir. `CONFIG_KEYS` ve `GameConfig` alanları aynı kalır (mevcut test).
-- [ ] Uygula. Altın test değişmemelidir. Motor yalnız okur, kullanmaz; config ve motor aynı PR'da gider (motor bilinmeyen anahtarı reddeder).
+- [ ] Başarısız testler (`sync_config`): yukarıdaki dosya → `PortfolioHold(targetBp: 200, holdDays: 3, maxStockBp: 5000)` ve `1000, 7, 5000`; bilinmeyen `type`, bilinmeyen ya da eksik alan, boş `conditions`, aynı türden iki şart, 2'den başlamayan ya da atlayan seviye çıkış 2 verir; hedef `0`, negatif, 10'dan büyük ve `0.00005`, gün `0`, `366` ve `2.5`, pay `0` ve `1.01` reddedilir; `--check` elle değiştirilmiş üretilen dosyayı yakalar. `target_return` 0.03 yapılınca yalnız üretilen dosya değişir.
+- [ ] Uygula. Motor dosyaları ve `GameConfig` değişmez.
 - [ ] Belgeler: şema v2 ve A-14 (`veri-modeli.md` §4, §5, §8, §10); FR-10'da sinyal = söylenti; FR-12'de ders şartı ve "temettü her seviyede ödenir"; ADR-0006'ya not: saat farkı sınırlanmaz, çünkü imleç yayımlanmış veriyi geçemez (#72).
-- [ ] Doğrula: motor testleri + kapsama ≥ 96, ruff, `sync_config --check`. Commit: `feat(config): temporary level-up numbers and phase 6 data model`.
+- [ ] Doğrula: motor testleri + kapsama ≥ 96, ruff, `sync_config --check`. Commit: `feat(config): configurable level conditions and phase 6 data model`.
 
 ### Task 1: Şema v2 ve ilk gerçek göç (#40)
 
@@ -311,10 +335,14 @@ app/assets/office/{small_office,big_office}.png (+ 2.0x, 3.0x)
 class EarningsRecord { String companyId; int timeMs; int netIncomeKurus; int bookValuePerShareKurus; }
 // Corporate.earnings (List<EarningsRecord>), DividendRecord.announceMs, Company.sharesOutstanding (> 0)
 // news_feed.dart
-enum FeedKind { fundamental, rumor, sector, earnings, dividend, unknown }
+enum FeedKind { fundamental, major, longTerm, rumor, rumorConfirmed, rumorDenied, sector,
+  earnings, dividend, unknown }
 class FeedItem { String id; int timeMs; FeedKind kind; String? templateId; String? companyId;
-  String? sectorId; int? netIncomeKurus; int? previousNetIncomeKurus; int? amountPerShareKurus; int? exMs; }
-/// Newest first; nothing after [nowMs] and nothing older than 30 days.
+  String? sectorId; int? netIncomeKurus; int? previousNetIncomeKurus; int? amountPerShareKurus; int? exMs;
+  FeedItem? about;        // the rumour this item confirms or denies, when still listed
+  FeedKind? outcome; }    // on a rumour: rumorConfirmed / rumorDenied once that item is visible
+// NewsItem.followUpOf (String?, optional field `follow_up_of`)
+/// Newest first; nothing after [nowMs]; older than 7 days only for longTerm (21 days).
 List<FeedItem> newsFeed(MarketSnapshot s, int nowMs, {String? companyId});
 bool hasUnread(List<FeedItem> feed, {required int seenMs});
 // money.dart
@@ -324,10 +352,12 @@ String formatMillionsTl(int kurus, String locale);   // one decimal, half away f
 
 - [ ] Başarısız testler (`nowMs` = 1.000.000.000.000):
   - `time_ms` = now görünür, now + 1 görünmez; gelecekteki bilanço ve `announce_ms`'i gelecekte olan temettü de görünmez. `announce_ms` geçmiş, `ex_ms` gelecekte olan temettü görünür.
-  - 30 gün önceki haber görünür, 1 ms daha eskisi görünmez (temettü dosyada 400 gün dursa da).
+  - 7 gün önceki `fundamental` görünür, 1 ms daha eskisi görünmez (temettü ve bilanço da). `long_term` için sınır 21 gündür.
+  - Söylenti görünür, takip haberi 1 ms ileride → `outcome` `null`; o an gelince `rumorDenied` ve takipte `about` dolu. Aynısı `rumor_confirmed` için.
+  - `follow_up_of` alanı yok, `null` ya da listede olmayan bir kimlik → `about` `null`, hata yok; metin değilse satır mevcut kuralla reddedilir.
   - Aynı anda iki kayıt: `id` artan sırada; sıra her çağrıda aynıdır.
   - Şirket süzgeci: BLKS için BLKS haberi ve `tech` sektör haberi gelir, `energy` gelmez.
-  - İki bilanço 100 ve 120 → ikincide `previousNetIncomeKurus` 100; tek bilançoda `null`.
+  - İki bilanço 100 ve 120 → ikincide `previousNetIncomeKurus` 100; tek bilançoda `null`. Önceki bilanço 7 günlük listenin dışında kalsa da karşılaştırma dosyadan yapılır.
   - `kind: "merger"` → `FeedKind.unknown`, liste sürer.
   - `hasUnread`: en yeni 500, `seenMs` 500 → `false`; 499 → `true`; boş liste → `false`.
   - `formatMillionsTl(1482960000, 'tr')` → `'14,8'`; `(650000000, 'tr')` → `'6,5'`; `(-15000000, 'tr')` → `'-0,2'`.
@@ -345,9 +375,9 @@ class DayClose { int closeMs; int totalKurus; int topStockKurus; }
 List<DayClose> dayCloses({required MarketSnapshot snapshot, required List<TradeRecord> trades,
     required List<(int, int)> cash, required int afterMs, required int cursorMs});
 
-class LevelRule { int level; int targetBp; int holdDays; int maxStockBp; }
-const List<LevelRule> levelRules;     // levels 2 and 3, from GameConfig
-class LevelCheck { int heldDays; int? portfolioMetMs; int? attainedMs; }
+// LevelRule and LevelCondition come from Task 0; the switch over conditions is exhaustive.
+class ConditionProgress { LevelCondition condition; int? metMs; int heldDays; }
+class LevelCheck { List<ConditionProgress> conditions; int? attainedMs; }  // latest metMs, if all met
 LevelCheck checkLevel(LevelRule rule, List<DayClose> days,
     {required int startingCashKurus, required int? lessonsDoneMs});
 
@@ -364,11 +394,12 @@ Kapanış anı = gün sonu − `manifest.tickSeconds`. Hisse fiyatı `candles1d`
   - Alım 2. günde → 1. günün toplamı yalnız nakit. Satılan hisse sonraki günlerde yok.
   - Elde olan hissenin günlük mumu yok → o gün listede yok, sonraki gün var.
   - 40 günlük yokluk → 40 kapanış.
-- [ ] Başarısız testler, `checkLevel` (başlangıç 10.000.000; 200 bp, 3 gün, %50):
+- [ ] Başarısız testler, `checkLevel` (kurallar testte elle kurulur; başlangıç 10.000.000; 200 bp, 3 gün, %50). `portfolioMetMs` = `PortfolioHold` şartının `metMs`'i:
   - Toplamlar 10.199.999, 10.200.000, 10.250.000, 10.300.000 → 4. günde sağlanır; ilk üç günle `heldDays` 2, `portfolioMetMs` `null`.
   - 3 iyi gün, sonra düşüş → sağlanmış kalır. 2 iyi, 1 kötü, 2 iyi → `heldDays` 2.
   - Toplam 10.200.000 ve en büyük hisse 5.100.000 → sayılır; 5.100.001 → sayılmaz.
   - Dersler 3. günden sonra biterse `attainedMs` ders anıdır; `lessonsDoneMs` `null` → `attainedMs` `null`, `portfolioMetMs` dolu.
+  - Yalnız `LessonsDone` içeren kural portföye bakmadan geçer; yalnız `PortfolioHold` içeren kural derse bakmaz.
   - `requiredLevel`: 2, 2, 2, 3, 3. `fundLocked('sector', 1)` doğru; `('money_market', 1)`, `('balanced', 1)`, `('sector', 2)` yanlış.
 - [ ] Uygula. Commit: `feat(app): level rules on rebuilt daily portfolio closes`.
 
@@ -473,7 +504,7 @@ class ProgressStore {
 **Files:** Create `app/assets/lessons/tr/`: Görev 8 → 1-5. dersler, Görev 9 → 6-13, Görev 10 → 14-17. **Bağımlı:** Görev 4. Birbirine paralel yürür.
 
 - [ ] Katalog tablosundaki örnek, görev ve notla yazılır. Dil: kısa cümle, "sen", 13 yaşında bir okurun bileceği kelimeler; her terim ilk geçişte açıklanır.
-- [ ] `haber` ve `tuzak-soylenti` ölçüme uyar: söylentinin ilk yönü 10'da 7 doğrudur, ama etkisi söner; "10'da 7 kazandırır" yazılmaz.
+- [ ] `haber` ve `tuzak-soylenti` yeni modele uyar: etkinin çoğu anında gelir; söylentilerin 10'da 7'si doğrulanır ama fiyat bunu içerdiği için "10'da 7 kazandırır" yazılmaz. "Haber çıkınca hemen al" anlamına gelen cümle yoktur; haberden önceki küçük hareketin kesin işaret olmadığı söylenir.
 - [ ] `flutter test test/content` yeşil. İnceleme ajanı her dersteki hesabı yeniden yapar, her gerçek hayat cümlesini doğru / belirsiz / yanlış diye işaretler; belirsiz cümle çıkarılır ya da genelleştirilir.
 - [ ] **Kullanıcı 17 dersi okur ve onaylar.** Commit'ler: `feat(app): level 1 lessons`, `level 2 lessons`, `level 3 lessons`.
 
@@ -496,12 +527,13 @@ class ProgressStore {
 
 **Interfaces — Produces:** `String newsText(AppLocalizations l10n, Universe u, FeedItem item, String locale, ToLocal toLocal)`.
 
-- Satır: etiket, metin, saat; gün başlıkları telefonun saat dilimiyle. Şirket haberine dokunmak hisse ekranını açar. Listenin sonunda "30 günden eski haberler gösterilmez."
+- Satır: etiket, metin, saat; gün başlıkları telefonun saat dilimiyle. Şirket haberine dokunmak hisse ekranını açar. Listenin sonunda "7 günden eski haberler gösterilmez; uzun vadeli haberler 21 gün kalır."
 - Sekme görünür olunca listedeki en yeni haberin zamanı `markNewsSeen` ile yazılır; ekran açıkken gelen haber de görülmüş sayılır.
 
 - [ ] Başarısız testler:
-  - `test_news_arb.py`: `news_templates.json`'daki 20 şablonun her birinin ARB anahtarı vardır ve `tr` metni `text_tr` ile aynıdır; `en`'de de anahtar vardır. Yeni şablon eklenip ARB unutulursa CI kırılır.
+  - `test_news_arb.py`: `news_templates_v2.json`'daki 32 şablonun her birinin ARB anahtarı vardır ve `tr` metni `text_tr` ile aynıdır; `en`'de de anahtar vardır. Yeni şablon eklenip ARB unutulursa CI kırılır.
   - `contract_win`, BLKS → `Bulutkuşu Yazılım büyük bir sipariş aldı.`; `sector_slump`, `food` → `Gıda sektöründe satışlar yavaşladı.`
+  - `rumor_denied_company`, SFBT → etiket `Yalanlandı`, altında ilk söylentinin metni; söylentinin satırında `Sonradan yalanlandı`. Yalanlamadan 10 sn önce ikisi de yoktur ve ekranda sonucun beklendiğine dair söz geçmez.
   - Bilinmeyen `template_id` → `Bulutkuşu Yazılım hakkında yeni bir haber var.`; bilinmeyen şirket `XXXX` → `XXXX hakkında yeni bir haber var.`; istisna yok.
   - Saat 10 sn ilerleyince o ana kadar gizli olan haber listeye girer; hisse ekranında nokta yanar, liste açılınca söner ve yeniden başlatmada sönük kalır. Gelecek haber noktayı yakmaz.
   - Haber yoksa boş durum metni; veri bayatsa mevcut bant.
@@ -509,11 +541,12 @@ class ProgressStore {
 
 ### Task 13: Seviye, ofis ve kilit ekranları (#40, #41)
 
-**Files:** Create `ui/level/{level_sheet,level_up_dialog,lock_note}.dart`; Modify `office_screen.dart`, `profile_screen.dart`, `holding_card.dart`, `fund_list.dart`, `fund_screen.dart`, ARB; Test `test/ui/{level,office,lock}_test.dart`.
+**Files:** Create `ui/level/{level_sheet,level_up_dialog,lock_note}.dart`; Modify `office_screen.dart`, `profile_screen.dart`, `stop_sheet.dart`, `holding_card.dart`, `fund_list.dart`, `fund_screen.dart`, ARB; Test `test/ui/{level,office,lock}_test.dart`.
 
 **Interfaces — Produces:** `Future<void> showLevelSheet(BuildContext)`; `LockNote(Feature feature)`; `String officeAsset(int level)` (3'ün üstü büyük ofis).
 
-- Seviye çipi dokunulabilir olur ve seviye penceresini açar: hedef tutar, "2/3 gün", en büyük hisse payı, "4/5 ders". Ofisteki başka hiçbir nesne dokunulabilir olmaz (#76).
+- Zarar kes penceresine tek cümle eklenir: "Büyük bir haberde fiyat birden düşerse satış daha düşük fiyattan olabilir."
+- Seviye çipi dokunulabilir olur ve kuraldaki her şart için bir satır gösteren seviye penceresini açar: hedef tutar, "2/3 gün", en büyük hisse payı, "4/5 ders". Ofisteki başka hiçbir nesne dokunulabilir olmaz (#76).
 - Seviye atlama penceresi yeni unvanı, ofisi ve açılan araçları gösterir; `level_shown` yazılana kadar her açılışta yeniden gelir. İşlem penceresinin üstüne çıkmaz.
 
 - [ ] Başarısız testler: seviye 1, 2, 3 → `home_desk`, `small_office`, `big_office` ve çip `Seviye 2 · Yatırımcı · Küçük ofis`; hedef tutar `₺102.000,00`; 1. seviyede hisse satırında `2. seviyede açılır`, dokununca seviye penceresi; 1. seviyede etkin emri olan satır emri gösterir ve iptal eder; `TKFN` ekranında AL kapalı ve nedeni yazılı, SAT açık; uygulama atlama penceresi görülmeden kapanırsa sonraki açılışta çıkar, görüldükten sonra çıkmaz; işlem penceresi açıkken kazanılan seviye, pencere kapanınca gösterilir.
@@ -567,20 +600,24 @@ class ProgressStore {
 
 1. `tasarim.md` 1. seviyede "hisse fonu" açar; evrende böyle bir fon yok (para piyasası, karma ve 5 sektör fonu var). → Karar 6
 2. `tasarim.md` ilkelerde "ilerleme öğrenmeyle açılır" der, atlama şartında dersi saymaz. → Karar 2
-3. `tasarim.md` "sinyaller 10'da 7 tutar" der; motorda doğrulanmış ve sektör haberinin yönü hep doğrudur, söylenti ise fiyatta 10'da 5-6 tutar. → Karar 4
+3. `tasarim.md` "sinyaller 10'da 7 tutar" der; eski motorda söylenti fiyatta 10'da 5-6 tutuyordu. → Faz 6a ile söylentilerin 10'da 7'si doğrulanır.
 4. #75 mum grafiğini "Faz 6'da planlı" sayar; `tasarim.md` ve `plan.md`'de yalnız dersi var. → Karar 5
 5. `tasarim.md` > Açık kararlar'da "iki grafik yan yana" maddesi işaretli, yanıtı yazılı değil. → Karar 8
 6. FR-12 temettüyü kilitli araç sayar; Faz 5 herkese öder. → Karar 3
 7. `plan.md` 2.5 haber metinlerinin Faz 4'te ARB'ye aktarıldığını yazar; aktarılmamış. 2.6 bilançoyu haber sayar; `news.json`'da yok. → Görev 2 ve 12 çözer.
 
-## Kullanıcı kararları
+## Kararlar (kullanıcı, 2026-12-23)
 
-1. **Seviye rakamları ve unvanlar (#20).** Öneri: 2. seviye +%2 ve 3 piyasa günü, 3. seviye +%10 ve 7 gün; tek hisse en çok %50; unvanlar Stajyer, Yatırımcı, Uzman; uygulama kapalıyken geçen günler sayılır. Gerekçe: ölçümde ilk atlama çoğu oyuncuya 1-3 haftada, ikincisi 1-3 ayda gelir. Sonradan değiştirmek ucuzdur (config); kazanılmış unvanlar kalır.
-2. **Dersler seviye şartı olsun mu?** Öneri: evet, bulunduğu seviyenin bütün dersleri. Gerekçe: yoksa şansla para kazanan hiç öğrenmeden ilerler. Sonradan kaldırmak kolay, eklemek zordur (dersi bitirmeden atlamış oyuncular olur).
-3. **1. seviyede temettü.** Öneri: para herkese ödenir ve hareketlerde görünür, 2. seviyede dersi açılır. Gerekçe: ödememek, fiyat temettü kadar düştüğü için oyuncuya zarar yazar. Ödemeyi kilitlemek defter kuralını ve Faz 5 testlerini değiştirir.
-4. **Haberin gücü.** Öneri: motor bu fazda değişmesin; sinyal = söylenti sayılsın, `haber` dersi gerçek hayattaki farkı söylesin, ligden önce motor işi açılsın. Gerekçe: oyun tek kişilik, ama doğrulanmış haberi izlemek ayda yaklaşık %28 kazandırıyor. Seçenek: haberin bir kısmı fiyata anında yansısın; motor modeli ve altın test değişir, geri yükleme denemesi geçiş süresince tutmaz, seviye rakamları yeniden ölçülür.
-5. **Mum grafiği 2. seviyede açılsın mı?** Öneri: evet (Görev 14). Gerekçe: mum dersi, uygulamada mum yoksa havada kalır; veri hazır. Çıkarmak Görev 14'ü küçültür, sonra eklemek de kolaydır.
-6. **1. seviyenin ikinci fonu.** Öneri: "hisse fonu" yerine Denge Karma Fon. Gerekçe: tasarımdaki "biraz daha oynak ikinci fon" odur. Gerçek bir hisse fonu eklemek motor işi ister.
-7. **Ofis görselleri.** Öneri: ilk görsel gibi Figma AI ve elle düzeltme. Gerekçe: aynı çizgi, ücretsiz, düzenlenebilir. Sonradan değiştirmek yalnız dosya değiştirmektir.
-8. **Monitörde iki grafik yan yana.** Öneri: bu fazda yok; madde "hayır" ya da "fikir" olarak yazılsın. Gerekçe: 360 dp'lik dikey ekranda iki grafik okunmaz. Sonradan eklemek mümkündür.
-9. **Mini görev biçimi.** Öneri: 3 seçenekli küçük hesap sorusu. Gerekçe: çevrimdışı çalışır, oyuncuyu işlem yapmaya itmez. "Bir hisse al" gibi oyun içi görev sonradan yeni bir görev türü olarak eklenebilir.
+1. **Seviyeler (#20):** 2. seviye +%2 ve 3 piyasa günü, 3. seviye +%10 ve 7 gün; tek hisse en çok %50; unvanlar Stajyer, Yatırımcı, Uzman; kapalı geçen günler sayılır. Şartlar oynanışa göre değişebilir, bu yüzden `config/levels.json`'dadır.
+2. **Dersler seviye şartıdır:** bulunduğu seviyenin bütün dersleri.
+3. **Temettü:** her seviyede ödenir; 2. seviyede dersi açılır.
+4. **Haberin gücü:** eski model kabul edilmedi. Etki haber anında gelir, yalan haber kısa sürede silinir, uzun vadeli haber ayrıdır. → [Faz 6a](2026-12-23-faz-6a-haber-modeli.md); oradaki 3 karar açıktır.
+5. **Mum grafiği** 2. seviyede açılır.
+6. **1. seviyenin ikinci fonu** Denge Karma Fon'dur. Kullanıcının istediği "tek sektöre ait fon" zaten vardır: 5 sektör fonu, 2. seviyede.
+7. **Ofis görselleri** şimdi çizilir, sonra düzeltilir.
+8. **Yan yana iki grafik** yok.
+9. **Mini görev** 3 seçenekli küçük sorudur.
+
+## Açık kararlar
+
+Bu planda yeni karar yoktur. Faz 6a'nın üç kararı (kalan etkinin belirsizliği, büyük haberlerin sıklığı, haber listesinin süresi) bu planın Görev 2, 9 ve 12'sini etkiler. Ayrı onay kapıları sürer: Görev 7 (Figma), Görev 8-10 (ders metinleri).
