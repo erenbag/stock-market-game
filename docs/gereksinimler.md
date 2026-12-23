@@ -136,6 +136,14 @@ Faz 4 ölçüm kaydı (2026-12-18). Referans cihaz: Samsung Galaxy A36 5G (SM-A3
 - NFR-04: temiz kurulumda canlı siteden ilk indirme (`MarketRepository.bytesDownloaded`, debug günlüğü): A36'da 1.035.986 bayt, emülatörde 828.218 bayt (fark: ölçüm anındaki tick pencere sayısı). Geçti.
 - NFR-11: yatay döndürme zorlandı (`user_rotation 1`), uygulama dikey kaldı (A36 ve emülatör). Geçti.
 
+Faz 5 deneme kaydı (2026-12-23, `fa1d92e`; yalnız emülatör `stockgame_test`, API 37). Telefonda NFR-01 ve NFR-02 ölçümü henüz yapılmadı:
+
+- Elle denenenler geçti: alış, satış, "Emin misin?", zarar kes (açıkken ve kapalıyken tetiklenme), fon emri ve iptali, uçak modunda işlem (NFR-03), saat 6 saat ileri, bölünmüş ekran, %200 yazı, `pm clear`. Her denemeden sonra defter denetimleri bulgu vermedi. Kritik ya da önemli hata çıkmadı.
+- NFR-13: AL'a basılırken uygulama 30 kez zorla durduruldu: 12'sinde tek işlem, 18'inde hiç; yarım ya da çift kayıt yok. Güç kesintisi denenmedi.
+- Fon alış emrinin gerçekleşmesi yalnız ileri alınmış saatle görüldü; gerçek 00:00'da ve satış emrinde denenmedi.
+- Soğuk açılış (sürüm derlemesi, ortanca) 3.515 ms; aynı koşullarda 0.2.0 3.562 ms. Emülatör o gün Faz 4'tekinden yaklaşık 4,6 kat yavaştı ve monitöre geçiş iki sürümde de 500 ms'yi aştı (en kötü 735 ve 733 ms). Bu sayılar hedefle karşılaştırılmaz; yalnız iki sürüm arasında fark görülmediğini gösterir.
+- APK boyutu (sürüm derlemesi, üç ABI): 60.335.544 bayt; 0.2.0 48.439.114 bayt (+11.896.430, %24,6). Yalnız arm64-v8a: 20.763.360 bayt. Artış `libsqlite3.so` ve `libapp.so`'dan.
+
 Kabul ölçütleri:
 - **NFR-01.** Verilen: ofis açık. Olduğunda: monitöre dokunulur. O zaman: piyasa ekranı ≤ 0,5 sn'de tam görünür.
 - **NFR-02.** Verilen: orta segment Android cihaz, soğuk başlangıç. O zaman: ofis ≤ 3 sn'de etkileşime hazırdır.
