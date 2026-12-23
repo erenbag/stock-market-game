@@ -203,6 +203,8 @@ final class OrderDone extends OrderResult {
   final TradeRecord trade;
 }
 
+/// A fund order that waits for its NAV. For a repeated `client_order_id` it is
+/// the order as it is now, which may be closed; so is that of [StopPlaced].
 final class OrderQueued extends OrderResult {
   const OrderQueued(this.order);
   final FundOrder order;
@@ -266,4 +268,20 @@ class AccountState {
   }
 
   int get availableKurus => cashKurus - reservedKurus;
+
+  /// The held position in [instrumentId], null if there is none.
+  Position? position(String instrumentId) =>
+      positions.where((p) => p.instrumentId == instrumentId).firstOrNull;
+
+  /// Micro-units of [fundId] that can still be sold: those held, less those in
+  /// pending sales.
+  int availableUnits(String fundId) {
+    var units = position(fundId)?.qty ?? 0;
+    for (final order in pendingFundOrders) {
+      if (order.fundId == fundId && order.side == TradeSide.sell) {
+        units -= order.qty ?? 0;
+      }
+    }
+    return units;
+  }
 }

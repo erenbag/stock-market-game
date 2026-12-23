@@ -108,6 +108,18 @@ class MarketPlayback {
     return (prices: series, index: i, stepMs: w.stepMs);
   }
 
+  /// The last NAV (TL x 10^4) of [fundId] at or before [nowMs]; null if there
+  /// is none yet.
+  int? navAt(String fundId, int nowMs) {
+    int? last;
+    for (final (navMs, navE4)
+        in snapshot.funds.byFund[fundId] ?? const <(int, int)>[]) {
+      if (navMs > nowMs) break;
+      last = navE4;
+    }
+    return last;
+  }
+
   /// Every tick price of [companyId] whose time is in (fromMs, toMs], in
   /// order. Only ticks that exist in the windows are returned.
   List<int> ticksAfter(String companyId, int fromMs, int toMs) {

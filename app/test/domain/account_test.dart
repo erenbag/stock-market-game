@@ -54,6 +54,34 @@ void main() {
       expect(() => state.availableKurus, throwsA(isA<TradeOverflow>()));
     });
 
+    test('units in pending sales cannot be sold again', () {
+      final state = AccountState(
+        cashKurus: 0,
+        positions: const [
+          Position(
+              instrumentId: 'F1',
+              kind: InstrumentKind.fund,
+              qty: 700000000,
+              costBasisKurus: 7000),
+          Position(
+              instrumentId: 'F2',
+              kind: InstrumentKind.fund,
+              qty: 5,
+              costBasisKurus: 1),
+        ],
+        activeStops: const [],
+        // The pending buy of F1 brings no units yet.
+        pendingFundOrders: [_buy(1, 42500), _sell],
+        cursorMs: 1000,
+        startingCashKurus: 10000000,
+      );
+      expect(state.availableUnits('F1'), 200000000);
+      expect(state.availableUnits('F2'), 5);
+      expect(state.availableUnits('F9'), 0);
+      expect(state.position('F2')?.costBasisKurus, 1);
+      expect(state.position('F9'), isNull);
+    });
+
     test('its lists cannot be changed from outside', () {
       final orders = [_buy(1, 42500)];
       final state = _state(orders);

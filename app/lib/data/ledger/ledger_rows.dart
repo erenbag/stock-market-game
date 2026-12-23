@@ -1,0 +1,295 @@
+/// The ledger's rows as domain objects: queries and single writes
+/// (docs/veri-modeli.md sections 4 and 6).
+///
+/// Nothing here decides whether an order is allowed, and nothing opens a
+/// transaction: every method runs inside the caller's.
+library;
+
+import 'package:drift/drift.dart';
+
+import '../../domain/account.dart';
+import '../../domain/trade_math.dart';
+import 'ledger_database.dart';
+
+class LedgerRows {
+  LedgerRows(this._db);
+
+  final LedgerDatabase _db;
+
+  /// Throws [StateError] if the ledger has no starting state yet.
+  Future<AccountState> readAccount() async {
+    final meta = await _db.select(_db.meta).getSingle();
+    final lastCashRow = _db.select(_db.cashLedger)
+      ..orderBy([(l) => OrderingTerm.desc(l.id)])
+      ..limit(1);
+    final positions = _db.select(_db.positions)
+      ..where((p) => p.qty.isBiggerThanValue(0))
+      ..orderBy([(p) => OrderingTerm.asc(p.instrumentId)]);
+    final stops = _db.select(_db.stopOrders)
+      ..where((s) => s.status.equals(StopOrderStatus.active.dbName))
+      ..orderBy([(s) => OrderingTerm.asc(s.id)]);
+    final fundOrders = _db.select(_db.fundOrders)
+      ..where((f) => f.status.equals(FundOrderStatus.pending.dbName))
+      ..orderBy([(f) => OrderingTerm.asc(f.id)]);
+    return AccountState(
+      cashKurus: (await lastCashRow.getSingle()).balanceAfterKurus,
+      positions: [for (final row in await positions.get()) _position(row)],
+      activeStops: [for (final row in await stops.get()) _stopOrder(row)],
+      pendingFundOrders: [
+        for (final row in await fundOrders.get()) _fundOrder(row),
+      ],
+      cursorMs: await readCursor(),
+      startingCashKurus: meta.startingCashKurus,
+    );
+  }
+
+  Future<int> readCursor() async =>
+      (await _db.select(_db.marketCursor).getSingle()).appliedMs;
+
+  Future<void> writeCursor(int tickMs) async {
+    await _db.customUpdate(
+      'UPDATE market_cursor SET applied_ms = ?',
+      variables: [Variable.withInt(tickMs)],
+      updates: {_db.marketCursor},
+    );
+  }
+
+  Future<TradeRecord?> findTrade(String clientOrderId) async {
+    final query = _db.select(_db.trades)
+      ..where((t) => t.clientOrderId.equals(clientOrderId));
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _tradeRecord(row);
+  }
+
+  Future<StopOrder?> findStop(String clientOrderId) async {
+    final query = _db.select(_db.stopOrders)
+      ..where((s) => s.clientOrderId.equals(clientOrderId));
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _stopOrder(row);
+  }
+
+  Future<FundOrder?> findFundOrder(String clientOrderId) async {
+    final query = _db.select(_db.fundOrders)
+      ..where((f) => f.clientOrderId.equals(clientOrderId));
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _fundOrder(row);
+  }
+
+  Future<StopOrder> insertStop(StopOrdersCompanion values) async =>
+      _stopOrder(await _db.into(_db.stopOrders).insertReturning(values));
+
+  Future<FundOrder> insertFundOrder(FundOrdersCompanion values) async =>
+      _fundOrder(await _db.into(_db.fundOrders).insertReturning(values));
+
+  /// Closes stop order [id]; null if it is not active.
+  Future<StopOrder?> closeStop(int id, StopOrderStatus status, int closedMs) =>
+      _closeStop((s) => s.id.equals(id), status, closedMs);
+
+  /// Cancels the active stop order on [companyId], if there is one. Without
+  /// this an old order would sell shares bought later.
+  Future<void> cancelActiveStop(String companyId, int nowMs) => _closeStop(
+      (s) => s.instrumentId.equals(companyId),
+      StopOrderStatus.cancelled,
+      nowMs);
+
+  Future<StopOrder?> _closeStop(Expression<bool> Function(StopOrders) which,
+      StopOrderStatus status, int closedMs) async {
+    final active = _db.update(_db.stopOrders)
+      ..where((s) =>
+          which(s) & s.status.equals(StopOrderStatus.active.dbName));
+    final rows = await active.writeReturning(StopOrdersCompanion(
+      status: Value(status.dbName),
+      closedMs: Value(closedMs),
+    ));
+    return rows.isEmpty ? null : _stopOrder(rows.single);
+  }
+
+  /// Closes fund order [id]; null if it is not pending.
+  Future<FundOrder?> closeFundOrder(
+      int id, FundOrderStatus status, int closedMs) async {
+    final pending = _db.update(_db.fundOrders)
+      ..where((f) =>
+          f.id.equals(id) & f.status.equals(FundOrderStatus.pending.dbName));
+    final rows = await pending.writeReturning(FundOrdersCompanion(
+      status: Value(status.dbName),
+      closedMs: Value(closedMs),
+    ));
+    return rows.isEmpty ? null : _fundOrder(rows.single);
+  }
+
+  /// Writes a trade, its cash rows and its position (section 6, steps 3 to 5).
+  /// [account] is the state before it. The caller has checked that cash and
+  /// quantity are enough.
+  ///
+  /// Throws [TradeOverflow], before anything is written, if the new balance,
+  /// quantity or cost does not fit in int64.
+  Future<TradeRecord> writeTrade(
+      TradesCompanion values, AccountState account) async {
+    final held = account.position(values.instrumentId.value);
+    final qty = values.qty.value;
+    final gross = values.grossKurus.value;
+    final commission = values.commissionKurus.value;
+    final isBuy = values.side.value == TradeSide.buy.dbName;
+    if (isBuy) {
+      checkedSum(held?.qty ?? 0, qty);
+      checkedSum(held?.costBasisKurus ?? 0, checkedSum(gross, commission));
+    } else {
+      checkedSum(account.cashKurus, gross);
+    }
+
+    final row = await _db.into(_db.trades).insertReturningOrNull(values,
+        onConflict: DoNothing(target: [_db.trades.clientOrderId]));
+    if (row == null) {
+      throw StateError('order ${values.clientOrderId.value} has a trade');
+    }
+    final trade = _tradeRecord(row);
+
+    final afterGross = account.cashKurus + (isBuy ? -gross : gross);
+    await _writeCashRow(
+        trade, trade.side.dbName, isBuy ? -gross : gross, afterGross);
+    if (commission > 0) {
+      await _writeCashRow(
+          trade, 'commission', -commission, afterGross - commission);
+    }
+
+    if (isBuy) {
+      await _db.customUpdate(
+        'INSERT INTO positions '
+        '(instrument_id, instrument_kind, qty, cost_basis_kurus) '
+        'VALUES (?, ?, ?, ?) ON CONFLICT (instrument_id) DO UPDATE SET '
+        'qty = qty + excluded.qty, '
+        'cost_basis_kurus = cost_basis_kurus + excluded.cost_basis_kurus',
+        variables: [
+          Variable.withString(trade.instrumentId),
+          Variable.withString(trade.kind.dbName),
+          Variable.withInt(qty),
+          Variable.withInt(gross + commission),
+        ],
+        updates: {_db.positions},
+      );
+    } else {
+      final changed = await _db.customUpdate(
+        'UPDATE positions SET qty = qty - ?1, '
+        'cost_basis_kurus = cost_basis_kurus - ?2 '
+        'WHERE instrument_id = ?3 AND qty >= ?1',
+        variables: [
+          Variable.withInt(qty),
+          Variable.withInt(
+              removedCostKurus(held!.costBasisKurus, qty, held.qty)),
+          Variable.withString(trade.instrumentId),
+        ],
+        updates: {_db.positions},
+      );
+      if (changed != 1) {
+        throw StateError('sale changed $changed positions instead of 1');
+      }
+    }
+    return trade;
+  }
+
+  Future<void> _writeCashRow(
+      TradeRecord trade, String kind, int amountKurus, int balanceKurus) async {
+    await _db.into(_db.cashLedger).insert(CashLedgerCompanion.insert(
+          timeMs: trade.timeMs,
+          kind: kind,
+          amountKurus: amountKurus,
+          balanceAfterKurus: balanceKurus,
+          tradeId: Value(trade.id),
+        ));
+  }
+
+  /// Records a dividend on [qtyHeld] shares and pays it (section 7, step 4).
+  /// Returns the amount, or null if this dividend is already recorded.
+  /// [cashKurus] is the balance before it.
+  ///
+  /// Throws [TradeOverflow], before anything is written, if the amount or the
+  /// new balance does not fit in int64.
+  Future<int?> writeDividend({
+    required String companyId,
+    required int exMs,
+    required int qtyHeld,
+    required int perShareKurus,
+    required int cashKurus,
+  }) async {
+    final amount = dividendKurus(qtyHeld, perShareKurus);
+    final balance = checkedSum(cashKurus, amount);
+    final payout = await _db.into(_db.dividendPayouts).insertReturningOrNull(
+          DividendPayoutsCompanion.insert(
+            companyId: companyId,
+            exMs: exMs,
+            status: amount > 0 ? 'paid' : 'skipped',
+            qtyHeld: qtyHeld,
+            amountPerShareKurus: perShareKurus,
+            amountKurus: amount,
+          ),
+          onConflict: DoNothing(
+              target: [_db.dividendPayouts.companyId, _db.dividendPayouts.exMs]),
+        );
+    if (payout == null) return null;
+    if (amount > 0) {
+      await _db.into(_db.cashLedger).insert(CashLedgerCompanion.insert(
+            timeMs: exMs,
+            kind: 'dividend',
+            amountKurus: amount,
+            balanceAfterKurus: balance,
+            dividendId: Value(payout.id),
+          ));
+    }
+    return amount;
+  }
+}
+
+TradeSide _side(String dbName) =>
+    TradeSide.values.firstWhere((v) => v.dbName == dbName);
+
+InstrumentKind _kind(String dbName) =>
+    InstrumentKind.values.firstWhere((v) => v.dbName == dbName);
+
+TradeRecord _tradeRecord(TradeRow row) => TradeRecord(
+      id: row.id,
+      clientOrderId: row.clientOrderId,
+      timeMs: row.timeMs,
+      kind: _kind(row.instrumentKind),
+      instrumentId: row.instrumentId,
+      side: _side(row.side),
+      qty: row.qty,
+      priceKurus: row.priceKurus,
+      navE4: row.navE4,
+      grossKurus: row.grossKurus,
+      commissionKurus: row.commissionKurus,
+      source: TradeSource.values.firstWhere((v) => v.dbName == row.source),
+      stopOrderId: row.stopOrderId,
+      fundOrderId: row.fundOrderId,
+    );
+
+Position _position(PositionRow row) => Position(
+      instrumentId: row.instrumentId,
+      kind: _kind(row.instrumentKind),
+      qty: row.qty,
+      costBasisKurus: row.costBasisKurus,
+    );
+
+StopOrder _stopOrder(StopOrderRow row) => StopOrder(
+      id: row.id,
+      clientOrderId: row.clientOrderId,
+      instrumentId: row.instrumentId,
+      qty: row.qty,
+      triggerPriceKurus: row.triggerPriceKurus,
+      status:
+          StopOrderStatus.values.firstWhere((v) => v.dbName == row.status),
+      createdMs: row.createdMs,
+      closedMs: row.closedMs,
+    );
+
+FundOrder _fundOrder(FundOrderRow row) => FundOrder(
+      id: row.id,
+      clientOrderId: row.clientOrderId,
+      fundId: row.fundId,
+      side: _side(row.side),
+      amountKurus: row.amountKurus,
+      qty: row.qty,
+      status:
+          FundOrderStatus.values.firstWhere((v) => v.dbName == row.status),
+      createdMs: row.createdMs,
+      closedMs: row.closedMs,
+    );

@@ -151,9 +151,10 @@ MarketEvent? nextEvent(MarketSnapshot s, AccountState state,
   return best;
 }
 
-/// How far events can be applied, never below the cursor: [untilMs], or, if an active stop has no
-/// price somewhere in (cursor, untilMs], the last tick before that gap. A candle that ends after [untilMs] is no price either:
-/// its low may lie in the future.
+/// How far events can be applied, never below the cursor: [untilMs], or, if an
+/// active stop has no price somewhere in (cursor, untilMs], the last tick
+/// before that gap. A candle that ends after [untilMs] is no price either: its
+/// low may lie in the future.
 ///
 /// Call it when [nextEvent] has returned null: a stop that has fired by then
 /// no longer needs prices.

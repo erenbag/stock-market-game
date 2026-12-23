@@ -53,6 +53,21 @@ Object ledgerErrorCause(Object error) {
   }
 }
 
+/// Whether [error] says that the device could not write the file, so that the
+/// same call may work later. Any other SQLite error is not like that: a
+/// constraint or trigger failure is a bug, and a corrupt file stays corrupt.
+bool isLedgerStorageFailure(Object error) {
+  final cause = ledgerErrorCause(error);
+  return cause is SqliteException &&
+      const {
+        5, // SQLITE_BUSY
+        8, // SQLITE_READONLY
+        10, // SQLITE_IOERR
+        13, // SQLITE_FULL
+        14, // SQLITE_CANTOPEN
+      }.contains(cause.resultCode);
+}
+
 @DriftDatabase(include: {'ledger.drift'})
 class LedgerDatabase extends _$LedgerDatabase {
   /// The connection settings are applied to any executor, in-memory ones

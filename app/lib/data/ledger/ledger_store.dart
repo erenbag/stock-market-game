@@ -1,16 +1,20 @@
-/// Reads the account and writes orders (docs/veri-modeli.md section 6).
+/// Reads the account, writes orders and applies market events
+/// (docs/veri-modeli.md sections 6 and 7).
 library;
 
 import 'dart:math';
 
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart' show SqliteException;
+import 'package:drift/drift.dart' show Value;
 
 import '../../domain/account.dart';
+import '../../domain/catch_up_result.dart';
+import '../../domain/market_events.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/trade_math.dart';
 import '../market_snapshot.dart';
+import 'ledger_catch_up.dart';
 import 'ledger_database.dart';
+import 'ledger_rows.dart';
 import 'uuid.dart';
 
 /// A new `client_order_id`. It is made when the confirmation opens, so that a
@@ -19,18 +23,33 @@ String newClientOrderId(Random secure) => uuidV4(secure);
 
 /// The only writer of the ledger once it is initialised.
 ///
-/// Every order is one transaction, the reads it is decided on included; drift
-/// runs transactions one after the other. A refused order is a returned
-/// [OrderRejected]. An exception means that nothing was written.
+/// Every order, cancellation and catch-up is one transaction, the reads it is
+/// decided on included; drift runs transactions one after the other. A refused
+/// order is a returned [OrderRejected]. An exception means that nothing was
+/// written, market events included.
 class LedgerStore {
-  LedgerStore(this._db);
+  LedgerStore(this._db) : _rows = LedgerRows(_db);
 
   final LedgerDatabase _db;
+  final LedgerRows _rows;
 
   /// The account as it is stored; pending market events are not applied.
   ///
   /// Throws [StateError] if the ledger has no starting state yet.
-  Future<AccountState> load() => _db.transaction(_readAccount);
+  Future<AccountState> load() => _db.transaction(_rows.readAccount);
+
+  /// Applies the dividends, fund orders and stop-losses that have come due up
+  /// to the last published tick at or before [nowMs]. Does nothing if that
+  /// tick has been applied already or there is no data.
+  ///
+  /// There is no rejection here: every failure is thrown and leaves the ledger
+  /// as it was. After one that [isLedgerStorageFailure] recognises, the same
+  /// call may work later.
+  Future<CatchUpResult> catchUp(MarketSnapshot s, int nowMs) async {
+    final targetMs = catchUpTarget(s, nowMs);
+    if (targetMs == null) return CatchUpResult(events: [], pending: false);
+    return _db.transaction(() => applyMarketEvents(_rows, s, targetMs));
+  }
 
   /// Buys or sells [qty] shares at the tick that covers [nowMs].
   ///
@@ -47,68 +66,207 @@ class LedgerStore {
     return _runOrder(
       snapshot: snapshot,
       nowMs: nowMs,
-      findExisting: () => _findTrade(clientOrderId),
-      place: (tickMs) async {
-        final price = MarketPlayback(snapshot).priceAt(companyId, tickMs);
-        // The file format allows a price of 0, the ledger does not.
-        if (price == null || price <= 0) {
-          return const OrderRejected(TradeError.noPrice);
-        }
+      findExisting: () async {
+        final trade = await _rows.findTrade(clientOrderId);
+        return trade == null ? null : OrderDone(trade);
+      },
+      place: (tickMs, account) async {
+        final price = _stockPrice(snapshot, companyId, tickMs);
+        if (price == null) return const OrderRejected(TradeError.noPrice);
         if (qty <= 0) return const OrderRejected(TradeError.invalidQty);
-
-        final account = await _readAccount();
-        final held = account.positions
-            .where((p) => p.instrumentId == companyId)
-            .firstOrNull;
-        if (side == TradeSide.sell && qty > (held?.qty ?? 0)) {
+        final held = account.position(companyId)?.qty ?? 0;
+        if (side == TradeSide.sell && qty > held) {
           return const OrderRejected(TradeError.insufficientQty);
         }
 
-        final int gross;
-        final int commission;
+        final TradeRecord trade;
         try {
-          gross = stockGrossKurus(qty, price);
-          commission = commissionKurus(gross);
-          final total = checkedSum(gross, commission);
-          if (side == TradeSide.buy) {
-            if (total > account.availableKurus) {
-              return const OrderRejected(TradeError.insufficientCash);
-            }
-            checkedSum(held?.qty ?? 0, qty);
-            checkedSum(held?.costBasisKurus ?? 0, total);
-          } else {
-            checkedSum(account.cashKurus, gross);
+          final gross = stockGrossKurus(qty, price);
+          final commission = commissionKurus(gross);
+          if (side == TradeSide.buy &&
+              checkedSum(gross, commission) > account.availableKurus) {
+            return const OrderRejected(TradeError.insufficientCash);
           }
+          trade = await _rows.writeTrade(
+            TradesCompanion.insert(
+              clientOrderId: clientOrderId,
+              timeMs: tickMs,
+              instrumentKind: InstrumentKind.stock.dbName,
+              instrumentId: companyId,
+              side: side.dbName,
+              qty: qty,
+              priceKurus: Value(price),
+              grossKurus: gross,
+              commissionKurus: commission,
+              source: TradeSource.user.dbName,
+            ),
+            account,
+          );
         } on TradeOverflow {
+          // Thrown before the first write.
           return const OrderRejected(TradeError.overflow);
         }
-
-        final trade = await _writeTrade(
-          TradesCompanion.insert(
-            clientOrderId: clientOrderId,
-            timeMs: tickMs,
-            instrumentKind: InstrumentKind.stock.dbName,
-            instrumentId: companyId,
-            side: side.dbName,
-            qty: qty,
-            priceKurus: Value(price),
-            grossKurus: gross,
-            commissionKurus: commission,
-            source: TradeSource.user.dbName,
-          ),
-          cashKurus: account.cashKurus,
-          held: held,
-        );
-        if (side == TradeSide.sell && qty == held?.qty) {
-          await _cancelActiveStop(companyId, nowMs);
+        if (side == TradeSide.sell && qty == held) {
+          await _rows.cancelActiveStop(companyId, nowMs);
         }
         return OrderDone(trade);
       },
     );
   }
 
-  /// The steps every order starts with (section 6, a to e), then [place] with
-  /// the time of the tick that covers [nowMs].
+  /// Places a stop-loss: [qty] shares are sold at the first tick after [nowMs]
+  /// at or below [triggerKurus].
+  ///
+  /// A [clientOrderId] that is already there returns that order as it is now.
+  Future<OrderResult> placeStop({
+    required String clientOrderId,
+    required String companyId,
+    required int qty,
+    required int triggerKurus,
+    required MarketSnapshot snapshot,
+    required int nowMs,
+  }) {
+    return _runOrder(
+      snapshot: snapshot,
+      nowMs: nowMs,
+      findExisting: () async {
+        final order = await _rows.findStop(clientOrderId);
+        return order == null ? null : StopPlaced(order);
+      },
+      place: (tickMs, account) async {
+        final price = _stockPrice(snapshot, companyId, tickMs);
+        if (price == null) return const OrderRejected(TradeError.noPrice);
+        if (qty <= 0 || triggerKurus <= 0) {
+          return const OrderRejected(TradeError.invalidQty);
+        }
+        if (qty > (account.position(companyId)?.qty ?? 0)) {
+          return const OrderRejected(TradeError.insufficientQty);
+        }
+        if (account.activeStops.any((s) => s.instrumentId == companyId)) {
+          return const OrderRejected(TradeError.stopExists);
+        }
+        if (triggerKurus >= price) {
+          return const OrderRejected(TradeError.triggerNotBelowPrice);
+        }
+        return StopPlaced(await _rows.insertStop(StopOrdersCompanion.insert(
+          clientOrderId: clientOrderId,
+          instrumentId: companyId,
+          qty: qty,
+          triggerPriceKurus: triggerKurus,
+          status: StopOrderStatus.active.dbName,
+          createdMs: nowMs,
+        )));
+      },
+    );
+  }
+
+  /// Places a fund order that is filled at the first NAV after [nowMs]. Until
+  /// then a buy reserves its amount and commission, a sale its units.
+  ///
+  /// A buy takes [amountKurus], a sale [units] (micro-units); anything else is
+  /// an [ArgumentError]. A [clientOrderId] that is already there returns that
+  /// order as it is now.
+  Future<OrderResult> placeFundOrder({
+    required String clientOrderId,
+    required String fundId,
+    required TradeSide side,
+    int? amountKurus,
+    int? units,
+    required MarketSnapshot snapshot,
+    required int nowMs,
+  }) async {
+    final isBuy = side == TradeSide.buy;
+    final value = isBuy ? amountKurus : units;
+    if (value == null || (isBuy ? units : amountKurus) != null) {
+      throw ArgumentError('a buy takes amountKurus only, a sale units only');
+    }
+    return _runOrder(
+      snapshot: snapshot,
+      nowMs: nowMs,
+      findExisting: () async {
+        final order = await _rows.findFundOrder(clientOrderId);
+        return order == null ? null : OrderQueued(order);
+      },
+      place: (_, account) async {
+        final nav = MarketPlayback(snapshot).navAt(fundId, nowMs);
+        // Without a NAV the order might wait forever.
+        if (nav == null || nav <= 0) {
+          return const OrderRejected(TradeError.noPrice);
+        }
+        if (value <= 0) return const OrderRejected(TradeError.invalidQty);
+        try {
+          if (isBuy) {
+            if (checkedSum(value, commissionKurus(value)) >
+                account.availableKurus) {
+              return const OrderRejected(TradeError.insufficientCash);
+            }
+          } else if (value > account.availableUnits(fundId)) {
+            return const OrderRejected(TradeError.insufficientQty);
+          }
+          final atLastNav = isBuy
+              ? fundUnitsForAmount(value, nav)
+              : fundGrossKurus(value, nav);
+          if (atLastNav == 0) {
+            return const OrderRejected(TradeError.amountTooSmall);
+          }
+        } on TradeOverflow {
+          return const OrderRejected(TradeError.overflow);
+        }
+        return OrderQueued(
+            await _rows.insertFundOrder(FundOrdersCompanion.insert(
+          clientOrderId: clientOrderId,
+          fundId: fundId,
+          side: side.dbName,
+          amountKurus: Value(amountKurus),
+          qty: Value(units),
+          status: FundOrderStatus.pending.dbName,
+          createdMs: nowMs,
+        )));
+      },
+    );
+  }
+
+  /// Cancels stop order [id]. One that is not active, or does not exist, is
+  /// [TradeError.alreadyClosed].
+  Future<OrderResult> cancelStop({
+    required int id,
+    required MarketSnapshot snapshot,
+    required int nowMs,
+  }) =>
+      _cancel(id, snapshot, nowMs,
+          () => _rows.closeStop(id, StopOrderStatus.cancelled, nowMs));
+
+  /// Cancels fund order [id]; see [cancelStop].
+  Future<OrderResult> cancelFundOrder({
+    required int id,
+    required MarketSnapshot snapshot,
+    required int nowMs,
+  }) =>
+      _cancel(id, snapshot, nowMs,
+          () => _rows.closeFundOrder(id, FundOrderStatus.cancelled, nowMs));
+
+  /// [close] returns null if the order is not open.
+  Future<OrderResult> _cancel(int id, MarketSnapshot snapshot, int nowMs,
+          Future<Object?> Function() close) =>
+      _runOrder(
+        snapshot: snapshot,
+        nowMs: nowMs,
+        findExisting: () async => null,
+        place: (_, _) async => await close() == null
+            ? const OrderRejected(TradeError.alreadyClosed)
+            : OrderCancelled(id),
+      );
+
+  /// The price of a tick. The file format allows 0, the ledger does not.
+  static int? _stockPrice(
+      MarketSnapshot snapshot, String companyId, int tickMs) {
+    final price = MarketPlayback(snapshot).priceAt(companyId, tickMs);
+    return price == null || price <= 0 ? null : price;
+  }
+
+  /// The steps every order and cancellation starts with (section 6, a to e),
+  /// then [place] with the time of the tick that covers [nowMs] and the account
+  /// at that tick.
   ///
   /// [place] must return a rejection before it writes anything; the cursor and
   /// the events applied before it are kept.
@@ -116,14 +274,15 @@ class LedgerStore {
     required MarketSnapshot snapshot,
     required int nowMs,
     required Future<OrderResult?> Function() findExisting,
-    required Future<OrderResult> Function(int tickMs) place,
+    required Future<OrderResult> Function(int tickMs, AccountState account)
+        place,
   }) async {
     try {
       return await _db.transaction(() async {
         final existing = await findExisting();
         if (existing != null) return existing;
 
-        final appliedMs = await _readCursor();
+        final appliedMs = await _rows.readCursor();
         if (nowMs < appliedMs) {
           return const OrderRejected(TradeError.clockBehind);
         }
@@ -133,206 +292,17 @@ class LedgerStore {
         if (tickMs < appliedMs) {
           return const OrderRejected(TradeError.clockBehind);
         }
-        await _catchUpTo(tickMs);
-        return await place(tickMs);
+        final caughtUp = await applyMarketEvents(_rows, snapshot, tickMs);
+        if (caughtUp.pending) {
+          return const OrderRejected(TradeError.eventsPending);
+        }
+        return await place(tickMs, await _rows.readAccount());
       });
     } catch (error) {
-      final cause = ledgerErrorCause(error);
-      if (cause is SqliteException &&
-          _storageFailures.contains(cause.resultCode)) {
+      if (isLedgerStorageFailure(error)) {
         return const OrderRejected(TradeError.storage);
       }
       rethrow;
     }
   }
-
-  /// The device could not write the file; the same order may work later. Any
-  /// other SQLite error is thrown: a constraint or trigger failure is a bug,
-  /// and a corrupt file is not something another try can fix.
-  static const _storageFailures = {
-    5, // SQLITE_BUSY
-    8, // SQLITE_READONLY
-    10, // SQLITE_IOERR
-    13, // SQLITE_FULL
-    14, // SQLITE_CANTOPEN
-  };
-
-  /// Brings the ledger up to the tick at [tickMs], which is not behind the
-  /// cursor. There are no market events yet, so only the cursor moves.
-  Future<void> _catchUpTo(int tickMs) async {
-    await _db.customUpdate(
-      'UPDATE market_cursor SET applied_ms = ?',
-      variables: [Variable.withInt(tickMs)],
-    );
-  }
-
-  /// Writes a trade, its cash rows and its position (section 6, steps 3 to 5).
-  /// [cashKurus] and [held] are the state before it, already checked.
-  Future<TradeRecord> _writeTrade(
-    TradesCompanion values, {
-    required int cashKurus,
-    required Position? held,
-  }) async {
-    final trade =
-        _tradeRecord(await _db.into(_db.trades).insertReturning(values));
-    final gross = trade.grossKurus;
-    final commission = trade.commissionKurus;
-    final isBuy = trade.side == TradeSide.buy;
-
-    final afterGross = isBuy ? cashKurus - gross : cashKurus + gross;
-    await _writeCashRow(
-        trade, trade.side.dbName, isBuy ? -gross : gross, afterGross);
-    if (commission > 0) {
-      await _writeCashRow(
-          trade, 'commission', -commission, afterGross - commission);
-    }
-
-    if (isBuy) {
-      await _db.customUpdate(
-        'INSERT INTO positions '
-        '(instrument_id, instrument_kind, qty, cost_basis_kurus) '
-        'VALUES (?, ?, ?, ?) ON CONFLICT (instrument_id) DO UPDATE SET '
-        'qty = qty + excluded.qty, '
-        'cost_basis_kurus = cost_basis_kurus + excluded.cost_basis_kurus',
-        variables: [
-          Variable.withString(trade.instrumentId),
-          Variable.withString(trade.kind.dbName),
-          Variable.withInt(trade.qty),
-          Variable.withInt(gross + commission),
-        ],
-      );
-    } else {
-      final removed =
-          removedCostKurus(held!.costBasisKurus, trade.qty, held.qty);
-      final changed = await _db.customUpdate(
-        'UPDATE positions SET qty = qty - ?1, '
-        'cost_basis_kurus = cost_basis_kurus - ?2 '
-        'WHERE instrument_id = ?3 AND qty >= ?1',
-        variables: [
-          Variable.withInt(trade.qty),
-          Variable.withInt(removed),
-          Variable.withString(trade.instrumentId),
-        ],
-      );
-      if (changed != 1) {
-        throw StateError('sale changed $changed positions instead of 1');
-      }
-    }
-    return trade;
-  }
-
-  Future<void> _writeCashRow(
-      TradeRecord trade, String kind, int amountKurus, int balanceKurus) async {
-    await _db.into(_db.cashLedger).insert(CashLedgerCompanion.insert(
-          timeMs: trade.timeMs,
-          kind: kind,
-          amountKurus: amountKurus,
-          balanceAfterKurus: balanceKurus,
-          tradeId: Value(trade.id),
-        ));
-  }
-
-  /// Without this an old order would sell shares bought later.
-  Future<void> _cancelActiveStop(String companyId, int nowMs) async {
-    final active = _db.update(_db.stopOrders)
-      ..where((s) =>
-          s.instrumentId.equals(companyId) &
-          s.status.equals(StopOrderStatus.active.dbName));
-    await active.write(StopOrdersCompanion(
-      status: Value(StopOrderStatus.cancelled.dbName),
-      closedMs: Value(nowMs),
-    ));
-  }
-
-  Future<OrderDone?> _findTrade(String clientOrderId) async {
-    final query = _db.select(_db.trades)
-      ..where((t) => t.clientOrderId.equals(clientOrderId));
-    final row = await query.getSingleOrNull();
-    return row == null ? null : OrderDone(_tradeRecord(row));
-  }
-
-  Future<int> _readCursor() async =>
-      (await _db.select(_db.marketCursor).getSingle()).appliedMs;
-
-  /// Several queries; call it inside a transaction.
-  Future<AccountState> _readAccount() async {
-    final meta = await _db.select(_db.meta).getSingle();
-    final lastCashRow = _db.select(_db.cashLedger)
-      ..orderBy([(l) => OrderingTerm.desc(l.id)])
-      ..limit(1);
-    final positions = _db.select(_db.positions)
-      ..where((p) => p.qty.isBiggerThanValue(0))
-      ..orderBy([(p) => OrderingTerm.asc(p.instrumentId)]);
-    final stops = _db.select(_db.stopOrders)
-      ..where((s) => s.status.equals(StopOrderStatus.active.dbName))
-      ..orderBy([(s) => OrderingTerm.asc(s.id)]);
-    final fundOrders = _db.select(_db.fundOrders)
-      ..where((f) => f.status.equals(FundOrderStatus.pending.dbName))
-      ..orderBy([(f) => OrderingTerm.asc(f.id)]);
-    return AccountState(
-      cashKurus: (await lastCashRow.getSingle()).balanceAfterKurus,
-      positions: [for (final row in await positions.get()) _position(row)],
-      activeStops: [for (final row in await stops.get()) _stopOrder(row)],
-      pendingFundOrders: [
-        for (final row in await fundOrders.get()) _fundOrder(row),
-      ],
-      cursorMs: await _readCursor(),
-      startingCashKurus: meta.startingCashKurus,
-    );
-  }
 }
-
-TradeSide _side(String dbName) =>
-    TradeSide.values.firstWhere((v) => v.dbName == dbName);
-
-InstrumentKind _kind(String dbName) =>
-    InstrumentKind.values.firstWhere((v) => v.dbName == dbName);
-
-TradeRecord _tradeRecord(TradeRow row) => TradeRecord(
-      id: row.id,
-      clientOrderId: row.clientOrderId,
-      timeMs: row.timeMs,
-      kind: _kind(row.instrumentKind),
-      instrumentId: row.instrumentId,
-      side: _side(row.side),
-      qty: row.qty,
-      priceKurus: row.priceKurus,
-      navE4: row.navE4,
-      grossKurus: row.grossKurus,
-      commissionKurus: row.commissionKurus,
-      source: TradeSource.values.firstWhere((v) => v.dbName == row.source),
-      stopOrderId: row.stopOrderId,
-      fundOrderId: row.fundOrderId,
-    );
-
-Position _position(PositionRow row) => Position(
-      instrumentId: row.instrumentId,
-      kind: _kind(row.instrumentKind),
-      qty: row.qty,
-      costBasisKurus: row.costBasisKurus,
-    );
-
-StopOrder _stopOrder(StopOrderRow row) => StopOrder(
-      id: row.id,
-      clientOrderId: row.clientOrderId,
-      instrumentId: row.instrumentId,
-      qty: row.qty,
-      triggerPriceKurus: row.triggerPriceKurus,
-      status:
-          StopOrderStatus.values.firstWhere((v) => v.dbName == row.status),
-      createdMs: row.createdMs,
-      closedMs: row.closedMs,
-    );
-
-FundOrder _fundOrder(FundOrderRow row) => FundOrder(
-      id: row.id,
-      clientOrderId: row.clientOrderId,
-      fundId: row.fundId,
-      side: _side(row.side),
-      amountKurus: row.amountKurus,
-      qty: row.qty,
-      status:
-          FundOrderStatus.values.firstWhere((v) => v.dbName == row.status),
-      createdMs: row.createdMs,
-      closedMs: row.closedMs,
-    );

@@ -9,6 +9,18 @@ import '../support/hand_snapshot.dart';
 const int day = 86400000;
 
 void main() {
+  test('navAt is the last NAV up to now', () {
+    final playback = MarketPlayback(handSnapshot(navs: {
+      'F': [(1000, 10250), (2000, 10260)],
+    }));
+    expect(playback.navAt('F', 999), isNull);
+    expect(playback.navAt('F', 1000), 10250);
+    expect(playback.navAt('F', 1999), 10250);
+    expect(playback.navAt('F', 2000), 10260);
+    expect(playback.navAt('F', 9000), 10260);
+    expect(playback.navAt('G', 9000), isNull);
+  });
+
   group('priceAt and status (hand-made windows)', () {
     // Two windows with a one-step gap-free join: [S, S+30s) and [S+30s, S+60s).
     const s = 1798761600000;

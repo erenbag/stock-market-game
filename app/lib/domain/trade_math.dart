@@ -52,6 +52,16 @@ int stockGrossKurus(int qty, int priceKurus) {
   return _toInt(BigInt.from(qty) * BigInt.from(priceKurus));
 }
 
+/// Dividend on [qty] shares; 0 for a dividend of 0.
+///
+/// Throws [ArgumentError] unless [qty] is positive and [perShareKurus] is not
+/// negative, [TradeOverflow] if the result does not fit in int64.
+int dividendKurus(int qty, int perShareKurus) {
+  _require(qty > 0, 'qty must be positive');
+  _require(perShareKurus >= 0, 'perShareKurus must not be negative');
+  return _toInt(BigInt.from(qty) * BigInt.from(perShareKurus));
+}
+
 /// Micro-units bought with [amountKurus] at [navE4], rounded down; may be 0.
 ///
 /// Throws [ArgumentError] if [amountKurus] is negative or [navE4] is not

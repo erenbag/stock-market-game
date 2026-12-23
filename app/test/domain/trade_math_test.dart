@@ -92,6 +92,14 @@ void main() {
     expect(() => checkedSum(-9223372036854775808, -1), _overflows);
   });
 
+  test('dividendKurus is shares times amount, checked', () {
+    expect(dividendKurus(10, 85), 850);
+    expect(dividendKurus(10, 0), 0);
+    expect(() => dividendKurus(2, 9223372036854775807), _overflows);
+    expect(() => dividendKurus(0, 85), throwsArgumentError);
+    expect(() => dividendKurus(10, -1), throwsArgumentError);
+  });
+
   group('removedCostKurus', () {
     test('partial sale removes the average cost, half up', () {
       expect(removedCostKurus(42142, 3, 10), 12643);

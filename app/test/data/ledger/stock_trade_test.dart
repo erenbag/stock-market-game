@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:drift/drift.dart' show TableInfo;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException, sqlite3;
 import 'package:stockgame/data/ledger/ledger_database.dart';
@@ -313,6 +314,24 @@ void main() {
       expect(await db.value('SELECT COUNT(*) FROM trades'), 1);
     });
 
+    test('queries that are watched see the trade and the cursor', () async {
+      Stream<Object?> watch(String sql, TableInfo table) => db
+          .customSelect(sql, readsFrom: {table})
+          .watchSingleOrNull()
+          .map((row) => row?.data.values.single);
+      final qty = expectLater(
+          watch('SELECT qty FROM positions', db.positions),
+          emitsInOrder([null, 10, 7]));
+      final cursor = expectLater(
+          watch('SELECT applied_ms FROM market_cursor', db.marketCursor),
+          emitsInOrder([noon, noon + 10000]));
+      await pumpEventQueue();
+      await done(trade(TradeSide.buy, 10));
+      await pumpEventQueue();
+      await done(trade(TradeSide.sell, 3, at: noon + 10000));
+      await Future.wait([qty, cursor]);
+    });
+
     test('T-01 trade_exception_mid_transaction_rolls_back', () async {
       await done(trade(TradeSide.buy, 10));
       final before = await everything();
@@ -395,11 +414,12 @@ void main() {
     });
 
     group('active stop order', () {
+      final both = market({
+        'C1': [4210, 4300],
+        'C2': [100, 100],
+      });
+
       setUp(() async {
-        final both = market({
-          'C1': [4210],
-          'C2': [100],
-        });
         await done(trade(TradeSide.buy, 10, on: both));
         await done(trade(TradeSide.buy, 10, company: 'C2', on: both));
         await db.run("INSERT INTO stop_orders VALUES "
@@ -414,7 +434,7 @@ void main() {
           ];
 
       test('is cancelled when everything is sold', () async {
-        await done(trade(TradeSide.sell, 10, at: noon + 12345));
+        await done(trade(TradeSide.sell, 10, at: noon + 12345, on: both));
         expect(await stops(), [('cancelled', noon + 12345), ('active', null)]);
         expect((await store.load()).activeStops.single.instrumentId, 'C2');
       });
@@ -498,6 +518,24 @@ void main() {
       other.execute('ROLLBACK');
       expect(await everything(), before);
       await done(trade(TradeSide.buy, 10, id: 'retry'));
+    });
+
+    test('a COMMIT that fails is a storage rejection too', () async {
+      final temp = await useFile();
+      // Without WAL a reader does not stop the writes, only the COMMIT.
+      await db.customStatement('PRAGMA journal_mode = DELETE');
+      final before = await everything();
+      final reader = sqlite3.open(temp.file.path);
+      addTearDown(reader.close);
+      reader.execute('BEGIN');
+      reader.select('SELECT * FROM meta');
+      expect(await trade(TradeSide.buy, 10, id: 'retry'),
+          rejectedWith(TradeError.storage));
+      expect(await everything(), before);
+      reader.execute('ROLLBACK');
+      await done(trade(TradeSide.buy, 10, id: 'retry'));
+      expect(await db.value('SELECT COUNT(*) FROM trades'), 1);
+      expect((await store.load()).cashKurus, 9957858);
     });
 
     test('a full disk is a storage rejection and writes nothing', () async {
