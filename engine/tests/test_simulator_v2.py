@@ -124,12 +124,13 @@ def test_a_full_or_an_empty_cache_gives_the_same_market():
 
 
 def test_running_effects_are_summed_in_a_fixed_order():
-    sim = _sim(((M2, START),))
-    t = START + 24 * DAY
-    lists = sim._block_of(t, t + STEP).effects
-    keys = {cid: [(x.start_ms, x.end_ms, x.mean, x.sd) for x in xs] for cid, xs in lists.items()}
-    assert max(len(k) for k in keys.values()) >= 3
-    assert all(k == sorted(k) for k in keys.values())
+    # Hours in which effects are found in another order than the one of summation.
+    for hours, cids in ((98, ("RBTK",)), (102, ("AKMH", "ZYTD")), (244, ("SFBT",))):
+        t = START + hours * HOUR
+        lists = _sim(((M2, START),))._block_of(t, t + STEP).effects
+        keys = {c: [(x.start_ms, x.end_ms, x.mean, x.sd) for x in xs] for c, xs in lists.items()}
+        assert all(len(keys[c]) >= 2 for c in cids)
+        assert all(k == sorted(k) for k in keys.values())
 
 
 # --- Switch time -------------------------------------------------------------------------
@@ -423,6 +424,28 @@ def test_running_effects_share_one_draw():
     assert _moved(day, "GLMS") == pytest.approx(0.0719727, abs=1e-6)
 
 
+def _day_after_the_second_switch(model, normals):
+    """DRSU (class 3, multiplier 1.6) before and after one day of the second model."""
+    schedule = ((M2, START), (model, START + DAY))
+    before, _ = _play({}, START + DAY, DAY, schedule=schedule)
+    sim = _sim(schedule, rng=ScriptedRng({}, normals))
+    after, _ = sim.advance(before, START + 2 * DAY, DAY)
+    return before.companies["DRSU"], after.companies["DRSU"]
+
+
+def test_the_second_model_brings_its_own_price_noise():
+    before, after = _day_after_the_second_switch(M3, {"p|DRSU": 1.0})
+    assert before.log_price == pytest.approx(before.log_value, abs=1e-12)
+    # 0.01 x 1.6 x sqrt(1 - 0.5); one day is half of the half-life
+    assert after.log_price - after.log_value == pytest.approx(0.0113137, abs=1e-7)
+
+
+def test_the_second_model_brings_its_own_value_noise():
+    before, after = _day_after_the_second_switch(NewsModel(3, value_vol=0.73), {"v|DRSU": 1.0})
+    # 0.06 / 365 + 0.73 x 1.6 / sqrt(365)
+    assert after.log_value - before.log_value == pytest.approx(0.0613003, abs=1e-7)
+
+
 class _Const:
     def shock(self, company_id, t_ms):
         return 0.05
@@ -451,6 +474,8 @@ def _daily_variance(step):
     return sum(squares) / len(squares)
 
 
+# Does not catch an error in the variance of the running effects that depends on the step;
+# test_running_effects_share_one_draw and the golden test do.
 @pytest.mark.slow  # ~5 s
 def test_step_length_does_not_change_the_variance():
     assert 0.85 < _daily_variance(HOUR) / _daily_variance(10 * MINUTE) < 1.15

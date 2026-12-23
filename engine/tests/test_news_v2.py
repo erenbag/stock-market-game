@@ -662,7 +662,11 @@ def test_templates():
     assert len(templates) == 32
     assert len({t.id for t in templates}) == 32
     rows = [(t.id, t.kind, t.direction, t.text_tr) for t in templates]
-    assert rows[:20] == [(t.id, t.kind, t.direction, t.text_tr) for t in load_old_templates()]
+    # The old ending "açıklama bekleniyor" promised a result; no rumor may hint at its follow-up.
+    changed = {"rumor_record_sales": "İddiaya göre {company} rekor satış yaptı."}
+    assert rows[:20] == [
+        (t.id, t.kind, t.direction, changed.get(t.id, t.text_tr)) for t in load_old_templates()
+    ]
     assert rows[20:] == NEW_TEMPLATES
     for t in templates:
         place = "{sector}" if t.kind == "sector" else "{company}"

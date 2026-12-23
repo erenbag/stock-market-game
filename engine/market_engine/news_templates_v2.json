@@ -69,7 +69,7 @@
     "id": "rumor_record_sales",
     "kind": "rumor",
     "direction": "up",
-    "text_tr": "İddiaya göre {company} rekor satış yaptı, açıklama bekleniyor."
+    "text_tr": "İddiaya göre {company} rekor satış yaptı."
   },
   {
     "id": "rumor_ceo_leaving",
