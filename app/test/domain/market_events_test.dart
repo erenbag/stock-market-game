@@ -92,7 +92,11 @@ List<Candle> flatCandles(int from, int to, int size,
 }
 
 DividendRecord dividend(int ex, int amount, {String company = 'A'}) =>
-    DividendRecord(companyId: company, exMs: ex, amountPerShareKurus: amount);
+    DividendRecord(
+        companyId: company,
+        announceMs: ex - 172800000,
+        exMs: ex,
+        amountPerShareKurus: amount);
 
 String describe(MarketEvent e) => switch (e) {
       DividendDue() =>

@@ -44,6 +44,12 @@ int _nonNegInt(Object? v, String what) {
   return i;
 }
 
+int _posInt(Object? v, String what) {
+  final i = _int(v, what);
+  if (i <= 0) throw SchemaException('$what must be positive');
+  return i;
+}
+
 String _str(Object? v, String what) {
   if (v is String) return v;
   throw SchemaException('$what must be a string');
@@ -128,10 +134,16 @@ class Sector {
 }
 
 class Company {
-  const Company({required this.id, required this.name, required this.sectorId});
+  const Company({
+    required this.id,
+    required this.name,
+    required this.sectorId,
+    required this.sharesOutstanding,
+  });
   final String id;
   final String name;
   final String sectorId;
+  final int sharesOutstanding;
 }
 
 class Fund {
@@ -176,6 +188,9 @@ class Universe {
             id: _str(_map(c, 'company')['id'], 'company.id'),
             name: _str(_map(c, 'company')['name'], 'company.name'),
             sectorId: _str(_map(c, 'company')['sector_id'], 'company.sector_id'),
+            sharesOutstanding: _posInt(
+                _map(c, 'company')['shares_outstanding'],
+                'company.shares_outstanding'),
           ),
       ],
       funds: [
@@ -300,6 +315,7 @@ class NewsItem {
     required this.companyId,
     required this.sectorId,
     required this.params,
+    this.followUpOf,
   });
   final String id;
   final int timeMs;
@@ -308,6 +324,10 @@ class NewsItem {
   final String? companyId;
   final String? sectorId;
   final Map<String, dynamic> params;
+
+  /// Id of the rumour this item confirms or denies. The first published model
+  /// had no follow-ups.
+  final String? followUpOf;
 
   factory NewsItem.fromJson(Object? json) {
     final m = _map(json, 'news item');
@@ -319,6 +339,7 @@ class NewsItem {
       companyId: _strOrNull(m['company_id'], 'news.company_id'),
       sectorId: _strOrNull(m['sector_id'], 'news.sector_id'),
       params: Map.unmodifiable(_map(m['params'], 'news.params')),
+      followUpOf: _strOrNull(m['follow_up_of'], 'news.follow_up_of'),
     );
   }
 
@@ -354,28 +375,53 @@ class FundNav {
   }
 }
 
+/// One weekly report of `corporate.json`.
+class EarningsRecord {
+  const EarningsRecord({
+    required this.companyId,
+    required this.timeMs,
+    required this.netIncomeKurus,
+    required this.bookValuePerShareKurus,
+  });
+  final String companyId;
+  final int timeMs;
+
+  /// Of the week; negative for a loss.
+  final int netIncomeKurus;
+  final int bookValuePerShareKurus;
+}
+
 /// One dividend of `corporate.json`.
 class DividendRecord {
   const DividendRecord({
     required this.companyId,
+    required this.announceMs,
     required this.exMs,
     required this.amountPerShareKurus,
   });
   final String companyId;
+
+  /// Before this time the dividend is not public.
+  final int announceMs;
 
   /// Shares held before this time are entitled.
   final int exMs;
   final int amountPerShareKurus;
 }
 
-/// The part of `corporate.json` the app uses; earnings are not read yet.
+/// The part of `corporate.json` the app uses.
 class Corporate {
-  const Corporate({required this.dividends});
+  const Corporate({required this.earnings, required this.dividends});
+  final List<EarningsRecord> earnings;
   final List<DividendRecord> dividends;
 
   factory Corporate.fromJson(Object? json) {
     final m = _map(json, 'corporate');
     return Corporate(
+      earnings: List.unmodifiable([
+        for (final e in _list(m['earnings'], 'earnings'))
+          _report(_map(e, 'earnings report')),
+      ]),
       dividends: List.unmodifiable([
         for (final d in _list(m['dividends'], 'dividends'))
           _dividend(_map(d, 'dividend')),
@@ -383,8 +429,17 @@ class Corporate {
     );
   }
 
+  static EarningsRecord _report(Map<String, dynamic> e) => EarningsRecord(
+        companyId: _str(e['company_id'], 'earnings.company_id'),
+        timeMs: _int(e['time_ms'], 'earnings.time_ms'),
+        netIncomeKurus: _int(e['net_income_kurus'], 'earnings.net_income_kurus'),
+        bookValuePerShareKurus: _nonNegInt(e['book_value_per_share_kurus'],
+            'earnings.book_value_per_share_kurus'),
+      );
+
   static DividendRecord _dividend(Map<String, dynamic> d) => DividendRecord(
         companyId: _str(d['company_id'], 'dividend.company_id'),
+        announceMs: _int(d['announce_ms'], 'dividend.announce_ms'),
         exMs: _int(d['ex_ms'], 'dividend.ex_ms'),
         amountPerShareKurus: _nonNegInt(
             d['amount_per_share_kurus'], 'dividend.amount_per_share_kurus'),

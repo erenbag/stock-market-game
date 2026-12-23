@@ -21,9 +21,13 @@ const nav2 = 1798923600000;
 TickWindow ticksFrom(int start, Map<String, List<int>> prices) =>
     TickWindow(startMs: start, stepMs: 10000, prices: prices);
 
+/// Announced two days before [exMs], like the published ones.
 DividendRecord dividend(int exMs, int amount, {String company = 'C1'}) =>
     DividendRecord(
-        companyId: company, exMs: exMs, amountPerShareKurus: amount);
+        companyId: company,
+        announceMs: exMs - 172800000,
+        exMs: exMs,
+        amountPerShareKurus: amount);
 
 Matcher rejectedWith(TradeError error) =>
     isA<OrderRejected>().having((r) => r.error, 'error', error);

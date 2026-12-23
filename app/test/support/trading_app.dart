@@ -51,8 +51,16 @@ MarketSnapshot tradingMarket({
     universe: const Universe(
       sectors: [Sector(id: 'tech', nameKey: 'sector_tech', risk: 6)],
       companies: [
-        Company(id: 'C1', name: 'Bulutkuşu Yazılım', sectorId: 'tech'),
-        Company(id: 'C2', name: 'Derinsu Petrol', sectorId: 'tech'),
+        Company(
+            id: 'C1',
+            name: 'Bulutkuşu Yazılım',
+            sectorId: 'tech',
+            sharesOutstanding: 120000000),
+        Company(
+            id: 'C2',
+            name: 'Derinsu Petrol',
+            sectorId: 'tech',
+            sharesOutstanding: 200000000),
       ],
       funds: [],
     ),
@@ -68,7 +76,7 @@ MarketSnapshot tradingMarket({
     funds: const FundNav({
       'F1': [(noon - 54000000, 30000)]
     }),
-    corporate: Corporate(dividends: dividends),
+    corporate: Corporate(earnings: const [], dividends: dividends),
   );
 }
 

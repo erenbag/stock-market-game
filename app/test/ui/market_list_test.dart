@@ -23,7 +23,7 @@ final int _dayStart = MarketPlayback.marketDayStart(1800000000000);
 final int _t0 = _dayStart + 2 * hourMs;
 
 Company _co(String id, String name) =>
-    Company(id: id, name: name, sectorId: 's');
+    Company(id: id, name: name, sectorId: 's', sharesOutstanding: 1000000);
 
 Candle _day(int c) => Candle(tMs: _dayStart - dayMs, o: c, h: c, l: c, c: c);
 

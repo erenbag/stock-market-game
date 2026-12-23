@@ -66,6 +66,33 @@ void main() {
     }
   });
 
+  group('formatMillionsTl has one decimal, half away from zero', () {
+    const cases = <(int, String, String)>[
+      (1482960000, '14,8', '14.8'),
+      (650000000, '6,5', '6.5'),
+      (-15000000, '-0,2', '-0.2'),
+      (15000000, '0,2', '0.2'),
+      (14999999, '0,1', '0.1'),
+      (-14999999, '-0,1', '-0.1'),
+      (5000000, '0,1', '0.1'),
+      (-5000000, '-0,1', '-0.1'),
+      // Less than 0.05 million is 0, without a sign.
+      (4999999, '0,0', '0.0'),
+      (-4999999, '0,0', '0.0'),
+      (0, '0,0', '0.0'),
+      (995000000, '10,0', '10.0'),
+      (123456789000, '1.234,6', '1,234.6'),
+      (9223372036854775807, '92.233.720.368,5', '92,233,720,368.5'),
+      (-9223372036854775807 - 1, '-92.233.720.368,5', '-92,233,720,368.5'),
+    ];
+    for (final (kurus, tr, en) in cases) {
+      test('$kurus', () {
+        expect(formatMillionsTl(kurus, 'tr'), tr);
+        expect(formatMillionsTl(kurus, 'en'), en);
+      });
+    }
+  });
+
   test('formatQty groups the digits', () {
     expect(formatQty(0, 'tr'), '0');
     expect(formatQty(999, 'tr'), '999');

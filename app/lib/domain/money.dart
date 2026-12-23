@@ -69,6 +69,17 @@ String formatShare(int bp, String locale) => _percent(
     '${bp % 100 ~/ 10}',
     locale);
 
+/// Formats kurus as millions of TL with one decimal, half away from zero:
+/// `1482960000` -> `14,8` (tr) / `14.8` (en). What rounds to 0 has no sign.
+String formatMillionsTl(int kurus, String locale) {
+  const tenth = 10000000;
+  // Rounded without adding to or negating [kurus], which could overflow.
+  final roundUp = kurus.remainder(tenth).abs() * 2 >= tenth;
+  final tenths = (kurus ~/ tenth).abs() + (roundUp ? 1 : 0);
+  final body = _fixed(tenths, 1, locale);
+  return kurus < 0 && tenths > 0 ? '-$body' : body;
+}
+
 /// Formats a NAV (TL x 10^4): `10250` -> `1,0250` (tr) / `1.0250` (en).
 String formatNav(int navE4, String locale) => _fixed(navE4, 4, locale);
 

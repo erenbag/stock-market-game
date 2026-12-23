@@ -26,7 +26,13 @@ MarketSnapshot _snapshot() {
     manifest: base.manifest,
     universe: const Universe(
       sectors: [Sector(id: 'tech', nameKey: 'sector_tech', risk: 6)],
-      companies: [Company(id: 'A', name: 'Alfa', sectorId: 'tech')],
+      companies: [
+        Company(
+            id: 'A',
+            name: 'Alfa',
+            sectorId: 'tech',
+            sharesOutstanding: 1000000)
+      ],
       funds: [],
     ),
     windows: [
