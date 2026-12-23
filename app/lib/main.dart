@@ -26,28 +26,45 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final supportDir = await getApplicationSupportDirectory();
   final version = await loadAppVersion();
-  // Exactly one MarketRepository for the whole app: its refresh() is
-  // single-flight per instance, so a second instance would break that.
-  final repository = MarketRepository(
-    client: http.Client(),
-    cacheDir: supportDir,
-    verifier: SiteVerifier(GameConfig.dataPublicKey),
-    clock: ServerClock(),
-    userAgent: version.userAgent,
-  );
-  final controller = MarketController(source: repository);
-  // The one connection to the ledger, in the app's private directory.
-  final ledgerFile = File(p.join(supportDir.path, 'ledger.sqlite'));
-  final account = AccountController(
-    market: controller,
-    openLedger: () => LedgerDatabase.open(ledgerFile),
-  );
-  runApp(StockGameApp(controller: controller, account: account));
+  final (:market, :account) = composeApp(
+      supportDir: supportDir, client: http.Client(), version: version);
+  runApp(StockGameApp(controller: market, account: account));
   // Not awaited: the first frame never waits for the network.
-  unawaited(controller.start());
+  unawaited(market.start());
   // Nor for the database (NFR-02).
   unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized
       .then((_) => account.start()));
+}
+
+/// Builds the two controllers of the app; neither is started. [supportDir] is
+/// the app's private directory: it holds the market cache and the ledger.
+///
+/// There is exactly one [MarketRepository] and one ledger connection for the
+/// whole app: refreshes are single-flight per repository, and a second
+/// connection could write behind the first one's back. Tests pass the
+/// [publicKey] of their own signed files and a [clock].
+({MarketController market, AccountController account}) composeApp({
+  required Directory supportDir,
+  required http.Client client,
+  required AppVersion version,
+  String publicKey = GameConfig.dataPublicKey,
+  ServerClock? clock,
+}) {
+  final market = MarketController(
+    source: MarketRepository(
+      client: client,
+      cacheDir: supportDir,
+      verifier: SiteVerifier(publicKey),
+      clock: clock ?? ServerClock(),
+      userAgent: version.userAgent,
+    ),
+  );
+  final ledgerFile = File(p.join(supportDir.path, 'ledger.sqlite'));
+  final account = AccountController(
+    market: market,
+    openLedger: () => LedgerDatabase.open(ledgerFile),
+  );
+  return (market: market, account: account);
 }
 
 class StockGameApp extends StatelessWidget {

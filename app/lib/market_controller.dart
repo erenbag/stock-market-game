@@ -30,6 +30,13 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _timer;
   Future<void>? _inFlight;
 
+  /// Done when the cache has been read. No refresh may run before that.
+  final _loaded = Completer<void>();
+  bool _paused = false;
+
+  /// The running refresh started before or during the last pause.
+  bool _inFlightIsOld = false;
+
   /// True while a refresh is running (the retry button disables itself).
   bool get refreshing => _inFlight != null;
 
@@ -70,6 +77,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> start() async {
     if (_started || _disposed) return;
     _started = true;
+    WidgetsBinding.instance.addObserver(this);
     MarketSnapshot? cached;
     try {
       cached = await _source.loadCached();
@@ -80,7 +88,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     if (_disposed) return;
     _setSnapshot(cached);
     // Only now: a resume or timer refresh must not race the initial load.
-    WidgetsBinding.instance.addObserver(this);
+    _loaded.complete();
     _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
     await refreshNow();
   }
@@ -94,8 +102,21 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
       if (!_disposed) notifyListeners();
     });
     _inFlight = run;
+    _inFlightIsOld = _paused;
     if (!_disposed) notifyListeners();
     return run;
+  }
+
+  /// Completes when a refresh that started after the last resume has ended, well
+  /// or not, so that the clock has had its chance to be corrected. The device
+  /// clock may have been changed while the app was paused; a refresh from
+  /// before that has read the old one, so it is waited for and followed by
+  /// another. Calls share one refresh.
+  Future<void> refreshAfterResume() async {
+    _paused = false;
+    if (!_loaded.isCompleted) await _loaded.future;
+    if (_inFlight case final running? when _inFlightIsOld) await running;
+    if (!_disposed) await refreshNow();
   }
 
   Future<void> _refresh() async {
@@ -140,7 +161,12 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(refreshNow());
+    if (state == AppLifecycleState.paused) {
+      _paused = true;
+      _inFlightIsOld = true;
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(refreshAfterResume());
+    }
   }
 
   @override

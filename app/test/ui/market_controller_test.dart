@@ -11,6 +11,35 @@ import '../support/hand_snapshot.dart';
 import '../support/trading_desk.dart' show noon, ticksFrom;
 
 void main() {
+  test('a refresh from before a pause does not count after the resume',
+      () async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    final source = FakeSource(cached: fixtureSnapshot());
+    final c = MarketController(source: source);
+    addTearDown(c.dispose);
+    await c.start();
+    final before = source.refreshGate = Completer<RefreshResult>();
+    unawaited(c.refreshNow());
+    expect(source.refreshCalls, 2);
+
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    var done = false;
+    unawaited(c.refreshAfterResume().then((_) => done = true));
+    await pumpEventQueue();
+    expect(source.refreshCalls, 2);
+
+    final after = source.refreshGate = Completer<RefreshResult>();
+    before.complete(RefreshResult.unchanged);
+    await pumpEventQueue();
+    expect(source.refreshCalls, 3);
+    expect(done, isFalse);
+    after.complete(RefreshResult.unchanged);
+    await pumpEventQueue();
+    expect(source.refreshCalls, 3);
+    expect(done, isTrue);
+  });
+
   test('new market data replaces the playback too', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final old = handSnapshot(windows: [

@@ -114,15 +114,21 @@ class _CountedLedger extends LedgerDatabase {
 
 /// An account on an in-memory ledger that outlives the controller's connection.
 class _Rig {
-  _Rig({MarketSnapshot? market, List<RefreshResult>? results}) {
+  _Rig({
+    MarketSnapshot? market,
+    List<RefreshResult>? results,
+    Duration openTimeout = const Duration(seconds: 30),
+  }) {
     TestWidgetsFlutterBinding.ensureInitialized();
+    _appState(AppLifecycleState.resumed);
     source = FakeSource(
         cached: market ?? _market(),
         results: results,
         deviceNowMs: () => now)
       ..clock.synced = true;
     this.market = MarketController(source: source);
-    account = AccountController(market: this.market, openLedger: _open);
+    account = AccountController(
+        market: this.market, openLedger: _open, openTimeout: openTimeout);
     account.addListener(() => notified++);
     final onError = FlutterError.onError;
     FlutterError.onError = (details) => reported.add(details.exception);
@@ -191,6 +197,18 @@ class _Rig {
     now = ms;
     account.tick();
     return account.idle;
+  }
+
+  Future<void> pause() {
+    _appState(AppLifecycleState.paused);
+    return account.idle;
+  }
+
+  /// Until the refresh has ended, unless that is held open.
+  Future<void> resume() async {
+    _appState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    await account.idle;
   }
 
   Future<OrderResult> buy(int qty, {String id = 'buy-1'}) => account.tradeStock(
@@ -455,15 +473,11 @@ void main() {
       await rig.start();
       await rig.tickAt(noon + 30000);
       expect(rig.cursor(), noon);
-      _appState(AppLifecycleState.resumed);
-      await rig.account.idle;
-      _appState(AppLifecycleState.paused);
-      await rig.account.idle;
+      await rig.pause();
       expect(rig.cursor(), noon + 30000);
 
       rig.now = noon + 50 * _minute;
-      _appState(AppLifecycleState.resumed);
-      await rig.account.idle;
+      await rig.resume();
       expect(rig.cursor(), noon + 50 * _minute);
     });
 
@@ -487,6 +501,174 @@ void main() {
       expect(rig.account.status, AccountStatus.ready);
       expect(rig.notified, 2);
       expect(await rig.buy(10), isA<OrderDone>());
+    });
+  });
+
+  test('a cursor less than a second ahead does not show', () async {
+    // The Date header has whole seconds: a refresh can move the clock back.
+    final rig = _Rig();
+    rig.now = noon + 10000;
+    await rig.start();
+    rig.source.clock.offsetMs = -999;
+    expect(rig.account.status, AccountStatus.ready);
+    expect(rig.account.tradeBlock(noon + 9001), isNull);
+    expect(await rig.buy(1), rejectedWith(TradeError.clockBehind));
+    rig.source.clock.offsetMs = -1000;
+    expect(rig.account.status, AccountStatus.clockBehind);
+    expect(rig.account.tradeBlock(noon + 9000), TradeBlock.clockBehind);
+  });
+
+  group('resume', () {
+    /// 10 shares with a stop at 40.00, which the price reaches after 2 hours.
+    Future<_Rig> withStop() async {
+      final rig = _Rig(market: _market(hours: 12, c1: {720: 3990}));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      return rig;
+    }
+
+    test('a device clock 6 hours ahead sells nothing', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      rig.now = noon + 6 * _hour;
+      await rig.resume();
+      await rig.tickAt(noon + 6 * _hour + 10000);
+      expect(rig.account.status, AccountStatus.loading);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      expect(await rig.buy(1, id: 'early'),
+          rejectedWith(TradeError.eventsPending));
+      expect(rig.cursor(), noon);
+      expect(rig.events, isEmpty);
+      expect(rig.account.account!.cashKurus, 9957858);
+
+      rig.source.clock.offsetMs = -6 * _hour;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.account.canTrade(rig.market.nowMs()), isTrue);
+      expect(rig.events, isEmpty);
+      expect(rig.account.account!.activeStops, hasLength(1));
+      expect(rig.account.account!.position('C1')!.qty, 10);
+    });
+
+    test('catches up when the refresh fails', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      rig.now = noon + 3 * _hour;
+      await rig.resume();
+      expect(rig.events, isEmpty);
+      gate.complete(const RefreshResult.failed('offline'));
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.events, ['7200 stop 1 triggered: 10 at 3990']);
+      expect(rig.account.canTrade(rig.now), isTrue);
+    });
+
+    test('nothing is applied while the app is paused', () async {
+      final rig = await withStop();
+      await rig.pause();
+      rig.now = noon + 3 * _hour;
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.events, isEmpty);
+      expect(rig.cursor(), noon);
+    });
+
+    test('a flush that starts late uses the time of the pause', () async {
+      final rig = await withStop();
+      final hold = rig.faults.gate = Completer<void>();
+      final order = rig.buy(1, id: 'running');
+      await pumpEventQueue();
+      rig.now = noon + 20000;
+      _appState(AppLifecycleState.paused);
+      rig.now = noon + 6 * _hour;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      _appState(AppLifecycleState.resumed);
+      rig.faults.gate = null;
+      hold.complete();
+      expect(await order, isA<OrderDone>());
+      await rig.account.idle;
+      expect(rig.cursor(), noon + 20000);
+      expect(rig.events, isEmpty);
+      rig.source.clock.offsetMs = -6 * _hour + 30000;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+    });
+
+    test('paused again before the refresh ends: the next one decides',
+        () async {
+      final rig = await withStop();
+      await rig.pause();
+      final first = rig.source.refreshGate = Completer<RefreshResult>();
+      rig.now = noon + 6 * _hour;
+      await rig.resume();
+      await rig.pause();
+      expect(rig.cursor(), noon);
+      await rig.resume();
+      final second = rig.source.refreshGate = Completer<RefreshResult>();
+      first.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.tickAt(noon + 6 * _hour + 10000);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      expect(rig.cursor(), noon);
+
+      rig.source.clock.offsetMs = -6 * _hour;
+      second.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.canTrade(rig.market.nowMs()), isTrue);
+      expect(rig.events, isEmpty);
+    });
+
+    test('paused again and the refresh ends in the background', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      await rig.pause();
+      gate.complete(RefreshResult.unchanged);
+      rig.now = noon + 3 * _hour;
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.events, isEmpty);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      rig.source.refreshGate = null;
+      await rig.resume();
+      expect(rig.events, hasLength(1));
+    });
+
+    test('resumed twice: one refresh, one opening', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final calls = rig.source.refreshCalls;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      _appState(AppLifecycleState.inactive);
+      await rig.resume();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      rig.notified = 0;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.source.refreshCalls, calls + 1);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      expect(rig.notified, 1);
+    });
+
+    test('neither a flicker nor the periodic refresh closes trading', () async {
+      final rig = await withStop();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      _appState(AppLifecycleState.hidden);
+      await rig.resume();
+      expect(rig.market.refreshing, isTrue);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      expect(await rig.buy(1, id: 'buy-2'), isA<OrderDone>());
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
     });
   });
 
@@ -598,6 +780,27 @@ void main() {
       expect(rig.account.account!.cashKurus, 10000000);
     });
 
+    test('an open that takes too long frees the queue and is closed later',
+        () async {
+      final rig = _Rig(openTimeout: Duration.zero);
+      final gate = rig.openGate = Completer<void>();
+      rig.account.start();
+      await rig.market.start();
+      expect(await rig.buy(1), rejectedWith(TradeError.storage));
+      expect(rig.account.tradeBlock(noon), TradeBlock.storage);
+      // Never two connections: the first may still be migrating the file.
+      await rig.tickAt(noon + 10000);
+      expect(rig.openAttempts, 1);
+      expect(rig.account.status, AccountStatus.storageError);
+
+      gate.complete();
+      await pumpEventQueue();
+      expect((rig.opened, rig.closed), (1, 1));
+      await rig.tickAt(noon + 20000);
+      expect((rig.opened, rig.closed), (2, 1));
+      expect(rig.account.status, AccountStatus.ready);
+    });
+
     test('a bug is reported once and not repeated at every tick', () async {
       final rig = _Rig();
       await rig.start();
@@ -666,11 +869,9 @@ void main() {
       await rig.tickAt(noon + 10000);
       expect(rig.openAttempts, 1);
       rig.openError = null;
-      _appState(AppLifecycleState.paused);
-      await rig.account.idle;
+      await rig.pause();
       expect(rig.openAttempts, 1);
-      _appState(AppLifecycleState.resumed);
-      await rig.account.idle;
+      await rig.resume();
       expect(rig.account.status, AccountStatus.ready);
       expect(rig.reported, hasLength(1));
       rig.reported.clear();
@@ -803,6 +1004,9 @@ void main() {
       await tester.pump();
       expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
       expect(account.status, AccountStatus.loading);
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(account.status, AccountStatus.storageError);
     });
 
     testWidgets('the clock ticks by itself and stops in the background',

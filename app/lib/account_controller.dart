@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -18,7 +19,8 @@ enum AccountStatus { loading, ready, clockBehind, storageError }
 
 /// Why trading is closed.
 enum TradeBlock {
-  /// Market data or the ledger is not there yet.
+  /// Market data or the ledger is not there yet, or the app was resumed and the
+  /// clock has not been checked again.
   loading,
 
   /// No server time has ever been seen; the device clock alone is not trusted.
@@ -44,8 +46,10 @@ enum TradeBlock {
 /// orders (docs/veri-modeli.md sections 6 and 7).
 ///
 /// Nothing touches the ledger before [MarketController.settled] and a server
-/// time has been seen. Everything that uses it runs in one queue, one action
-/// at a time, and reads the time and the market data when it starts.
+/// time has been seen, nor between a pause and the end of the refresh that
+/// follows the resume, because the device clock may have been changed in
+/// between. Everything that uses it runs in one queue, one action at a time,
+/// and reads the time and the market data when it starts.
 ///
 /// No method throws. After a failure trading is closed and [account] keeps its
 /// last value. A failure to write the file is retried at every tick; any other
@@ -55,14 +59,24 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   AccountController({
     required MarketController market,
     required Future<LedgerDatabase> Function() openLedger,
+    this.openTimeout = const Duration(seconds: 30),
   })  : _market = market, // ignore: prefer_initializing_formals
         _openLedger = openLedger; // ignore: prefer_initializing_formals
 
   /// Without events the cursor is written when it is this far behind.
   static const int _cursorLagMs = 60000;
 
+  /// The server time has whole seconds, so a refresh can move the clock back by
+  /// less than one. A cursor that is ahead by less does not show; the ledger
+  /// still refuses an order until the clock has reached it.
+  static const int _clockStepMs = 1000;
+
   final MarketController _market;
   final Future<LedgerDatabase> Function() _openLedger;
+
+  /// An open that takes longer is given up as a storage failure, so that it
+  /// cannot hold the queue for ever.
+  final Duration openTimeout;
 
   LedgerDatabase? _ledger;
   AccountState? _account;
@@ -83,8 +97,21 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The sync that is queued but has not started, and what it is to do.
   Future<void>? _queuedSync;
-  bool _flushCursor = false;
   bool _reopen = false;
+
+  /// The time of a pause whose cursor is still to be written. Read then and not
+  /// when the sync starts, which may be after the resume.
+  int? _flushAtMs;
+
+  /// From a pause until the refresh after the resume has ended.
+  bool _clockUnchecked = false;
+  int _pauses = 0;
+
+  /// The pause after which a resume waits for its refresh.
+  int? _awaitedPause;
+
+  /// An open that was given up but has not ended.
+  bool _lateOpen = false;
 
   /// The account after the last applied event or order; null until the first
   /// market data has been applied.
@@ -98,8 +125,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   AccountStatus get status {
     if (_failure != null) return AccountStatus.storageError;
     final account = _account;
-    if (account == null) return AccountStatus.loading;
-    return _market.nowMs() < account.cursorMs
+    if (account == null || _clockUnchecked) return AccountStatus.loading;
+    return account.cursorMs - _market.nowMs() >= _clockStepMs
         ? AccountStatus.clockBehind
         : AccountStatus.ready;
   }
@@ -117,9 +144,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     if (_market.settled && !_market.clockSynced) return TradeBlock.clockUnsynced;
     final account = _account;
     final playback = _market.playback;
-    if (account == null || playback == null) return TradeBlock.loading;
-    if (nowMs < account.cursorMs) return TradeBlock.clockBehind;
-    final tickMs = playback.coveringTickMs(nowMs);
+    if (account == null || playback == null || _clockUnchecked) {
+      return TradeBlock.loading;
+    }
+    if (account.cursorMs - nowMs >= _clockStepMs) return TradeBlock.clockBehind;
+    final tickMs = playback.coveringTickMs(max(nowMs, account.cursorMs));
     if (tickMs == null) return TradeBlock.dataEnded;
     if (tickMs < account.cursorMs) return TradeBlock.clockBehind;
     return _pricesMissing ? TradeBlock.pricesMissing : null;
@@ -228,11 +257,31 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _stopTicker();
-      unawaited(_requestSync(flushCursor: true));
+      _pauses++;
+      if (!_clockUnchecked && _dataReady) _flushAtMs = _market.nowMs();
+      _clockUnchecked = true;
+      unawaited(_requestSync());
     } else if (state == AppLifecycleState.resumed) {
       _startTicker();
-      unawaited(_requestSync(reopen: true));
+      if (_clockUnchecked) {
+        unawaited(_checkClock());
+      } else {
+        // It was only inactive or hidden.
+        unawaited(_requestSync(reopen: true));
+      }
     }
+  }
+
+  /// Opens the gate of [_clockUnchecked] when the refresh after the resume has
+  /// ended, unless the app was paused again before that.
+  Future<void> _checkClock() async {
+    final pause = _pauses;
+    if (_awaitedPause == pause) return;
+    _awaitedPause = pause;
+    await _market.refreshAfterResume();
+    if (_disposed || pause != _pauses) return;
+    _clockUnchecked = false;
+    await _requestSync(reopen: true);
   }
 
   void _startTicker() {
@@ -257,32 +306,35 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Queues a sync, or adds to one that has not started. [reopen] matters only
   /// after a failure.
-  Future<void> _requestSync({bool flushCursor = false, bool reopen = false}) {
-    _flushCursor |= flushCursor;
+  Future<void> _requestSync({bool reopen = false}) {
     _reopen |= reopen;
     return _queuedSync ??= _enqueue(_sync);
   }
 
-  bool get _dataReady => !_disposed && _market.settled && _market.clockSynced;
+  bool get _dataReady =>
+      !_disposed &&
+      !_clockUnchecked &&
+      _market.settled &&
+      _market.clockSynced;
 
   Future<void> _sync() async {
-    final flushCursor = _flushCursor;
+    final flushAtMs = _flushAtMs;
     final reopen = _reopen;
     _queuedSync = null;
-    _flushCursor = false;
+    _flushAtMs = null;
     _reopen = false;
     final snapshot = _market.snapshot;
-    if (!_dataReady || snapshot == null) {
+    final nowMs = _dataReady ? _market.nowMs() : flushAtMs;
+    if (_disposed || nowMs == null || snapshot == null) {
       _publish(changed: false);
       return;
     }
-    final nowMs = _market.nowMs();
 
     final failure = _failure;
     if (failure != null) {
       if (!failure.retryable && !reopen) return;
       if (reopen) await _closeLedger();
-    } else if (!_isDue(snapshot, nowMs, flushCursor: flushCursor)) {
+    } else if (!_isDue(snapshot, nowMs, flushCursor: flushAtMs != null)) {
       _publish(changed: false);
       return;
     }
@@ -381,7 +433,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// published at [nowMs].
   Future<void> _catchUp(MarketSnapshot snapshot, int nowMs) async {
     try {
-      final ledger = _ledger ??= await _openLedger();
+      final ledger = _ledger ??= await _open();
       if (!await ledger.isInitialized()) {
         final tickMs = catchUpTarget(snapshot, nowMs);
         if (tickMs == null) {
@@ -404,9 +456,31 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// There is never a second connection: one that was given up may still be
+  /// migrating the file. Until it has ended and is closed, opening fails.
+  Future<LedgerDatabase> _open() async {
+    if (_lateOpen) throw const _OpenTimeout();
+    final opening = _openLedger();
+    return opening.timeout(openTimeout, onTimeout: () {
+      _lateOpen = true;
+      unawaited(_closeLate(opening));
+      throw const _OpenTimeout();
+    });
+  }
+
+  Future<void> _closeLate(Future<LedgerDatabase> opening) async {
+    try {
+      await (await opening).close();
+    } on Object catch (e, st) {
+      if (!isLedgerStorageFailure(e)) _report(e, st);
+    } finally {
+      _lateOpen = false;
+    }
+  }
+
   void _fail(Object error, StackTrace stack) {
     final cause = ledgerErrorCause(error);
-    final retryable = isLedgerStorageFailure(cause);
+    final retryable = cause is _OpenTimeout || isLedgerStorageFailure(cause);
     _failure = _Failure(
         cause is LedgerTooNew ? TradeBlock.appOutdated : TradeBlock.storage,
         retryable: retryable);
@@ -476,6 +550,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_enqueue(_closeLedger));
     super.dispose();
   }
+}
+
+class _OpenTimeout implements Exception {
+  const _OpenTimeout();
 }
 
 class _Failure {
