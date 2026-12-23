@@ -14,7 +14,7 @@ class GameConfig:
     game_name: str
     currency: str
     starting_cash: int
-    commission_rate: float
+    commission_rate: float  # fraction of the trade amount, in [0, 1)
     tick_seconds: int
     window_hours: int
     signal_accuracy: float
@@ -54,6 +54,9 @@ def load_config(path: Path | None = None) -> GameConfig:
 
 
 def _check_values(data: dict) -> None:
+    rate = data.get("commission_rate")
+    if isinstance(rate, float) and not 0 <= rate < 1:
+        raise ValueError("config key commission_rate must be at least 0 and below 1")
     share = data.get("concentration_warn_share")
     if isinstance(share, float) and not 0 < share <= 1:
         raise ValueError("config key concentration_warn_share must be above 0 and at most 1")

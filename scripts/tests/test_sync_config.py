@@ -196,29 +196,46 @@ def _set_literal(root, key, literal):
     path.write_text(text, encoding="utf-8")
 
 
+_PPM = "must be a whole multiple of 1/1000000"
+_BP = "must be a whole multiple of 1/10000"
+_NUMBER = "must be a number"
+_SHARE = "must be above 0 and at most 1"
+_RATE = "must be at least 0 and below 1"
+
+
 @pytest.mark.parametrize(
-    ("key", "literal"),
+    ("key", "literal", "reason"),
     [
-        ("commission_rate", "0.0000005"),
-        ("commission_rate", "0.00100000000000000000001"),  # a float would round to 0.001
-        ("commission_rate", "true"),
-        ("commission_rate", '"0.001"'),
-        ("commission_rate", "NaN"),
-        ("concentration_warn_share", "0"),
-        ("concentration_warn_share", "-0.5"),
-        ("concentration_warn_share", "1.0001"),
-        ("concentration_warn_share", "0.00005"),  # not a whole basis point
-        ("concentration_warn_share", "true"),
-        ("concentration_warn_share", '"0.5"'),
-        ("concentration_warn_share", "null"),
+        ("commission_rate", "0.0000005", _PPM),
+        ("commission_rate", "0.00100000000000000000001", _PPM),  # a float would round to 0.001
+        ("commission_rate", "true", _NUMBER),
+        ("commission_rate", '"0.001"', _NUMBER),
+        ("commission_rate", "NaN", _NUMBER),
+        ("commission_rate", "-0.001", _RATE),
+        ("commission_rate", "1", _RATE),
+        ("commission_rate", "1.5", _RATE),
+        ("concentration_warn_share", "0", _SHARE),
+        ("concentration_warn_share", "-0.5", _SHARE),
+        ("concentration_warn_share", "1.0001", _SHARE),
+        ("concentration_warn_share", "0.00005", _BP),  # not a whole basis point
+        ("concentration_warn_share", "true", _NUMBER),
+        ("concentration_warn_share", '"0.5"', _NUMBER),
+        ("concentration_warn_share", "null", _NUMBER),
     ],
 )
-def test_rejects_values_without_exact_integer_form(tmp_path, capsys, key, literal):
+def test_rejects_values_without_exact_integer_form(tmp_path, capsys, key, literal, reason):
     root = make_root(tmp_path)
     _set_literal(root, key, literal)
     assert sync_config.main([], root) == 2
-    assert key in capsys.readouterr().err
+    assert f"config key {key} {reason}" in capsys.readouterr().err
     assert not (root / DART).exists()
+
+
+def test_accepts_zero_commission(tmp_path):
+    root = make_root(tmp_path)
+    _set_literal(root, "commission_rate", "0")
+    assert sync_config.main([], root) == 0
+    assert "static const int commissionPpm = 0;" in read(root, DART)
 
 
 def test_converts_rates_exactly(tmp_path):
