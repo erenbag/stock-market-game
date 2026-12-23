@@ -583,7 +583,7 @@ create policy snapshots_update_own on public.progress_snapshots
 
 Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-13'ten biri bulgu verirse geri alınır. Sıra önemlidir, tablo tablo yazmak `trade_order_mismatch` ile reddedilir (tetikleyici, işlem yazılırken emrin açık olmasını ister):
 
-1. `meta`.
+1. `meta`; `install_id` pakette yoktur, yeni cihazda yeniden üretilir (sütun boş olamaz).
 2. İşlemle sonuçlanmış her emir için sırayla: emir açık olarak (`active`/`pending`, `closed_ms` boş), işlemi (`trades`), sonra emrin gerçek `status` ve `closed_ms` değeri. Üç adım emir emir yapılır: bir hissede aynı anda tek etkin emir olabilir (`one_active_stop`).
 3. Kalan emirler (açık, `cancelled`, `void`) ve emre bağlı olmayan işlemler oldukları gibi.
 4. `dividend_payouts`, `cash_ledger` (`id` sırasıyla), `positions`, `market_cursor`, `progress`, `lesson_progress`.
