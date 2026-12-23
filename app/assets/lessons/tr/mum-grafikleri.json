@@ -1,0 +1,24 @@
+{
+  "id": "mum-grafikleri",
+  "title": "Mum grafikleri",
+  "popup": "Bir mum, bir süre içinde fiyatın nereden nereye gittiğini gösterir.",
+  "body": [
+    "Mum grafiğinde her mum bir süreyi anlatır: örneğin bir saati ya da bir günü. Bir mum dört fiyat gösterir. Açılış, sürenin ilk fiyatıdır. Kapanış, son fiyatıdır. Diğer ikisi o süredeki en yüksek ve en düşük fiyattır.",
+    "Mumun kalın kısmına gövde denir. Gövde, açılış ile kapanış arasını gösterir. Üstündeki ve altındaki ince çizgilere fitil denir. Üst fitilin ucu en yüksek, alt fitilin ucu en düşük fiyattır.",
+    "Kapanış açılıştan yüksekse bu bir yükseliş mumudur. Kapanış açılıştan düşükse düşüş mumudur. Mum, olup biteni anlatır. Sıradaki mumun nasıl olacağını söylemez."
+  ],
+  "example": {
+    "text": "Fiyat 40,00 TL'den açıldı. En çok 43,00 TL'ye çıktı, en az 39,00 TL'ye indi. Sonunda 42,00 TL'den kapandı. Gövde 40,00 ile 42,00 arasındadır. Kapanış açılıştan yüksek olduğu için bu bir yükseliş mumudur.",
+    "candles": [[4000, 4300, 3900, 4200]]
+  },
+  "task": {
+    "question": "Bir mumun açılışı 40,00 TL, kapanışı 38,00 TL. Bu nasıl bir mumdur?",
+    "options": ["Yükseliş mumu", "Düşüş mumu", "En yüksek fiyatı bilmeden söylenemez"],
+    "answer": 1,
+    "why": [
+      "Yükseliş mumunda kapanış açılıştan yüksektir. Burada fiyat 40,00 TL'den başladı ve 38,00 TL'de bitti.",
+      "Kapanış açılıştan 2 TL düşük: 40,00 − 38,00 = 2,00. Bu yüzden düşüş mumudur.",
+      "En yüksek fiyat yalnız üst fitilin nereye kadar uzandığını gösterir. Mumun türü için açılışa ve kapanışa bakmak yeter."
+    ]
+  }
+}

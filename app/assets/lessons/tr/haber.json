@@ -1,0 +1,31 @@
+{
+  "id": "haber",
+  "title": "Haber",
+  "popup": "Haberin etkisinin çoğu, haber çıktığı anda fiyata girer.",
+  "body": [
+    "Haber bir şirketi ya da bütün bir sektörü etkileyebilir. Sektör, benzer iş yapan şirketlerin grubudur. İyi haber fiyatı genellikle yükseltir, kötü haber genellikle düşürür.",
+    "Etkinin çoğu haber anında gelir. Sonraki bir saatte fiyat biraz daha oynayabilir, ama yönü belli değildir: haberin etkisi büyüyebilir de sönebilir de. Haberi sonradan gören kişi, haberi zaten içeren bir fiyat görür.",
+    "Bazı haberler uzun vadelidir; yeni bir fabrika gibi. Burada da ilk sıçrama hemen olur. Etkinin geri kalanı yaklaşık üç haftaya yayılır. Bu süre sonunda etki ilk sıçramadan büyük de küçük de olabilir.",
+    "Fiyat bazen haberden biraz önce kımıldar. Ama arkasından hiç haber gelmeyen, aynı boyda hareketler de vardır. Yani küçük bir hareket en fazla bir ipucudur, kesin bir işaret değildir."
+  ],
+  "example": {
+    "text": "Bir hisse 50,00 TL'ydi. İyi haber çıkınca bir anda 53,00 TL oldu. Artış 3,00 TL, yani yüzde 6. Sonraki iki mumda fiyat önce 52,80 TL'ye indi, sonra 53,00 TL'ye döndü. Yüzde 6'lık artış, haber anında çoktan olmuştu.",
+    "candles": [
+      [4980, 5030, 4970, 5000],
+      [5000, 5320, 4990, 5300],
+      [5300, 5350, 5240, 5280],
+      [5280, 5340, 5250, 5300]
+    ]
+  },
+  "task": {
+    "question": "İyi haberle fiyat bir anda 50,00 TL'den 53,00 TL'ye çıktı. Yarım saat sonra 53,00 TL'den aldın. Haberin getirdiği yüzde 6'yı kazanır mısın?",
+    "options": ["Evet, çünkü haber iyi", "Hayır, fiyat haberi zaten içeriyor", "Hayır, fiyat mutlaka 50,00 TL'ye döner"],
+    "answer": 1,
+    "why": [
+      "Haber iyi, ama yüzde 6'lık artış sen almadan önce oldu. O artış, hisseyi haberden önce de elinde tutanlarındır.",
+      "53,00 TL, haberden sonraki fiyattır. Senin kazancın ya da kaybın 53,00 TL'den sonraki harekete bağlıdır. O hareket iki yöne de olabilir.",
+      "Kazanamayacağın doğru, ama nedeni bu değil. Haberden sonra fiyat düşebilir de çıkabilir de. Eski fiyata dönmek zorunda değildir."
+    ]
+  },
+  "real_life": "Gerçekte de haber fiyata çok hızlı girer, bazen saniyeler içinde. Bilanço, şirketin parasını ve kârını anlatan rapordur. Gerçek şirketler onu genellikle 3 ayda bir açıklar, oyundakiler haftada bir."
+}

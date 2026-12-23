@@ -1,0 +1,24 @@
+{
+  "id": "tuzak-ucuzladi",
+  "title": "Tuzak: \"Ucuzladı\"",
+  "popup": "Fiyatı düşen her hisse ucuz değildir.",
+  "body": [
+    "Elindeki hisse düşünce \"ucuzladı, biraz daha alayım\" demek kolaydır. Yeni alım ortalama maliyetini düşürür. Ortalama maliyet, hisse başına ödediğin ortalama paradır. Ama önceki kaybın silinmez ve tek bir hisseye bağladığın para artar.",
+    "Eski fiyat, hissenin bugün ne ettiğini göstermez. Fiyat kötü bir haberle düştüyse şirketin değeri de azalmış olabilir. Fiyat eski yerine dönmek zorunda değildir; daha da düşebilir.",
+    "Düşen fiyatın geri dönmesi sandığından zordur. Çünkü artışın yüzdesi, düşüşten sonra kalan küçük fiyata göre hesaplanır."
+  ],
+  "example": {
+    "text": "100,00 TL'lik hisse yüzde 20 düştü ve 80,00 TL oldu. Eski fiyatına dönmesi için 20,00 TL artması gerekir. 20 ÷ 80 = 0,25. Yani yüzde 20'lik düşüşü silmek için yüzde 25'lik artış gerekir."
+  },
+  "task": {
+    "question": "100,00 TL'lik hisse yüzde 50 düştü ve 50,00 TL oldu. Yeniden 100,00 TL olması için yüzde kaç artması gerekir?",
+    "options": ["Yüzde 50", "Yüzde 200", "Yüzde 100"],
+    "answer": 2,
+    "why": [
+      "50,00 TL'nin yüzde 50'si 25,00 TL'dir. Fiyat ancak 75,00 TL olur.",
+      "Fiyatın 2 katına çıkması yüzde 200 artış demek değildir. Yüzde 200 artış 100,00 TL ekler ve fiyat 150,00 TL olur.",
+      "50,00 TL artması gerekir. Bu, kalan 50,00 TL'nin tamamı kadardır: 50 ÷ 50 = 1, yani yüzde 100."
+    ]
+  },
+  "real_life": "Gerçek şirketler batabilir ve hisseleri bütün değerini kaybedebilir. Oyundaki şirketler batmaz, ama fiyatları uzun süre çok düşük kalabilir."
+}
