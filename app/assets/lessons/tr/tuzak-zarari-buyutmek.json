@@ -1,9 +1,9 @@
 {
   "id": "tuzak-zarari-buyutmek",
   "title": "Tuzak: Zararı büyütmek",
-  "popup": "\"Nasılsa döner\" diye beklerken küçük bir zarar büyüyebilir.",
+  "popup": "“Nasılsa döner” diye beklerken küçük bir zarar büyüyebilir.",
   "body": [
-    "Zararı kabul etmek zordur. Birçok kişi \"nasılsa döner\" diye bekler. Fiyat dönebilir, ama düşmeye devam da edebilir. O zaman küçük zarar büyür.",
+    "Zararı kabul etmek zordur. Birçok kişi “nasılsa döner” diye bekler. Fiyat dönebilir, ama düşmeye devam da edebilir. O zaman küçük zarar büyür.",
     "Zarar kes, ne kadar zarara katlanacağını önceden seçtiğin bir emirdir. Şimdikinden düşük bir fiyat belirlersin. Fiyat oraya ya da altına inince hisselerin o anki piyasa fiyatından satılır. Bu emir oyunda yalnız hisselerde vardır.",
     "Satış fiyatı, belirlediğin fiyattan düşük olabilir. Büyük ve kötü bir haber fiyatı bir anda çok aşağı indirirse satış o düşük fiyattan yapılır. Yani zarar kes, kaybına kesin bir sınır koymaz.",
     "Tersi de olabilir: emir hisselerini satar, sonra fiyat yeniden yükselir. O zaman bu yükselişi kaçırırsın."
@@ -12,12 +12,12 @@
     "text": "50,00 TL'den 100 hissen var: 5.000 TL. Zarar kes 45,00 TL'de. Fiyat yavaşça inip 44,90 TL olunca satılır: kayıp 100 × 5,10 = 510 TL. Kötü haberle bir anda 41,00 TL olsaydı kayıp 100 × 9,00 = 900 TL olurdu. Komisyon ayrıdır."
   },
   "task": {
-    "question": "10.000 TL'lik hissen var. Zarar kesi şimdiki fiyatın yüzde 10 altına koydun. Fiyat yavaşça düştü ve satış bu düzeyin hemen yakınında oldu. Kaybın yaklaşık kaç TL?",
+    "question": "10.000 TL'lik hisse aldın. Zarar kesi aldığın fiyatın yüzde 10 altına koydun. Fiyat yavaşça düştü ve satış bu düzeyin hemen yakınında oldu. Kaybın yaklaşık kaç TL?",
     "options": ["100 TL", "1.000 TL", "9.000 TL"],
     "answer": 1,
     "why": [
       "100 TL, 10.000 TL'nin yüzde 1'idir. Zarar kes yüzde 10 aşağıdaydı.",
-      "10.000 TL'nin yüzde 10'u 1.000 TL'dir. Satış biraz daha aşağıdan olabilir, komisyon da ödersin. Bu yüzden \"yaklaşık\" deriz.",
+      "10.000 TL'nin yüzde 10'u 1.000 TL'dir. Satış biraz daha aşağıdan olabilir, komisyon da ödersin. Bu yüzden “yaklaşık” deriz.",
       "9.000 TL kaybın değil, satıştan eline geçen yaklaşık paradır: 10.000 − 1.000 = 9.000."
     ]
   },

@@ -5,7 +5,7 @@
   "body": [
     "Söylenti çıkınca fiyat hemen oynar, ama haberin doğru olup olmadığı belli değildir. Oyunda sonuç en geç bir gün içinde gelir. Söylenti ya doğrulanır, yani doğru çıkar, ya da yalanlanır, yani yanlış çıkar.",
     "Oyunda 10 söylentinin yaklaşık 7'si doğrulanır, 3'ü yalanlanır. Bu, söylentiyle alan kazanır demek değildir. Çünkü sen söylentiyi gördüğünde fiyat bu olasılığı zaten içerir.",
-    "İyi bir söylenti doğrulanınca fiyat biraz daha artar. Yalanlanınca söylentinin getirdiği artış bir anda silinir. Yani sık gelen kazanç küçük, seyrek gelen kayıp büyüktür. Tuzak buradadır. Kötü söylentide fiyat ters yönde oynar."
+    "İyi bir söylenti doğrulanınca fiyat biraz daha artar. Yalanlanınca söylentinin getirdiği artış bir anda silinir. Yani sık gelen kazanç küçük, seyrek gelen kayıp büyüktür. Tuzak buradadır. Kötü söylentide yönler tersine döner: fiyat önce düşer, yalanlanınca geri çıkar."
   ],
   "example": {
     "text": "100,00 TL'lik hisse iyi bir söylentiyle 107,00 TL olur. Doğrulanırsa 110,00 TL'ye çıkar: 107,00 TL'den alan 3 TL kazanır. Yalanlanırsa 100,00 TL'ye döner: 107,00 TL'den alan 7 TL kaybeder."

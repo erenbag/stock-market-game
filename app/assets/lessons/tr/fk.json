@@ -5,7 +5,7 @@
   "body": [
     "Net kâr, şirketin gelirinden bütün giderleri çıkınca kalan paradır. Şirket bunu bilanço denen raporla açıklar. Net kârı hisse sayısına bölersen hisse başı kârı bulursun.",
     "F/K, “fiyat / kazanç” demektir. Hisse fiyatını bir yıllık hisse başı kâra bölersin. Sonuç şunu söyler: şirketin bir yılda kazandığı her 1 TL için kaç TL ödeniyor?",
-    "Oyunda bilanço haftada bir gelir. Değer tablosu son 4 bilançonun kârını toplar ve 13 ile çarpar. Çünkü 4 × 13 = 52 hafta, yani yaklaşık bir yıl eder. F/K hesaplanamıyorsa tabloda “—” yazar.",
+    "Oyunda bilanço haftada bir gelir. 3. seviyede açılan değer tablosu son 4 bilançonun kârını toplar ve 13 ile çarpar. Çünkü 4 × 13 = 52 hafta, yani yaklaşık bir yıl eder. F/K hesaplanamıyorsa tabloda “—” yazar.",
     "Düşük F/K tek başına “ucuz”, yüksek F/K tek başına “pahalı” demek değildir. İnsanlar kârın büyümesini bekliyorsa oran yüksek, azalmasından korkuyorsa düşük olabilir. F/K geçmiş kârı kullanır, geleceği bilmez."
   ],
   "example": {

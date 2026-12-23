@@ -4,7 +4,7 @@
   "popup": "Çok sayıda hisse yetmez, hisselerin birbirinden farklı olması da önemlidir.",
   "body": [
     "Çeşitlendirme, paranı birbirinden farklı yatırımlara dağıtmaktır. Amaç, tek bir kötü olayın bütün paranı aynı anda etkilememesidir.",
-    "Hisse sayısı tek başına yetmez. Sektör, benzer iş yapan şirketlerin grubudur. Oyunda bir sektör haberi o sektördeki bütün hisseleri birlikte etkiler. Hepsi aynı sektördense, dört hissen de aynı haberle düşebilir.",
+    "Hisse sayısı tek başına yetmez. Sektör, benzer iş yapan şirketlerin grubudur. Oyunda bir sektör haberi o sektördeki bütün hisseleri birlikte etkiler. Dört hissen de aynı sektördense, hepsi aynı haberle birlikte düşebilir.",
     "Oyunda 5 sektör vardır: teknoloji, enerji, gıda, ulaşım ve sağlık. Paran farklı sektörlere dağılmışsa, bir sektör haberi yalnız bir parçasını etkiler.",
     "Çeşitlendirme zararı yok etmez, tek bir olayın etkisini küçültür. Bu iki yönde de geçerlidir: tek bir iyi haberin kazancı da küçülür."
   ],

@@ -9,7 +9,7 @@
     "Sektör, benzer iş yapan şirketlerin grubudur. Sektör fonu yalnız bir sektörün hisselerini izler, bu yüzden daha oynaktır. Sektör fonları 2. seviyede açılır."
   ],
   "example": {
-    "text": "Kumbara 1/7, Denge 3/7, Gıda Sektör Fonu 4/7, Teknoloji Sektör Fonu 6/7. Kötü bir haftada Kumbara'nın fiyatı neredeyse hiç oynamaz. Teknoloji fonu ise belirgin biçimde düşebilir. İyi bir haftada da en çok o yükselebilir."
+    "text": "Kumbara 1/7, Denge 3/7, Gıda Sektör Fonu 4/7, Teknoloji Sektör Fonu 6/7. Teknoloji şirketleri için kötü bir haftada Teknoloji fonu belirgin biçimde düşebilir. Kumbara'nın fiyatı ise neredeyse hiç oynamaz. İyi bir haftada da en çok Teknoloji fonu yükselebilir."
   },
   "task": {
     "question": "Kumbara'nın riski 1/7, Denge'nin 3/7, Enerji Sektör Fonu'nun 6/7. Hangisinin fiyatının en çok inip çıkması beklenir?",

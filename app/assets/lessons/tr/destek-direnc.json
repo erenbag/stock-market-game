@@ -5,7 +5,7 @@
   "body": [
     "Destek, fiyatın düşerken birkaç kez durup yeniden yükseldiği düzeydir. Bir zemin gibi düşünebilirsin.",
     "Direnç bunun tersidir: fiyatın yükselirken birkaç kez durup yeniden düştüğü düzeydir. Onu da bir tavan gibi düşünebilirsin.",
-    "Bu düzeyler geçmişteki dönüşlere bakılarak bulunur. Fiyatı orada tutan bir kural yoktur. Fiyat desteğin altına inerse \"destek kırıldı\", direncin üstüne çıkarsa \"direnç kırıldı\" denir."
+    "Bu düzeyler geçmişteki dönüşlere bakılarak bulunur. Fiyatı orada tutan bir kural yoktur. Fiyat desteğin altına inerse “destek kırıldı”, direncin üstüne çıkarsa “direnç kırıldı” denir."
   ],
   "example": {
     "text": "Çizimde fiyat üç kez 38,00 TL'ye iniyor ve üçünde de yeniden yükseliyor. Hiçbir mumun alt ucu 38,00 TL'nin altına geçmiyor. Bu çizimde 38,00 TL destektir. Dördüncü inişte ne olacağını çizim söylemez.",
@@ -20,13 +20,13 @@
     ]
   },
   "task": {
-    "question": "Fiyat üç kez 38,00 TL'ye kadar düştü ve üçünde de yeniden yükseldi. 38,00 TL'ye ne denir?",
-    "options": ["Direnç", "Fiyatın altına inemeyeceği sınır", "Destek"],
+    "question": "Fiyat üç kez 52,00 TL'ye kadar yükseldi ve üçünde de yeniden düştü. 52,00 TL'ye ne denir?",
+    "options": ["Destek", "Fiyatın üstüne çıkamayacağı sınır", "Direnç"],
     "answer": 2,
     "why": [
-      "Direnç yukarıdadır: fiyat yükselirken orada durup düşer. Burada fiyat düşerken durmuş.",
-      "Üç kez dönmüş olması böyle bir sınır koymaz. Fiyat dördüncü kez geldiğinde 38,00 TL'nin altına da inebilir.",
-      "Fiyat düşerken aynı düzeyde birkaç kez durup yükseldiyse o düzeye destek denir."
+      "Destek aşağıdadır: fiyat düşerken orada durup yükselir. Burada fiyat yükselirken durmuş.",
+      "Üç kez dönmüş olması böyle bir sınır koymaz. Fiyat dördüncü kez geldiğinde 52,00 TL'nin üstüne de çıkabilir.",
+      "Fiyat yükselirken aynı düzeyde birkaç kez durup düştüyse o düzeye direnç denir."
     ]
   },
   "real_life": "Destek bir söz değildir, kırılabilir. Gerçek borsada da kötü bir haber fiyatı desteğin çok altına indirebilir."
