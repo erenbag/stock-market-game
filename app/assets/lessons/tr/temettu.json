@@ -1,0 +1,24 @@
+{
+  "id": "temettu",
+  "title": "Temettü",
+  "popup": "Bazı şirketler kârının bir kısmını hisse sahiplerine dağıtır.",
+  "body": [
+    "Temettü, şirketin kârından hisse sahiplerine dağıttığı paradır. Her şirket temettü dağıtmaz. Oyunda dağıtan şirketler bunu 4 haftada bir yapar ve 2 gün önceden duyurur.",
+    "Temettüyü kimin alacağı hak gününde, belli bir saatte belirlenir. Hisseyi o andan önce almış ve hâlâ elinde tutuyor olman gerekir. Oyunda para o anda nakdine eklenir. Hisseyi tam o anda ya da daha sonra alana bu temettü ödenmez.",
+    "Temettü bedava para değildir. Para şirketten çıktığı için fiyat o anda temettü kadar düşer. Hissenin değeri azalır, nakdin aynı miktarda artar. Yalnız temettü için alıp satan kişi iki kez de komisyon öder."
+  ],
+  "example": {
+    "text": "10 hissen var. Şirket hisse başına 0,85 TL temettü dağıtıyor. Nakdine 10 × 0,85 = 8,50 TL eklenir. Hisse başına fiyat da 0,85 TL düşer. Hesap kolay olsun diye tutar büyük seçildi; oyunda temettüler genellikle daha küçüktür."
+  },
+  "task": {
+    "question": "Hisse 50,00 TL, temettü hisse başına 0,85 TL. Fiyatı başka hiçbir şey değiştirmezse temettü ödendiği anda fiyat kaç TL olur?",
+    "options": ["49,15 TL", "50,00 TL", "50,85 TL"],
+    "answer": 0,
+    "why": [
+      "Şirketten hisse başına 0,85 TL çıkar: 50,00 − 0,85 = 49,15 TL. Aradaki 0,85 TL nakdine geçer.",
+      "Fiyat aynı kalsaydı temettü bedava para olurdu. Oysa dağıtılan para artık şirkette değildir.",
+      "Temettü fiyata eklenmez, fiyattan düşer. 0,85 TL nakdine eklenir."
+    ]
+  },
+  "real_life": "Gerçek şirketler temettüyü genellikle yılda bir dağıtır, hiç dağıtmayanlar da vardır. Temettüden genellikle vergi kesilir. Para, hak gününden birkaç gün sonra hesaba geçebilir."
+}

@@ -1,0 +1,25 @@
+{
+  "id": "emir-turleri",
+  "title": "Emir türleri",
+  "popup": "Her emir hemen gerçekleşmez: fon emrin bir sonraki günlük fiyatı bekler.",
+  "body": [
+    "Emir, almak ya da satmak için verdiğin talimattır. Oyunda üç tür emir vardır. Hisse alıp satarken piyasa emri verirsin: işlem o anki fiyattan hemen yapılır.",
+    "Fon, birçok kişinin parasının birlikte yönetildiği bir sepettir. Fonun fiyatı günde bir kez yenilenir. Fon emrin hemen değil, bir sonraki günlük fiyattan gerçekleşir. Bu fiyatı önceden bilemezsin. O zamana kadar emri iptal edebilirsin.",
+    "Zarar kes emri, elindeki hisse içindir ve 2. seviyede açılır. Şimdiki fiyattan düşük bir fiyat seçersin. Fiyat oraya ya da altına inince hisse kendiliğinden satılır.",
+    "Zarar kes, seçtiğin fiyattan satılacağına söz vermez. Fiyat bazen birden düşer ve seçtiğin yeri atlar. Satış o anki piyasa fiyatından yapılır. Bu yüzden eline beklediğinden az para geçebilir."
+  ],
+  "example": {
+    "text": "Rayhızı Demiryolu 26,00 TL iken AL dedin: hemen 26,00 TL'den aldın. Kumbara fonuna emir verdin: sonraki günlük fiyatı bekliyor. Rayhızı için 24,00 TL'ye zarar kes koydun. Fiyat 24,20 TL'den 23,90 TL'ye indi: hissen 23,90 TL'den satıldı."
+  },
+  "task": {
+    "question": "Zarar kes fiyatın 40,00 TL. Hissenin fiyatı 41,00 TL'den birden 39,50 TL'ye indi, arada başka fiyat olmadı. Hissen hangi fiyattan satılır?",
+    "options": ["41,00 TL", "40,00 TL", "39,50 TL"],
+    "answer": 2,
+    "why": [
+      "Fiyat 41,00 TL iken zarar kes çalışmaz, çünkü 41,00 senin seçtiğin 40,00'ın üstündedir.",
+      "40,00 TL satışı başlatan fiyattır, satış fiyatı değildir. Fiyat 40,00'ı atladı, o fiyattan satış yapılamaz.",
+      "39,50, seçtiğin 40,00'ın altındadır, bu yüzden zarar kes çalışır. Satış o anki piyasa fiyatından, yani 39,50 TL'den yapılır."
+    ]
+  },
+  "real_life": "Gerçek borsada limit emri de vardır. En çok kaça almak ya da en az kaça satmak istediğini yazarsın. Fiyat oraya gelmezse emir gerçekleşmez. Oyunda limit emri yoktur."
+}

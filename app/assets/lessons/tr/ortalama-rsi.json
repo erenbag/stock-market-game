@@ -1,0 +1,26 @@
+{
+  "id": "ortalama-rsi",
+  "title": "Ortalama ve RSI",
+  "popup": "Göstergeler geçmiş fiyatları özetler, geleceği söylemez.",
+  "body": [
+    "Gösterge, geçmiş fiyatlardan hesaplanan bir sayı ya da çizgidir. Ne olduğunu özetler. Ne olacağını bilmez.",
+    "Hareketli ortalama, son kapanışların ortalamasıdır. Kapanış, bir mumun son fiyatıdır. Oyun son 20 mumu kullanır. Yeni mum gelince en eskisi hesaptan çıkar. Böylece küçük iniş çıkışlar yumuşar, genel yön daha kolay görünür.",
+    "RSI, 0 ile 100 arasında bir sayıdır. Son yükselişlerin gücünü son düşüşlerin gücüyle karşılaştırır. 50'nin üstünde yükselişler, altında düşüşler daha güçlüdür. Oyunda RSI 14 mumluk dönemle hesaplanır.",
+    "Birçok kişi 70'in üstüne “aşırı alım”, 30'un altına “aşırı satım” der. Bu adlar fiyatın döneceği anlamına gelmez. RSI yüksekken fiyat daha da yükselebilir, düşebilir ya da yerinde kalabilir."
+  ],
+  "example": {
+    "text": "Kolay olsun diye 3 mum alalım. Kapanışlar 40,00, 42,00 ve 44,00 TL. Ortalama: (40 + 42 + 44) ÷ 3 = 42,00 TL. Son kapanış 44,00 TL, yani ortalamanın üstünde. Bu, fiyatın son mumlarda yükseldiğini anlatır. Sonraki mumu anlatmaz.",
+    "candles": [[3900, 4050, 3850, 4000], [4000, 4250, 3950, 4200], [4200, 4450, 4150, 4400]]
+  },
+  "task": {
+    "question": "Bir hissenin RSI değeri 75. Bu sana ne söyler?",
+    "options": ["Fiyat yakında düşecek", "Fiyat yüzde 75 olasılıkla yükselecek", "Son yükselişler son düşüşlerden güçlüydü"],
+    "answer": 2,
+    "why": [
+      "70'in üstüne “aşırı alım” dendiği için böyle sanılır. Ama RSI yüksekken fiyat yükselmeye devam da edebilir.",
+      "RSI bir olasılık değildir. 75 sayısı geçmişteki yükseliş ve düşüşlerin karşılaştırmasından gelir.",
+      "75, 50'nin üstündedir: son dönemde yükselişler düşüşlerden güçlüydü. Bundan sonra ne olacağını söylemez."
+    ]
+  },
+  "real_life": "Oyunda fiyatlar bir bilgisayar modelinden gelir. Gerçekte fiyatı çok daha fazla şey etkiler: örneğin faizler, ülkedeki gelişmeler ve insanların beklentileri. Göstergeler ikisinde de geleceği bilmez."
+}

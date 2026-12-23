@@ -1,0 +1,33 @@
+{
+  "id": "destek-direnc",
+  "title": "Destek ve direnç",
+  "popup": "Fiyat bazen aynı düzeylerden birkaç kez geri döner.",
+  "body": [
+    "Destek, fiyatın düşerken birkaç kez durup yeniden yükseldiği düzeydir. Bir zemin gibi düşünebilirsin.",
+    "Direnç bunun tersidir: fiyatın yükselirken birkaç kez durup yeniden düştüğü düzeydir. Onu da bir tavan gibi düşünebilirsin.",
+    "Bu düzeyler geçmişteki dönüşlere bakılarak bulunur. Fiyatı orada tutan bir kural yoktur. Fiyat desteğin altına inerse “destek kırıldı”, direncin üstüne çıkarsa “direnç kırıldı” denir."
+  ],
+  "example": {
+    "text": "Çizimde fiyat üç kez 38,00 TL'ye iniyor ve üçünde de yeniden yükseliyor. Hiçbir mumun alt ucu 38,00 TL'nin altına geçmiyor. Bu çizimde 38,00 TL destektir. Dördüncü inişte ne olacağını çizim söylemez.",
+    "candles": [
+      [4100, 4120, 3930, 3950],
+      [3950, 3960, 3800, 3870],
+      [3870, 4050, 3860, 4030],
+      [4030, 4040, 3800, 3850],
+      [3850, 4020, 3840, 4000],
+      [4000, 4010, 3800, 3880],
+      [3880, 4060, 3870, 4040]
+    ]
+  },
+  "task": {
+    "question": "Fiyat üç kez 52,00 TL'ye kadar yükseldi ve üçünde de yeniden düştü. 52,00 TL'ye ne denir?",
+    "options": ["Destek", "Fiyatın üstüne çıkamayacağı sınır", "Direnç"],
+    "answer": 2,
+    "why": [
+      "Destek aşağıdadır: fiyat düşerken orada durup yükselir. Burada fiyat yükselirken durmuş.",
+      "Üç kez dönmüş olması böyle bir sınır koymaz. Fiyat dördüncü kez geldiğinde 52,00 TL'nin üstüne de çıkabilir.",
+      "Fiyat yükselirken aynı düzeyde birkaç kez durup düştüyse o düzeye direnç denir."
+    ]
+  },
+  "real_life": "Destek bir söz değildir, kırılabilir. Gerçek borsada da kötü bir haber fiyatı desteğin çok altına indirebilir."
+}
