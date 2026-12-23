@@ -7,10 +7,13 @@ abstract final class GameConfig {
   static const int startingCash = 100000;
   /// Starting cash in kuruş (1 TL = 100 kuruş); the unit the app's money formatting expects.
   static const int startingCashKurus = 10000000;
-  static const double commissionRate = 0.001;
+  /// Commission in parts per million of the trade amount.
+  static const int commissionPpm = 1000;
   static const int tickSeconds = 10;
   static const int windowHours = 12;
   static const double signalAccuracy = 0.7;
+  /// Portfolio share, in basis points, that triggers a concentration warning.
+  static const int concentrationWarnBp = 5000;
   static const int marketDayStartUtcHour = 21;
   static const String dataBaseUrl = 'https://erenbag.github.io/stock-market-game/';
   static const String dataPublicKey = '30s5ECR1UcLQGWWA6nQi2RM1sMSDe0h9DnD7hgEorVc=';

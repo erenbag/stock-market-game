@@ -404,3 +404,22 @@ def test_add_prices_daily_candles_use_market_day_and_split_equals_whole():
     assert all(k.t_ms % DAY == 21 * HOUR for k in whole.candles_1d["X"])
     assert [k.t_ms for k in whole.candles_1d["X"]] == [LAUNCH - 2 * DAY + 21 * HOUR, LAUNCH - DAY + 21 * HOUR]
     assert all(k.t_ms % HOUR == 0 for k in whole.candles_1h["X"])
+
+
+def test_trim_keeps_dividends_400_days_but_news_and_earnings_30_days():
+    now = LAUNCH
+    data = PublicData(
+        news=[{"id": "old", "time_ms": now - 31 * DAY}, {"id": "new", "time_ms": now - 29 * DAY}],
+        earnings=[
+            {"company_id": "old", "time_ms": now - 31 * DAY},
+            {"company_id": "new", "time_ms": now - 29 * DAY},
+        ],
+        dividends=[
+            {"company_id": "gone", "announce_ms": now - 401 * DAY},
+            {"company_id": "kept", "announce_ms": now - 399 * DAY},
+        ],
+    )
+    data.trim(now)
+    assert [d["company_id"] for d in data.dividends] == ["kept"]
+    assert [n["id"] for n in data.news] == ["new"]
+    assert [e["company_id"] for e in data.earnings] == ["new"]

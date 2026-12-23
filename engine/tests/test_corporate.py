@@ -112,3 +112,18 @@ def test_ex_two_days_after_announce():
     d = make_dividend(c, initial_state(c), r)
     assert d.announce_ms == r.time_ms
     assert d.ex_ms == d.announce_ms + 2 * DAY
+
+
+def _dividend_at_price(price_tl):
+    c = replace(U.company("AKMH"), dividend_yield=0.01)
+    s = CompanyState(math.log(price_tl), math.log(price_tl), 0.0)
+    r = EarningsReport(c.id, earnings_time(c, 0), 0, 1, 1, 1, 0.0)
+    return make_dividend(c, s, r)
+
+
+def test_dividend_rounding_to_zero_is_not_emitted():
+    assert _dividend_at_price(2.84) is None  # 284 kurus * 0.01 / 13 = 0.22
+
+
+def test_dividend_of_one_kurus_is_emitted():
+    assert _dividend_at_price(7.00).amount_per_share_kurus == 1  # 0.54 kurus

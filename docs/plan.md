@@ -97,7 +97,7 @@ Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar
 | `candles/1h.json.gz` | son 31 gün, 1 sa mumlar (aynı biçim) | her çalışma |
 | `candles/1d.json.gz` | açılıştan önceki geçmiş + sonrası, günlük mumlar (aynı biçim) | her çalışma |
 | `news.json` | son 30 gün + yayınlanan pencerelerdeki ileri tarihli haberler: `[{id, time_ms, kind, template_id, company_id, sector_id, params}]` (etki değeri yok) | her çalışma |
-| `corporate.json` | `{earnings: [{company_id, time_ms, week_index, net_income_kurus, eps_kurus, book_value_per_share_kurus}], dividends: [{company_id, announce_ms, ex_ms, amount_per_share_kurus}]}` | her çalışma |
+| `corporate.json` | `{earnings: [{company_id, time_ms, week_index, net_income_kurus, eps_kurus, book_value_per_share_kurus}], dividends: [{company_id, announce_ms, ex_ms, amount_per_share_kurus}]}`; bilançolar son 30 gün, temettüler son 400 gün tutulur (`announce_ms`'e göre; uzun süre açılmayan uygulama temettü kaçırmasın); tutarı 0 kuruşa yuvarlanan temettü üretilmez | her çalışma |
 | `funds.json` | `{fund_id: [[day_ms, nav_e4]]}` (`day_ms` = o günün 21:00 UTC NAV anı) | her çalışma |
 
 Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı); günlük mum istisnadır: piyasa gününe hizalanır ve 21:00 UTC'de (Türkiye 00:00) başlar (`config/game.json` > `market_day_start_utc_hour`). Fon NAV anı da aynı sınırdır.

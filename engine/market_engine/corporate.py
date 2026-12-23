@@ -77,9 +77,12 @@ def make_dividend(
 ) -> DividendEvent | None:
     if company.dividend_yield <= 0 or report.week_index % 4 != 0:
         return None
+    amount = round(price_kurus(state) * company.dividend_yield / 13)
+    if amount == 0:
+        return None
     return DividendEvent(
         company_id=company.id,
         announce_ms=report.time_ms,
         ex_ms=report.time_ms + 2 * DAY_MS,
-        amount_per_share_kurus=round(price_kurus(state) * company.dividend_yield / 13),
+        amount_per_share_kurus=amount,
     )

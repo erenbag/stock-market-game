@@ -3,6 +3,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import sync_config
@@ -68,7 +70,9 @@ def test_writes_dart_constants(tmp_path):
     assert "static const int startingCashKurus = 10000000;" in dart
     assert "whole TL" in dart
     assert "kuru" in dart
-    assert "static const double commissionRate = 0.001;" in dart
+    assert "static const int commissionPpm = 1000;" in dart
+    assert "commissionRate" not in dart
+    assert "static const int concentrationWarnBp = 5000;" in dart
     assert "static const int marketDayStartUtcHour = 21;" in dart
 
 
@@ -182,3 +186,46 @@ def test_key_set_matches_engine_config():
     from market_engine.config import GameConfig
 
     assert set(sync_config.CONFIG_KEYS) == {f.name for f in dataclasses.fields(GameConfig)}
+
+
+def _set_literal(root, key, literal):
+    """Write ``literal`` verbatim as the JSON value of ``key``."""
+    _edit(root, lambda c: c.update({key: "__VALUE__"}))
+    path = root / "config" / "game.json"
+    text = path.read_text(encoding="utf-8").replace('"__VALUE__"', literal)
+    path.write_text(text, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("key", "literal"),
+    [
+        ("commission_rate", "0.0000005"),
+        ("commission_rate", "0.00100000000000000000001"),  # a float would round to 0.001
+        ("commission_rate", "true"),
+        ("commission_rate", '"0.001"'),
+        ("commission_rate", "NaN"),
+        ("concentration_warn_share", "0"),
+        ("concentration_warn_share", "-0.5"),
+        ("concentration_warn_share", "1.0001"),
+        ("concentration_warn_share", "0.00005"),  # not a whole basis point
+        ("concentration_warn_share", "true"),
+        ("concentration_warn_share", '"0.5"'),
+        ("concentration_warn_share", "null"),
+    ],
+)
+def test_rejects_values_without_exact_integer_form(tmp_path, capsys, key, literal):
+    root = make_root(tmp_path)
+    _set_literal(root, key, literal)
+    assert sync_config.main([], root) == 2
+    assert key in capsys.readouterr().err
+    assert not (root / DART).exists()
+
+
+def test_converts_rates_exactly(tmp_path):
+    root = make_root(tmp_path)
+    _set_literal(root, "commission_rate", "0.000001")
+    _set_literal(root, "concentration_warn_share", "1")
+    assert sync_config.main([], root) == 0
+    dart = read(root, DART)
+    assert "static const int commissionPpm = 1;" in dart
+    assert "static const int concentrationWarnBp = 10000;" in dart
