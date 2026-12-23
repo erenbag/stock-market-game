@@ -532,7 +532,7 @@ Uygulama açılışında, her yeni tick'te ve bütün emir ve iptal işlemlerini
 **Mum yedeği:** her an için o anı kapsayan en ince kaynak kullanılır: tick (son 2 gün), 1 sa mum (31 gün), 1 gün mum (tümü). Başından okunan bir piyasa gününün tamamı tick ve 1 sa mumda yoksa (1 sa mumların başladığı gün yarımdır) o gün günlük mumdan okunur; böylece kaynaklar arasında boşluk ve çakışma olmaz. İmleç ya da emir günün içindeyse kalan saatler tick ve 1 sa mumdan okunur; aradaki yalnız günlük mumun kapsadığı saatler bilinmeyen dilimdir: olay üretmez, tarama o gün içindeki bir sonraki ince kaynaktan sürer. Günün kalanında ince kaynak hiç yoksa günlük mumun kapanışına bakılır. Günlük mum da yoksa boşluktur. 1 dk mum kullanılmaz.
 
 - Kovanın son tick'i: `t_ms + süre − 10 sn` (1 sa: `t_ms + 3 590 000`, 1 gün: `t_ms + 86 390 000`; 10 sn `manifest.tick_seconds`'tır).
-- Tetik: `low ≤ tetik` olan ilk kova. Fiyat: `open ≤ tetik` ise `open`, değilse tetik fiyatı. Olay anı: kovanın son tick'i.
+- Tetik: `low ≤ tetik` olan ilk kova. Fiyat: `min(open, tetik, close)`. Olay anı: kovanın son tick'i. Kapanış, sıçrama mumun içindeyse tetik fiyatının verilmemesi içindir; yoksa uygulamayı kapalı tutmak tick'ten iyi fiyat verirdi. Önceden kaydedilmiş satışlar değişmez; denetim (A-8) yalnız `fiyat ≤ tetik` ister, eski fiyatları da kabul eder.
 - Kova, son tick'i olay aralığında ve `created_ms`'ten sonraysa adaydır; satış fiyatı böylece her zaman `≤ tetik` ve anı `> created_ms` olur (`trades_match_stop_order`).
 - İmlecin (`applied_ms`) ya da emrin verildiği anın içinde kaldığı kovada düşük, o andan önce olmuş olabilir: yalnız `close ≤ tetik` ise tetiklenir, fiyat `close`.
 

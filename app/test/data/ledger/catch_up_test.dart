@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
+import 'package:stockgame/data/ledger/audit.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
@@ -61,6 +62,55 @@ void main() {
     expect(again.events, isEmpty);
     expect(again.pending, isFalse);
     expect(await desk.everything(), before);
+  });
+
+  test('a recorded sale keeps its price when the candle rule would differ',
+      () async {
+    const hour = 3600000;
+    MarketSnapshot market(int firstClose) => handSnapshot(
+          windows: [
+            // Ticks at 12, 14 and 16 o'clock; 13 and 15 have only candles.
+            for (final h in [0, 2, 4])
+              ticksFrom(noon + h * hour, {
+                for (final id in ['C1', 'C2']) id: List.filled(360, 4200),
+              }),
+          ],
+          c1h: {
+            'C1': [
+              Candle(tMs: noon + hour, o: 4100, h: 4150, l: 3700, c: firstClose),
+              const Candle(
+                  tMs: noon + 3 * hour, o: 4100, h: 4100, l: 4100, c: 4100),
+            ],
+            'C2': [
+              const Candle(
+                  tMs: noon + hour, o: 4100, h: 4150, l: 4050, c: 4100),
+              const Candle(
+                  tMs: noon + 3 * hour, o: 4100, h: 4150, l: 3700, c: 3800),
+            ],
+          },
+        );
+    // The old rule sold at the trigger whatever the close was. A close above
+    // the trigger makes today's rule write that same row.
+    desk = await TradingDesk.inMemory(market(4050));
+    for (final id in ['C1', 'C2']) {
+      await desk.buy(10, company: id);
+      await desk.stop(10, 4000, company: id);
+    }
+    expect(await visit(noon + 2 * hour),
+        ['7190 stop 1 triggered: 10 at 4000']);
+    Future<List<Object?>> sales() async => [
+          for (final row in await desk.db.rows('SELECT stop_order_id, price_kurus, '
+              "gross_kurus FROM trades WHERE source = 'stop_loss' ORDER BY id"))
+            (row['stop_order_id'], row['price_kurus'], row['gross_kurus']),
+        ];
+    expect(await sales(), [(1, 4000, 40000)]);
+
+    // With this close the rule would now say 3800 for the first sale.
+    desk.market = market(3800);
+    expect(await visit(noon + 4 * hour),
+        ['14390 stop 2 triggered: 10 at 3800']);
+    expect(await sales(), [(1, 4000, 40000), (2, 3800, 38000)]);
+    expect(await runAudit(desk.db), isEmpty);
   });
 
   test('T-12 events_applied_in_time_order', () async {
