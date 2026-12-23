@@ -428,6 +428,35 @@ void main() {
     expectSameTree(readTree(current()), before);
   });
 
+  test('a signed but malformed corporate.json keeps the last good set',
+      () async {
+    await repo.refresh();
+    final before = readTree(current());
+    final bad = Uint8List.fromList(utf8.encode('{"earnings":[]}'));
+    final manifest = jsonDecode(utf8.decode(site['manifest.json']!)) as Map;
+    (manifest['files'] as Map)['corporate.json'] =
+        (await Sha256().hash(bad))
+            .bytes
+            .map((b) => b.toRadixString(16).padLeft(2, '0'))
+            .join();
+    final newer = utf8.encode(jsonEncode(manifest));
+    final seed = (await Sha256().hash(
+            utf8.encode('TEST-ONLY stockgame app fixture signing key')))
+        .bytes;
+    final sig = await Ed25519()
+        .sign(newer, keyPair: await Ed25519().newKeyPairFromSeed(seed));
+    site['corporate.json'] = bad;
+    site['manifest.json'] = Uint8List.fromList(newer);
+    site['manifest.sig'] =
+        Uint8List.fromList(utf8.encode(base64.encode(sig.bytes)));
+
+    final r = await repo.refresh();
+    expect(r.status, RefreshStatus.failed);
+    expect(r.reason, contains('dividends must be an array'));
+    expectSameTree(readTree(current()), before);
+    expect(await makeRepo().loadCached(), isNotNull);
+  });
+
   test('unchanged does not mask a damaged cache', () async {
     await repo.refresh();
     final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));

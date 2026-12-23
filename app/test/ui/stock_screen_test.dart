@@ -42,6 +42,7 @@ MarketSnapshot _snapshot() {
     }),
     news: const [],
     funds: const FundNav({}),
+    corporate: base.corporate,
   );
 }
 

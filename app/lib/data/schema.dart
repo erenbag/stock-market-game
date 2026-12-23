@@ -353,3 +353,40 @@ class FundNav {
     return l;
   }
 }
+
+/// One dividend of `corporate.json`.
+class DividendRecord {
+  const DividendRecord({
+    required this.companyId,
+    required this.exMs,
+    required this.amountPerShareKurus,
+  });
+  final String companyId;
+
+  /// Shares held before this time are entitled.
+  final int exMs;
+  final int amountPerShareKurus;
+}
+
+/// The part of `corporate.json` the app uses; earnings are not read yet.
+class Corporate {
+  const Corporate({required this.dividends});
+  final List<DividendRecord> dividends;
+
+  factory Corporate.fromJson(Object? json) {
+    final m = _map(json, 'corporate');
+    return Corporate(
+      dividends: List.unmodifiable([
+        for (final d in _list(m['dividends'], 'dividends'))
+          _dividend(_map(d, 'dividend')),
+      ]),
+    );
+  }
+
+  static DividendRecord _dividend(Map<String, dynamic> d) => DividendRecord(
+        companyId: _str(d['company_id'], 'dividend.company_id'),
+        exMs: _int(d['ex_ms'], 'dividend.ex_ms'),
+        amountPerShareKurus: _nonNegInt(
+            d['amount_per_share_kurus'], 'dividend.amount_per_share_kurus'),
+      );
+}

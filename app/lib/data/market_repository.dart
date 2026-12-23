@@ -159,6 +159,7 @@ class MarketRepository implements MarketSource {
       candles1d: Candles.fromJson(gz('candles/1d.json.gz')),
       news: NewsItem.listFromJson(json('news.json')),
       funds: FundNav.fromJson(json('funds.json')),
+      corporate: Corporate.fromJson(json('corporate.json')),
     );
   }
 

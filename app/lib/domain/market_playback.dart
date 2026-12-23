@@ -79,6 +79,35 @@ class MarketPlayback {
     return w.startMs + _tickIndex(w, nowMs) * w.stepMs;
   }
 
+  /// Time of the last published tick at or before [nowMs]; after the data has
+  /// ended, or in a hole between windows, the last one before it. Null when
+  /// there is none.
+  int? lastTickMs(int nowMs) {
+    for (var k = _windowIndex(nowMs); k >= 0; k--) {
+      final w = snapshot.windows[k];
+      final end = _windowEnd(w);
+      if (end == w.startMs) continue; // no prices in it
+      return nowMs < end
+          ? w.startMs + _tickIndex(w, nowMs) * w.stepMs
+          : end - w.stepMs;
+    }
+    return null;
+  }
+
+  /// The published prices of [companyId] from the tick that covers [atMs] to
+  /// the end of its window: `prices[index]` is that tick, one tick lasts
+  /// `stepMs`. Null when no tick of the company covers [atMs].
+  ({List<int> prices, int index, int stepMs})? ticksFrom(
+      String companyId, int atMs) {
+    final k = _windowIndex(atMs);
+    if (k < 0) return null;
+    final w = snapshot.windows[k];
+    final series = w.prices[companyId];
+    final i = _tickIndex(w, atMs);
+    if (series == null || i >= series.length) return null;
+    return (prices: series, index: i, stepMs: w.stepMs);
+  }
+
   /// Every tick price of [companyId] whose time is in (fromMs, toMs], in
   /// order. Only ticks that exist in the windows are returned.
   List<int> ticksAfter(String companyId, int fromMs, int toMs) {
