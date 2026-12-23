@@ -62,7 +62,7 @@ Yabancı anahtarlar tek yönlüdür: işlem emrine bağlanır, emir işleme bağ
 
 ## 4. Tablolar (SQLite DDL)
 
-Bu bölümdeki iki SQL bloğu `app/lib/data/ledger/ledger.drift` dosyasının metnidir. Bağlantı drift `NativeDatabase.createInBackground(file, setup: …)` ile kurulur; `setup` her açılışta `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;` çalıştırır. `recursive_triggers` olmadan `INSERT OR REPLACE` eski satırı silme tetikleyicilerini çalıştırmadan siler. Uygulamada **tek bağlantı** vardır; bütün yazmalar ondan sırayla geçer. SQL her zaman parametrelidir. Bütün tablolar `STRICT`'tir: `INTEGER` sütuna `0.5` ya da sayı olmayan metin yazılamaz.
+Bu bölümdeki iki SQL bloğu `app/lib/data/ledger/ledger.drift` dosyasının metnidir. `AS …Row` eki SQLite'ın değil drift'in sözdizimidir (üretilen Dart satır sınıfının adı; `domain/account.dart`'taki `Position` gibi adlarla çakışmasın); veritabanına yazılmaz. Bağlantı `LedgerDatabase.open(file)` ile, drift `NativeDatabase.createInBackground(file)` üzerinden kurulur. Her açılışta `beforeOpen` içinde `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;` çalışır. Bunlar drift'in `setup` işlevinde değildir: `setup` sürüm denetiminden önce çalışır ve WAL'a geçiş daha yeni sürümün dosyasını değiştirirdi; `beforeOpen` bellek içi test veritabanında da geçerlidir. Tablolar ve `user_version` tek işlemde oluşturulur. `recursive_triggers` olmadan `INSERT OR REPLACE` eski satırı silme tetikleyicilerini çalıştırmadan siler. Uygulamada **tek bağlantı** vardır; bütün yazmalar ondan sırayla geçer. SQL her zaman parametrelidir. Bütün tablolar `STRICT`'tir: `INTEGER` sütuna `0.5` ya da sayı olmayan metin yazılamaz.
 
 ```sql
 -- Single row: install identity (random, not personal) and schema mirror.
@@ -72,13 +72,13 @@ CREATE TABLE meta (
   install_id          TEXT    NOT NULL,                              -- UUID v4
   created_ms          INTEGER NOT NULL,                              -- market time
   starting_cash_kurus INTEGER NOT NULL CHECK (starting_cash_kurus > 0)
-) STRICT;
+) STRICT AS MetaRow;
 
 -- Last tick up to which market events have been applied. Never moves back.
 CREATE TABLE market_cursor (
   id         INTEGER PRIMARY KEY CHECK (id = 1),
   applied_ms INTEGER NOT NULL
-) STRICT;
+) STRICT AS MarketCursorRow;
 
 CREATE TABLE stop_orders (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,7 +90,7 @@ CREATE TABLE stop_orders (
   created_ms          INTEGER NOT NULL,
   closed_ms           INTEGER,
   CHECK ((status = 'active') = (closed_ms IS NULL))
-) STRICT;
+) STRICT AS StopOrderRow;
 CREATE UNIQUE INDEX one_active_stop ON stop_orders(instrument_id) WHERE status = 'active';
 
 -- Fund orders wait for the first NAV after created_ms.
@@ -107,7 +107,7 @@ CREATE TABLE fund_orders (
   CHECK ((side = 'buy')  = (amount_kurus IS NOT NULL)),
   CHECK ((side = 'sell') = (qty IS NOT NULL)),
   CHECK ((status = 'pending') = (closed_ms IS NULL))
-) STRICT;
+) STRICT AS FundOrderRow;
 
 CREATE TABLE trades (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -130,7 +130,7 @@ CREATE TABLE trades (
   CHECK ((instrument_kind = 'fund') = (fund_order_id IS NOT NULL)),
   CHECK ((source = 'stop_loss') = (stop_order_id IS NOT NULL)),
   CHECK (source = 'user' OR (side = 'sell' AND instrument_kind = 'stock'))
-) STRICT;
+) STRICT AS TradeRow;
 
 -- One row per processed dividend event; 'skipped' = zero amount, recorded for idempotency.
 CREATE TABLE dividend_payouts (
@@ -143,7 +143,7 @@ CREATE TABLE dividend_payouts (
   amount_kurus           INTEGER NOT NULL CHECK (amount_kurus = qty_held * amount_per_share_kurus),
   CHECK ((status = 'paid') = (amount_kurus > 0)),
   UNIQUE (company_id, ex_ms)                    -- one dividend is processed at most once
-) STRICT;
+) STRICT AS DividendPayoutRow;
 
 CREATE TABLE cash_ledger (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -159,7 +159,7 @@ CREATE TABLE cash_ledger (
   CHECK ((kind = 'dividend') = (dividend_id IS NOT NULL)),
   CHECK ((kind = 'reversal') = (reverses_id IS NOT NULL)),
   CHECK (kind <> 'initial' OR amount_kurus > 0)
-) STRICT;
+) STRICT AS CashLedgerRow;
 CREATE UNIQUE INDEX one_initial ON cash_ledger(kind) WHERE kind = 'initial';
 CREATE UNIQUE INDEX one_row_per_trade_kind ON cash_ledger(trade_id, kind) WHERE trade_id IS NOT NULL;
 
@@ -170,20 +170,20 @@ CREATE TABLE positions (
   qty              INTEGER NOT NULL CHECK (qty >= 0),      -- oversell guard (2nd layer)
   cost_basis_kurus INTEGER NOT NULL CHECK (cost_basis_kurus >= 0),
   CHECK (qty > 0 OR cost_basis_kurus = 0)
-) STRICT;
+) STRICT AS PositionRow;
 
 CREATE TABLE progress (
   id    INTEGER PRIMARY KEY CHECK (id = 1),
   level INTEGER NOT NULL CHECK (level >= 1)
-) STRICT;
+) STRICT AS ProgressRow;
 CREATE TABLE lesson_progress (
   lesson_id    TEXT    PRIMARY KEY,
   completed_ms INTEGER NOT NULL
-) STRICT;
+) STRICT AS LessonProgressRow;
 CREATE TABLE settings (           -- device-local preferences, never synced
   "key" TEXT PRIMARY KEY,
   value TEXT NOT NULL
-) STRICT;
+) STRICT AS SettingRow;
 ```
 
 **Tetikleyiciler:**
@@ -458,11 +458,11 @@ Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışı
 
 ## 8. Şema göçleri
 
-- drift `schemaVersion` = `PRAGMA user_version`; `meta.schema_version` aynı değeri taşır, açılışta karşılaştırılır (uyuşmazlık → yazma yok, hata ekranı). İlk sürüm 1'dir.
+- drift `schemaVersion` = `PRAGMA user_version`; `meta.schema_version` aynı değeri taşır, açılışta karşılaştırılır (uyuşmazlık → `LedgerVersionMismatch`: yazma yok, hata ekranı). İlk sürüm 1'dir.
 - Göç `MigrationStrategy.onUpgrade` + `stepByStep`, sürüm başına bir adım, tek işlem içinde. Göçten önce `VACUUM INTO` ile aynı özel klasöre yedek alınır; başarılı açılıştan sonra silinir.
 - Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-13 boş döner.
 - Göç asla satır silmez; `cash_ledger`, `trades`, `dividend_payouts` satırları göçten önce ve sonra aynıdır (T-16).
-- Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz, güncelleme istenir.
+- Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz (`LedgerTooNew`), güncelleme istenir.
 - Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
 
 ## 9. Faz 5 test listesi
@@ -481,7 +481,7 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-08 | `oversell_rejected` | Eldekinden fazla SAT ya da bekleyen satıştaki payı yeniden satma → `insufficientQty`; `changes() = 0` → `ROLLBACK`; doğrudan SQL ile `qty < 0` reddedilir |
 | T-09 | `retroactive_stop_loss_applied_once` | Kapalıyken tetik; yordam iki kez → tek satış, tetik tick'inin fiyatından, `status = 'triggered'` |
 | T-10 | `dividend_applied_once_with_qty_at_ex` | Yordam iki kez → tek ödeme; ex anında alınan hisse hak kazanmaz |
-| T-11 | `append_only_tables_reject_update_delete` | `cash_ledger`, `trades`, `dividend_payouts` üzerinde `UPDATE`/`DELETE` ve `INSERT OR REPLACE` → `*_append_only` |
+| T-11 | `append_only_tables_reject_update_delete` | `cash_ledger`, `trades`, `dividend_payouts` üzerinde `UPDATE`/`DELETE` ve `INSERT OR REPLACE` → `*_append_only`. Defterde `REPLACE` önce `BEFORE INSERT` tetikleyicilerine takılır: bakiyeyi sürdürmeyen satır `ledger_balance_mismatch`, sürdüren satır `ledger_append_only` ile reddedilir |
 | T-12 | `events_applied_in_time_order` | Zarar kes ex'ten önce tetiklenirse temettü ödenmez, sonra ise ödenir; geri giden zaman `ledger_time_backwards` |
 | T-13 | `ledger_rows_must_match_source` | Yanlış `balance_after_kurus` → `ledger_balance_mismatch`; işlemle uyuşmayan tutar/zaman → `ledger_trade_mismatch`; temettüyle uyuşmayan → `ledger_dividend_mismatch`; `initial`, `buy`, `sell` ya da `commission` satırının tersi → `reversal_mismatch`; emriyle uyuşmayan ya da kapalı emre yazılan işlem (araç, yön, tutar/adet, fiyat > tetik, zaman ≤ `created_ms`, yanlış kimlik) → `trade_order_mismatch` |
 | T-14 | `fund_round_trip_never_gains` | Sabit tohumlu tutar ve NAV: aynı NAV'da al-sat geliri ≤ ödenen tutar |

@@ -6,6 +6,9 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ## [Unreleased]
 
+### Added
+- App: on-device ledger database (SQLite via drift): append-only tables, triggers, audits A-1 to A-13 and first-run setup (#37). Nothing writes trades to it yet. CI checks that the generated drift code and the v1 schema dump are current.
+
 ### Changed
 - App: Android cloud backup and device-to-device transfer of game data are turned off until the Phase 7 account sync.
 - Data model for the on-device database is final (`docs/veri-modeli.md`); fund orders fill at the next daily NAV (ADR-0011).

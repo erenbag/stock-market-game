@@ -1,0 +1,240 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stockgame/data/ledger/audit.dart';
+import 'package:stockgame/data/ledger/ledger_database.dart';
+
+import '../../support/ledger_harness.dart';
+
+/// Each test breaks the seeded ledger in one way. Triggers and checks that
+/// would stop the damage are switched off first; a bug or a damaged file does
+/// not have to go through them.
+void main() {
+  late LedgerDatabase db;
+
+  setUp(() async {
+    db = await openMemoryLedger(audit: false);
+    await seedLedger(db);
+  });
+
+  Future<void> finds(List<String> codes, String corruption) async {
+    expect(await runAudit(db), isEmpty, reason: 'before the damage');
+    await db.run(corruption);
+    expect(await runAudit(db), codes);
+  }
+
+  /// A stock trade after the seed with its cash rows; [balance] is the balance
+  /// after both.
+  String trade(int id, String side, String stock, int qty, int price,
+      {required int commission, required int balance, String? clientId}) {
+    final gross = qty * price;
+    final amount = side == 'buy' ? -gross : gross;
+    return '''
+INSERT INTO trades (id, client_order_id, time_ms, instrument_kind, instrument_id, side, qty, price_kurus, gross_kurus, commission_kurus, source)
+  VALUES ($id, '${clientId ?? 'user-$id'}', 6000, 'stock', '$stock', '$side', $qty, $price, $gross, $commission, 'user');
+INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, trade_id)
+  VALUES (6000, '$side', $amount, ${balance + commission}, $id), (6000, 'commission', -$commission, $balance, $id);''';
+  }
+
+  test('a healthy ledger has no findings', () async {
+    expect(await runAudit(db), isEmpty);
+  });
+
+  test('a ledger without its starting state fails A-10 and A-11', () async {
+    final empty = await openMemoryLedger(marketMs: null);
+    expect(await runAudit(empty), ['A-10', 'A-11']);
+  });
+
+  test('A-1 balance differs from the sum of the amounts', () async {
+    await finds(['A-1'], '''
+DROP TRIGGER cash_ledger_no_update;
+UPDATE cash_ledger SET balance_after_kurus = 9964043 WHERE id = 8''');
+  });
+
+  test('A-2 cash was negative for a moment', () async {
+    await finds(['A-2'], '''
+PRAGMA ignore_check_constraints = ON;
+${trade(4, 'buy', 'C2', 1, 20000000, commission: 20000, balance: -10055958)}
+${trade(5, 'sell', 'C2', 1, 20000000, commission: 20000, balance: 9924042)}
+INSERT INTO positions VALUES ('C2', 'stock', 0, 0)''');
+  });
+
+  group('A-3 positions and trades disagree (A-13 sees it too)', () {
+    test('quantity', () async {
+      await finds(['A-3', 'A-13'],
+          "UPDATE positions SET qty = 7 WHERE instrument_id = 'C1'");
+    });
+    test('missing position', () async {
+      await finds(['A-3', 'A-13'],
+          "DELETE FROM positions WHERE instrument_id = 'C1'");
+    });
+    test('position without trades', () async {
+      await finds(
+          ['A-3', 'A-13'], "INSERT INTO positions VALUES ('C2', 'stock', 1, 0)");
+    });
+  });
+
+  test('A-4 more was sold than was held at that moment', () async {
+    await finds(['A-4', 'A-13'], '''
+${trade(4, 'sell', 'C2', 5, 1000, commission: 5, balance: 9969037)}
+${trade(5, 'buy', 'C2', 5, 1000, commission: 5, balance: 9964032)}
+INSERT INTO positions VALUES ('C2', 'stock', 0, 0)''');
+  });
+
+  group('A-5 a trade without its cash rows', () {
+    test('none', () async {
+      await finds(['A-5'], '''
+INSERT INTO trades (client_order_id, time_ms, instrument_kind, instrument_id, side, qty, price_kurus, gross_kurus, commission_kurus, source)
+  VALUES ('user-4', 6000, 'stock', 'C2', 'buy', 1, 1000, 1000, 1, 'user');
+INSERT INTO positions VALUES ('C2', 'stock', 1, 1001)''');
+    });
+    test('no commission row', () async {
+      await finds(['A-5'], '''
+INSERT INTO trades (id, client_order_id, time_ms, instrument_kind, instrument_id, side, qty, price_kurus, gross_kurus, commission_kurus, source)
+  VALUES (4, 'user-4', 6000, 'stock', 'C2', 'buy', 1, 1000, 1000, 1, 'user');
+INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, trade_id)
+  VALUES (6000, 'buy', -1000, 9963042, 4);
+INSERT INTO positions VALUES ('C2', 'stock', 1, 1001)''');
+    });
+  });
+
+  test('A-6 a ledger row refers to a deleted payout', () async {
+    await finds(['A-6'], '''
+PRAGMA foreign_keys = OFF;
+DROP TRIGGER dividend_payouts_no_delete;
+DELETE FROM dividend_payouts WHERE id = 1''');
+  });
+
+  test('A-7 the same order was applied twice', () async {
+    // The UNIQUE constraint can only be removed by rebuilding the table.
+    await finds(['A-7'], '''
+PRAGMA foreign_keys = OFF;
+CREATE TABLE trades_copy AS SELECT * FROM trades;
+DROP TABLE trades;
+CREATE TABLE trades AS SELECT * FROM trades_copy;
+DROP TABLE trades_copy;
+CREATE UNIQUE INDEX trades_id ON trades(id);
+${trade(4, 'buy', 'C2', 1, 1000, commission: 1, balance: 9963041, clientId: 'user-1')}
+INSERT INTO positions VALUES ('C2', 'stock', 1, 1001)''');
+  });
+
+  group('A-8', () {
+    test('paid dividend without a ledger row', () async {
+      await finds(['A-8'],
+          "INSERT INTO dividend_payouts VALUES (3, 'C2', 6000, 'paid', 1, 5, 5)");
+    });
+    test('triggered stop order without a trade', () async {
+      await finds(['A-8'],
+          "UPDATE stop_orders SET status = 'triggered', closed_ms = 6000 WHERE id = 2");
+    });
+    test('filled fund order without a trade', () async {
+      await finds(['A-8'],
+          "UPDATE fund_orders SET status = 'filled', closed_ms = 6000 WHERE id = 2");
+    });
+    for (final change in [
+      'closed_ms = 5001',
+      "instrument_id = 'C2'",
+      'qty = 3',
+      'trigger_price_kurus = 3989',
+      'created_ms = 5000',
+    ]) {
+      test('stop order that does not match its trade: $change', () async {
+        await finds(['A-8'], '''
+DROP TRIGGER stop_orders_transition;
+UPDATE stop_orders SET $change WHERE id = 1''');
+      });
+    }
+    for (final change in [
+      'closed_ms = 3001',
+      "fund_id = 'F2'",
+      'amount_kurus = 10001',
+      'created_ms = 3000',
+    ]) {
+      test('fund order that does not match its trade: $change', () async {
+        await finds(['A-8'], '''
+DROP TRIGGER fund_orders_transition;
+UPDATE fund_orders SET $change WHERE id = 1''');
+      });
+    }
+  });
+
+  test('A-9 market time went backwards', () async {
+    await finds(['A-9'], '''
+DROP TRIGGER cash_ledger_monotonic;
+INSERT INTO dividend_payouts VALUES (3, 'C2', 4999, 'paid', 1, 5, 5);
+INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, dividend_id)
+  VALUES (4999, 'dividend', 5, 9964047, 3)''');
+  });
+
+  group('A-10', () {
+    test('starting cash differs from the first row', () async {
+      await finds(['A-10'], 'UPDATE meta SET starting_cash_kurus = 9999999');
+    });
+    test('no meta row', () async {
+      await finds(['A-10'], 'DELETE FROM meta');
+    });
+  });
+
+  group('A-11', () {
+    test('cursor behind the ledger', () async {
+      await finds(['A-11'], '''
+DROP TRIGGER market_cursor_monotonic;
+UPDATE market_cursor SET applied_ms = 4999''');
+    });
+    test('no cursor', () async {
+      await finds(['A-11'], '''
+DROP TRIGGER market_cursor_no_delete;
+DELETE FROM market_cursor''');
+    });
+  });
+
+  group('A-12', () {
+    // 9 964 042 in cash, 50 050 already reserved.
+    String buy(int amount) => 'INSERT INTO fund_orders VALUES '
+        "(4, 'fund-order-4', 'F1', 'buy', $amount, NULL, 'pending', 6000, NULL)";
+
+    test('reserved cash may use the whole balance', () async {
+      await finds([], buy(9904088)); // + 9904 commission
+    });
+    test('reserved cash exceeds the balance by 1 kurus', () async {
+      await finds(['A-12'], buy(9904089));
+      // The commission rate is a parameter.
+      expect(await runAudit(db, commissionPpm: 0), isEmpty);
+    });
+    test('pending sales may use the whole position', () async {
+      await finds([], '''
+INSERT INTO fund_orders VALUES (4, 'fund-order-4', 'F1', 'sell', NULL, 32333333, 'pending', 6000, NULL)''');
+    });
+    test('pending sales exceed the position by 1 micro-unit', () async {
+      await finds(['A-12'], '''
+INSERT INTO fund_orders VALUES (4, 'fund-order-4', 'F1', 'sell', NULL, 32333334, 'pending', 6000, NULL)''');
+    });
+  });
+
+  group('A-13 T-29 replay_audit_catches_wrong_cost', () {
+    test('cost', () async {
+      await finds(['A-13'],
+          "UPDATE positions SET cost_basis_kurus = 25284 WHERE instrument_id = 'C1'");
+    });
+    test('kind', () async {
+      await finds(['A-13'],
+          "UPDATE positions SET instrument_kind = 'fund' WHERE instrument_id = 'C1'");
+    });
+    test('an instrument traded as a stock and as a fund', () async {
+      await finds(['A-13'], '''
+${trade(4, 'buy', 'F1', 1, 1000, commission: 1, balance: 9963041)}
+UPDATE positions SET qty = 33333334, cost_basis_kurus = 11011 WHERE instrument_id = 'F1\'''');
+    });
+    test('a sold-out instrument without a row', () async {
+      await finds(['A-13'], '''
+${trade(4, 'buy', 'C2', 5, 1000, commission: 5, balance: 9959037)}
+${trade(5, 'sell', 'C2', 5, 1000, commission: 5, balance: 9964032)}''');
+    });
+    test('an empty row without trades is fine', () async {
+      await finds([], "INSERT INTO positions VALUES ('C2', 'stock', 0, 0)");
+    });
+    test('cost left on an empty row without trades', () async {
+      await finds(['A-13'], '''
+PRAGMA ignore_check_constraints = ON;
+INSERT INTO positions VALUES ('C2', 'stock', 0, 1)''');
+    });
+  });
+}

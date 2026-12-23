@@ -63,6 +63,18 @@ def test_generated_l10n_checked_after_pub_get():
     assert steps[diff]["working-directory"] == "app"
 
 
+def test_generated_drift_code_and_schema_dump_checked():
+    steps = _steps("app")
+    runs = [s.get("run", "") for s in steps]
+    build = runs.index("dart run build_runner build")
+    dump = runs.index(
+        "dart run drift_dev schema dump lib/data/ledger/ledger_database.dart drift_schemas/"
+    )
+    diff = runs.index("git add -N lib/data/ledger drift_schemas && git diff --exit-code")
+    assert runs.index("flutter pub get") < build < dump < diff < runs.index("flutter analyze")
+    assert all(steps[i]["working-directory"] == "app" for i in (build, dump, diff))
+
+
 def test_golden_test_runs_on_windows():
     job = _load()["jobs"]["engine-windows"]
     assert job["runs-on"] == "windows-latest"

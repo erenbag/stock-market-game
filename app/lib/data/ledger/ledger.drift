@@ -1,0 +1,226 @@
+-- The text below is docs/veri-modeli.md section 4; schema_test.dart compares them.
+
+-- Single row: install identity (random, not personal) and schema mirror.
+CREATE TABLE meta (
+  id                  INTEGER PRIMARY KEY CHECK (id = 1),
+  schema_version      INTEGER NOT NULL CHECK (schema_version >= 1), -- = PRAGMA user_version
+  install_id          TEXT    NOT NULL,                              -- UUID v4
+  created_ms          INTEGER NOT NULL,                              -- market time
+  starting_cash_kurus INTEGER NOT NULL CHECK (starting_cash_kurus > 0)
+) STRICT AS MetaRow;
+
+-- Last tick up to which market events have been applied. Never moves back.
+CREATE TABLE market_cursor (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  applied_ms INTEGER NOT NULL
+) STRICT AS MarketCursorRow;
+
+CREATE TABLE stop_orders (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_order_id     TEXT    NOT NULL UNIQUE,
+  instrument_id       TEXT    NOT NULL,         -- stocks only
+  qty                 INTEGER NOT NULL CHECK (qty > 0),
+  trigger_price_kurus INTEGER NOT NULL CHECK (trigger_price_kurus > 0),
+  status              TEXT    NOT NULL CHECK (status IN ('active','triggered','cancelled','void')),
+  created_ms          INTEGER NOT NULL,
+  closed_ms           INTEGER,
+  CHECK ((status = 'active') = (closed_ms IS NULL))
+) STRICT AS StopOrderRow;
+CREATE UNIQUE INDEX one_active_stop ON stop_orders(instrument_id) WHERE status = 'active';
+
+-- Fund orders wait for the first NAV after created_ms.
+CREATE TABLE fund_orders (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_order_id TEXT    NOT NULL UNIQUE,
+  fund_id         TEXT    NOT NULL,
+  side            TEXT    NOT NULL CHECK (side IN ('buy','sell')),
+  amount_kurus    INTEGER CHECK (amount_kurus > 0),   -- buy: gross amount
+  qty             INTEGER CHECK (qty > 0),            -- sell: micro-units
+  status          TEXT    NOT NULL CHECK (status IN ('pending','filled','cancelled','void')),
+  created_ms      INTEGER NOT NULL,
+  closed_ms       INTEGER,
+  CHECK ((side = 'buy')  = (amount_kurus IS NOT NULL)),
+  CHECK ((side = 'sell') = (qty IS NOT NULL)),
+  CHECK ((status = 'pending') = (closed_ms IS NULL))
+) STRICT AS FundOrderRow;
+
+CREATE TABLE trades (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_order_id  TEXT    NOT NULL UNIQUE,      -- UUID v4 (user), 'stop:<id>' or 'fund:<id>'
+  time_ms          INTEGER NOT NULL,             -- market time of the priced tick / NAV day_ms
+  instrument_kind  TEXT    NOT NULL CHECK (instrument_kind IN ('stock','fund')),
+  instrument_id    TEXT    NOT NULL,
+  side             TEXT    NOT NULL CHECK (side IN ('buy','sell')),
+  qty              INTEGER NOT NULL CHECK (qty > 0),  -- shares or fund micro-units
+  price_kurus      INTEGER CHECK (price_kurus > 0),
+  nav_e4           INTEGER CHECK (nav_e4 > 0),
+  gross_kurus      INTEGER NOT NULL CHECK (gross_kurus > 0),
+  commission_kurus INTEGER NOT NULL CHECK (commission_kurus >= 0),
+  source           TEXT    NOT NULL CHECK (source IN ('user','stop_loss')),
+  stop_order_id    INTEGER UNIQUE REFERENCES stop_orders(id),
+  fund_order_id    INTEGER UNIQUE REFERENCES fund_orders(id),
+  CHECK ((instrument_kind = 'stock') = (price_kurus IS NOT NULL AND nav_e4 IS NULL)),
+  CHECK ((instrument_kind = 'fund')  = (nav_e4 IS NOT NULL AND price_kurus IS NULL)),
+  CHECK (instrument_kind = 'fund' OR gross_kurus = qty * price_kurus),
+  CHECK ((instrument_kind = 'fund') = (fund_order_id IS NOT NULL)),
+  CHECK ((source = 'stop_loss') = (stop_order_id IS NOT NULL)),
+  CHECK (source = 'user' OR (side = 'sell' AND instrument_kind = 'stock'))
+) STRICT AS TradeRow;
+
+-- One row per processed dividend event; 'skipped' = zero amount, recorded for idempotency.
+CREATE TABLE dividend_payouts (
+  id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+  company_id             TEXT    NOT NULL,
+  ex_ms                  INTEGER NOT NULL,
+  status                 TEXT    NOT NULL CHECK (status IN ('paid','skipped')),
+  qty_held               INTEGER NOT NULL CHECK (qty_held >= 0),
+  amount_per_share_kurus INTEGER NOT NULL CHECK (amount_per_share_kurus >= 0),
+  amount_kurus           INTEGER NOT NULL CHECK (amount_kurus = qty_held * amount_per_share_kurus),
+  CHECK ((status = 'paid') = (amount_kurus > 0)),
+  UNIQUE (company_id, ex_ms)                    -- one dividend is processed at most once
+) STRICT AS DividendPayoutRow;
+
+CREATE TABLE cash_ledger (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  time_ms             INTEGER NOT NULL,
+  kind                TEXT    NOT NULL CHECK (kind IN
+                        ('initial','buy','sell','commission','dividend','reversal')),
+  amount_kurus        INTEGER NOT NULL CHECK (amount_kurus <> 0),
+  balance_after_kurus INTEGER NOT NULL CHECK (balance_after_kurus >= 0), -- cash never negative
+  trade_id            INTEGER REFERENCES trades(id),
+  dividend_id         INTEGER UNIQUE REFERENCES dividend_payouts(id),
+  reverses_id         INTEGER UNIQUE REFERENCES cash_ledger(id),
+  CHECK ((kind IN ('buy','sell','commission')) = (trade_id IS NOT NULL)),
+  CHECK ((kind = 'dividend') = (dividend_id IS NOT NULL)),
+  CHECK ((kind = 'reversal') = (reverses_id IS NOT NULL)),
+  CHECK (kind <> 'initial' OR amount_kurus > 0)
+) STRICT AS CashLedgerRow;
+CREATE UNIQUE INDEX one_initial ON cash_ledger(kind) WHERE kind = 'initial';
+CREATE UNIQUE INDEX one_row_per_trade_kind ON cash_ledger(trade_id, kind) WHERE trade_id IS NOT NULL;
+
+-- Cache of what trades imply; mutable, checked by audit A-3.
+CREATE TABLE positions (
+  instrument_id    TEXT    PRIMARY KEY,         -- company and fund ids are unique across universe
+  instrument_kind  TEXT    NOT NULL CHECK (instrument_kind IN ('stock','fund')),
+  qty              INTEGER NOT NULL CHECK (qty >= 0),      -- oversell guard (2nd layer)
+  cost_basis_kurus INTEGER NOT NULL CHECK (cost_basis_kurus >= 0),
+  CHECK (qty > 0 OR cost_basis_kurus = 0)
+) STRICT AS PositionRow;
+
+CREATE TABLE progress (
+  id    INTEGER PRIMARY KEY CHECK (id = 1),
+  level INTEGER NOT NULL CHECK (level >= 1)
+) STRICT AS ProgressRow;
+CREATE TABLE lesson_progress (
+  lesson_id    TEXT    PRIMARY KEY,
+  completed_ms INTEGER NOT NULL
+) STRICT AS LessonProgressRow;
+CREATE TABLE settings (           -- device-local preferences, never synced
+  "key" TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+) STRICT AS SettingRow;
+
+-- Append-only tables.
+CREATE TRIGGER cash_ledger_no_update BEFORE UPDATE ON cash_ledger
+BEGIN SELECT RAISE(ABORT, 'ledger_append_only'); END;
+CREATE TRIGGER cash_ledger_no_delete BEFORE DELETE ON cash_ledger
+BEGIN SELECT RAISE(ABORT, 'ledger_append_only'); END;
+CREATE TRIGGER trades_no_update BEFORE UPDATE ON trades
+BEGIN SELECT RAISE(ABORT, 'trades_append_only'); END;
+CREATE TRIGGER trades_no_delete BEFORE DELETE ON trades
+BEGIN SELECT RAISE(ABORT, 'trades_append_only'); END;
+CREATE TRIGGER dividend_payouts_no_update BEFORE UPDATE ON dividend_payouts
+BEGIN SELECT RAISE(ABORT, 'payouts_append_only'); END;
+CREATE TRIGGER dividend_payouts_no_delete BEFORE DELETE ON dividend_payouts
+BEGIN SELECT RAISE(ABORT, 'payouts_append_only'); END;
+
+-- Running balance must equal previous balance + amount.
+CREATE TRIGGER cash_ledger_balance BEFORE INSERT ON cash_ledger
+WHEN NEW.balance_after_kurus IS NOT
+     COALESCE((SELECT balance_after_kurus FROM cash_ledger ORDER BY id DESC LIMIT 1), 0)
+     + NEW.amount_kurus
+BEGIN SELECT RAISE(ABORT, 'ledger_balance_mismatch'); END;
+
+-- Market time never goes backwards (compared with the last row).
+CREATE TRIGGER cash_ledger_monotonic BEFORE INSERT ON cash_ledger
+WHEN NEW.time_ms < COALESCE((SELECT time_ms FROM cash_ledger ORDER BY id DESC LIMIT 1), NEW.time_ms)
+BEGIN SELECT RAISE(ABORT, 'ledger_time_backwards'); END;
+
+CREATE TRIGGER market_cursor_monotonic BEFORE UPDATE ON market_cursor
+WHEN NEW.applied_ms < OLD.applied_ms
+BEGIN SELECT RAISE(ABORT, 'cursor_backwards'); END;
+CREATE TRIGGER market_cursor_no_delete BEFORE DELETE ON market_cursor
+BEGIN SELECT RAISE(ABORT, 'cursor_no_delete'); END;
+
+-- A trade that fills an order must be what that order asked for, and the order still open.
+CREATE TRIGGER trades_match_fund_order BEFORE INSERT ON trades
+WHEN NEW.fund_order_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM fund_orders o
+  WHERE o.id = NEW.fund_order_id AND o.status = 'pending'
+    AND o.fund_id = NEW.instrument_id AND o.side = NEW.side
+    AND ((o.side = 'buy'  AND NEW.gross_kurus = o.amount_kurus)
+      OR (o.side = 'sell' AND NEW.qty = o.qty))
+    AND NEW.time_ms > o.created_ms
+    AND NEW.client_order_id = 'fund:' || o.id)
+BEGIN SELECT RAISE(ABORT, 'trade_order_mismatch'); END;
+
+CREATE TRIGGER trades_match_stop_order BEFORE INSERT ON trades
+WHEN NEW.stop_order_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM stop_orders s
+  WHERE s.id = NEW.stop_order_id AND s.status = 'active'
+    AND s.instrument_id = NEW.instrument_id AND NEW.side = 'sell'
+    AND NEW.qty <= s.qty AND NEW.price_kurus <= s.trigger_price_kurus
+    AND NEW.time_ms > s.created_ms
+    AND NEW.client_order_id = 'stop:' || s.id)
+BEGIN SELECT RAISE(ABORT, 'trade_order_mismatch'); END;
+
+-- Trade rows: amount and time must be what the referenced trade implies.
+CREATE TRIGGER cash_ledger_matches_trade BEFORE INSERT ON cash_ledger
+WHEN NEW.trade_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM trades t
+  WHERE t.id = NEW.trade_id AND t.time_ms = NEW.time_ms
+    AND NEW.amount_kurus = CASE
+          WHEN NEW.kind = 'buy'        AND t.side = 'buy'  THEN -t.gross_kurus
+          WHEN NEW.kind = 'sell'       AND t.side = 'sell' THEN  t.gross_kurus
+          WHEN NEW.kind = 'commission'                     THEN -t.commission_kurus
+        END)
+BEGIN SELECT RAISE(ABORT, 'ledger_trade_mismatch'); END;
+
+-- Dividend rows: amount and time must match a paid payout.
+CREATE TRIGGER cash_ledger_matches_dividend BEFORE INSERT ON cash_ledger
+WHEN NEW.dividend_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM dividend_payouts p
+  WHERE p.id = NEW.dividend_id AND p.status = 'paid'
+    AND p.ex_ms = NEW.time_ms AND p.amount_kurus = NEW.amount_kurus)
+BEGIN SELECT RAISE(ABORT, 'ledger_dividend_mismatch'); END;
+
+-- A reversal is the exact negation of the row it reverses. Only dividend rows can be
+-- reversed: trades are final, and initial/reversal rows are never reversed.
+CREATE TRIGGER cash_ledger_reversal BEFORE INSERT ON cash_ledger
+WHEN NEW.kind = 'reversal' AND NOT EXISTS (
+  SELECT 1 FROM cash_ledger r
+  WHERE r.id = NEW.reverses_id AND r.kind = 'dividend'
+    AND NEW.amount_kurus = -r.amount_kurus)
+BEGIN SELECT RAISE(ABORT, 'reversal_mismatch'); END;
+
+-- Stop orders: only active -> triggered | cancelled | void; other columns frozen.
+CREATE TRIGGER stop_orders_transition BEFORE UPDATE ON stop_orders
+WHEN OLD.status <> 'active' OR NEW.status = 'active'
+  OR NEW.id IS NOT OLD.id OR NEW.client_order_id IS NOT OLD.client_order_id
+  OR NEW.instrument_id IS NOT OLD.instrument_id OR NEW.qty IS NOT OLD.qty
+  OR NEW.trigger_price_kurus IS NOT OLD.trigger_price_kurus
+  OR NEW.created_ms IS NOT OLD.created_ms
+BEGIN SELECT RAISE(ABORT, 'stop_order_transition'); END;
+CREATE TRIGGER stop_orders_no_delete BEFORE DELETE ON stop_orders
+BEGIN SELECT RAISE(ABORT, 'stop_orders_no_delete'); END;
+
+-- Fund orders: only pending -> filled | cancelled | void; other columns frozen.
+CREATE TRIGGER fund_orders_transition BEFORE UPDATE ON fund_orders
+WHEN OLD.status <> 'pending' OR NEW.status = 'pending'
+  OR NEW.id IS NOT OLD.id OR NEW.client_order_id IS NOT OLD.client_order_id
+  OR NEW.fund_id IS NOT OLD.fund_id OR NEW.side IS NOT OLD.side
+  OR NEW.amount_kurus IS NOT OLD.amount_kurus OR NEW.qty IS NOT OLD.qty
+  OR NEW.created_ms IS NOT OLD.created_ms
+BEGIN SELECT RAISE(ABORT, 'fund_order_transition'); END;
+CREATE TRIGGER fund_orders_no_delete BEFORE DELETE ON fund_orders
+BEGIN SELECT RAISE(ABORT, 'fund_orders_no_delete'); END;

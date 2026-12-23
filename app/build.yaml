@@ -1,0 +1,13 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # The ledger is written with SQL, so the manager API is not needed.
+          generate_manager: false
+          fatal_warnings: true
+          sql:
+            dialect: sqlite
+            options:
+              # Lowest version with everything the schema uses (STRICT: 3.37).
+              version: "3.38"
