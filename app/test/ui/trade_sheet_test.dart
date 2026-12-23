@@ -266,6 +266,123 @@ void main() {
     });
   });
 
+  group('the open warning', () {
+    Finder inDialog(Finder f) =>
+        find.descendant(of: find.byType(AlertDialog), matching: f);
+    Finder goOn() => inDialog(find.widgetWithText(FilledButton, 'Yine de al'));
+    const note = 'Bu hisse düşerse portföyünün yarısından fazlası birlikte '
+        'düşer.';
+
+    Future<void> ask(WidgetTester tester, TradingApp app, String qty) async {
+      await app.openStock();
+      await app.openSheet('AL');
+      await _enter(tester, qty);
+      await _tapConfirm(tester);
+      expect(inDialog(find.text(note)), findsOneWidget);
+      expect(_enabled(tester, goOn()), isTrue);
+    }
+
+    tradingTest('follows the price, also below the limit',
+        market: () => tradingMarket(c1: {1: 4300, 2: 4100}),
+        (tester, app) async {
+      await ask(tester, app, '1200');
+      await app.tickAt(noon + 10000);
+      // 5 160 000 of 9 994 840
+      expect(inDialog(find.textContaining('%51,6')), findsOneWidget);
+      expect(inDialog(find.text(note)), findsOneWidget);
+      await app.tickAt(noon + 20000);
+      // 4 920 000 of 9 995 080
+      expect(inDialog(find.textContaining('%49,2')), findsOneWidget);
+      expect(inDialog(find.text(note)), findsNothing);
+      await tester.tap(goOn());
+      await tester.pumpAndSettle();
+      expect(app.trades, 1);
+    });
+
+    tradingTest('is off with the reason while trading is closed',
+        (tester, app) async {
+      await ask(tester, app, '1200');
+      app.account.closeTrading(TradeBlock.pricesMissing);
+      await tester.pump();
+      expect(inDialog(find.textContaining('Zarar kes emri olan')),
+          findsOneWidget);
+      expect(_enabled(tester, goOn()), isFalse);
+      app.account.closeTrading(null);
+      await tester.pump();
+      expect(_enabled(tester, goOn()), isTrue);
+      app.account.closeTrading(TradeBlock.dataEnded);
+      await tester.pump();
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(app.trades, 0);
+    });
+
+    tradingTest('and when the cash no longer covers the buy',
+        market: () => tradingMarket(c1: {1: 4230}), (tester, app) async {
+      await ask(tester, app, '2372');
+      await app.tickAt(noon + 10000);
+      expect(inDialog(find.textContaining('Kullanılabilir nakdin yetmiyor')),
+          findsOneWidget);
+      expect(_enabled(tester, goOn()), isFalse);
+    });
+  });
+
+  group('navigation bar of 48 dp', () {
+    void bar(WidgetTester tester) {
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    }
+
+    tradingTest('sheet, with and without the keyboard', (tester, app) async {
+      bar(tester);
+      await app.openStock();
+      await app.openSheet('AL');
+      expect(tester.getRect(_confirm).bottom, 736); // 800 - 48 - 16
+      // The keyboard covers the bar; the engine then reports no padding.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      tester.view.padding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_confirm).bottom, 484); // 800 - 300 - 16
+    });
+
+    tradingTest('result message', (tester, app) async {
+      bar(tester);
+      await app.openStock();
+      await app.openSheet('AL');
+      await _tapConfirm(tester);
+      final box = find.descendant(
+          of: find.byType(SnackBar), matching: find.byType(Material));
+      expect(tester.getRect(box.first).bottom, lessThanOrEqualTo(752));
+    });
+
+    tradingTest('warning', textScale: 2, height: 560, (tester, app) async {
+      bar(tester);
+      await app.openStock();
+      await app.openSheet('AL');
+      await _enter(tester, '1200');
+      await _tapConfirm(tester);
+      final box = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(Material));
+      expect(tester.getRect(box.first).bottom, lessThanOrEqualTo(512));
+    });
+
+    tradingTest('AL and SAT', height: 560, (tester, app) async {
+      bar(tester);
+      await app.openStock();
+      await tester.drag(
+          find.byType(SingleChildScrollView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      for (final label in ['AL', 'SAT']) {
+        expect(
+            tester
+                .getRect(find.widgetWithText(FilledButton, label))
+                .bottom,
+            lessThanOrEqualTo(512));
+      }
+    });
+  });
+
   group('closed', () {
     tradingTest('when the data runs out under the open sheet',
         market: () => tradingMarket(hours: 1), (tester, app) async {
@@ -315,6 +432,38 @@ void main() {
       });
     }
 
+    for (final error in [
+      TradeError.eventsPending,
+      TradeError.clockBehind,
+      TradeError.noPrice,
+    ]) {
+      tradingTest('${error.name}: the reason goes at the next open tick',
+          (tester, app) async {
+        await app.openStock();
+        await app.openSheet('AL');
+        app.account.refuseNext = error;
+        await _tapConfirm(tester);
+        app.account.closeTrading(TradeBlock.pricesMissing);
+        await app.tickAt(noon + 10000);
+        app.account.closeTrading(null);
+        await tester.pump();
+        expect(find.textContaining('tekrar dene'), findsOneWidget);
+        await app.tickAt(noon + 20000);
+        expect(find.textContaining('tekrar dene'), findsNothing);
+        expect(_enabled(tester, _confirm), isTrue);
+      });
+    }
+
+    tradingTest('a failed save stays until the player acts',
+        (tester, app) async {
+      await app.openStock();
+      await app.openSheet('AL');
+      app.account.refuseNext = TradeError.storage;
+      await _tapConfirm(tester);
+      await app.tickAt(noon + 10000);
+      expect(find.textContaining('kaydedilemedi'), findsOneWidget);
+    });
+
     tradingTest('a trade that was written but not confirmed is not repeated',
         (tester, app) async {
       await app.openStock();
@@ -335,8 +484,8 @@ void main() {
       await app.openStock();
       await app.openSheet('AL');
       await _enter(tester, '2372');
-      app.now = noon + 10000; // 2 372 are too expensive by now
       await _tapConfirm(tester);
+      app.now = noon + 10000; // 2 372 are too expensive by now
       await tester.tap(find.text('Yine de al'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Kullanılabilir nakdin yetmiyor'),

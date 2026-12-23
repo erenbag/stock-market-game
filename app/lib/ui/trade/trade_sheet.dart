@@ -17,6 +17,7 @@ import '../../domain/trade_preview.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
 import '../theme.dart';
+import 'sheet_frame.dart';
 import 'trade_texts.dart';
 
 /// Opens the buy or sell sheet of [company]. [ticker] is that of the screen
@@ -27,13 +28,83 @@ Future<void> showTradeSheet(
   required TradeSide side,
   required Listenable ticker,
 }) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.surface,
-      builder: (_) => _TradeSheet(company: company, side: side, ticker: ticker),
+    showAppSheet(context,
+        (_) => _TradeSheet(company: company, side: side, ticker: ticker));
+
+/// The order as it would go through at [nowMs]; made anew in every build.
+class _Quote {
+  _Quote({
+    required MarketController market,
+    required AccountController controller,
+    required this.account,
+    required Company company,
+    required TradeSide side,
+    required int? qty,
+  }) {
+    final nowMs = market.nowMs();
+    final playback = market.playback;
+    final account = this.account;
+    price = playback?.priceAt(company.id, nowMs);
+    block = controller.tradeBlock(nowMs);
+    preview = StockTradePreview.of(
+      account: account,
+      side: side,
+      companyId: company.id,
+      qty: qty,
+      priceKurus: price,
     );
+    shareBp = side == TradeSide.buy &&
+            account != null &&
+            playback != null &&
+            qty != null &&
+            preview.error == null
+        ? _shareAfterBuyBp(account, playback, nowMs, company.id, qty)
+        : null;
+  }
+
+  final AccountState? account;
+  late final int? price;
+  late final TradeBlock? block;
+  late final StockTradePreview preview;
+
+  /// Share of the stock in the portfolio after a buy that can go through.
+  late final int? shareBp;
+
+  bool get canSubmit =>
+      block == null && preview.error == null && account != null;
+
+  bool get isConcentrated =>
+      (shareBp ?? 0) > GameConfig.concentrationWarnBp;
+
+  /// Why the order cannot go through, or else why the last try did not.
+  String? reason(AppLocalizations l10n, [TradeError? refusal]) {
+    if (block case final block?) return tradeBlockText(l10n, block);
+    final error = preview.error ?? refusal;
+    return error == null ? null : tradeErrorText(l10n, error);
+  }
+
+  static int _shareAfterBuyBp(AccountState account, MarketPlayback playback,
+      int nowMs, String companyId, int qty) {
+    final prices = <String, int>{};
+    final navs = <String, int>{};
+    void addPrice(String id) {
+      final price = playback.priceAt(id, nowMs);
+      if (price != null) prices[id] = price;
+    }
+
+    addPrice(companyId);
+    for (final p in account.positions) {
+      switch (p.kind) {
+        case InstrumentKind.stock:
+          addPrice(p.instrumentId);
+        case InstrumentKind.fund:
+          final nav = playback.navAt(p.instrumentId, nowMs);
+          if (nav != null) navs[p.instrumentId] = nav;
+      }
+    }
+    return concentrationBpAfterBuy(account, prices, navs, companyId, qty);
+  }
+}
 
 class _TradeSheet extends StatefulWidget {
   const _TradeSheet(
@@ -57,11 +128,13 @@ class _TradeSheetState extends State<_TradeSheet> {
   /// From the tap on the button until the order has ended or was called off.
   bool _busy = false;
 
-  /// The account at that tap. The sheet shows it while [_busy]: the order
-  /// itself changes the account, and the sheet would judge it a second time.
+  /// The account when the order was sent, null while none is running. The sheet
+  /// shows it: the order itself changes the account, and the sheet would judge
+  /// it a second time.
   AccountState? _accountBefore;
 
-  /// Why the last try was refused, until the next one or another quantity.
+  /// Why the last try was refused, until the next one or another quantity, or
+  /// until a tick at which the reason has passed.
   TradeError? _refusal;
 
   bool get _isBuy => widget.side == TradeSide.buy;
@@ -70,7 +143,14 @@ class _TradeSheetState extends State<_TradeSheet> {
   int? get _qty => int.tryParse(_qtyText.text);
 
   @override
+  void initState() {
+    super.initState();
+    widget.ticker.addListener(_dropPassedRefusal);
+  }
+
+  @override
   void dispose() {
+    widget.ticker.removeListener(_dropPassedRefusal);
     _qtyText.dispose();
     super.dispose();
   }
@@ -84,8 +164,31 @@ class _TradeSheetState extends State<_TradeSheet> {
 
   void _qtyChanged() => setState(() => _refusal = null);
 
-  int? _price(MarketController market, int nowMs) =>
-      market.playback?.priceAt(widget.company.id, nowMs);
+  _Quote _quote(MarketController market, AccountController controller) =>
+      _Quote(
+        market: market,
+        controller: controller,
+        account: _accountBefore ?? controller.account,
+        company: widget.company,
+        side: widget.side,
+        qty: _qty,
+      );
+
+  /// These refusals are about a moment. They go once the order could go through
+  /// again; the others stay until the player does something.
+  void _dropPassedRefusal() {
+    final passes = switch (_refusal) {
+      TradeError.noPrice ||
+      TradeError.eventsPending ||
+      TradeError.clockBehind =>
+        true,
+      _ => false,
+    };
+    if (passes &&
+        _quote(AppScope.of(context), AppScope.accountOf(context)).canSubmit) {
+      setState(() => _refusal = null);
+    }
+  }
 
   /// The most that can be bought or sold; null while that is unknown.
   int? _maxQty(AccountState? account, int? price) {
@@ -95,30 +198,7 @@ class _TradeSheetState extends State<_TradeSheet> {
     return maxBuyQty(account.availableKurus, price);
   }
 
-  int _shareAfterBuyBp(
-      AccountState account, MarketPlayback playback, int nowMs, int qty) {
-    final prices = <String, int>{};
-    final navs = <String, int>{};
-    void addPrice(String id) {
-      final price = playback.priceAt(id, nowMs);
-      if (price != null) prices[id] = price;
-    }
-
-    addPrice(widget.company.id);
-    for (final p in account.positions) {
-      switch (p.kind) {
-        case InstrumentKind.stock:
-          addPrice(p.instrumentId);
-        case InstrumentKind.fund:
-          final nav = playback.navAt(p.instrumentId, nowMs);
-          if (nav != null) navs[p.instrumentId] = nav;
-      }
-    }
-    return concentrationBpAfterBuy(
-        account, prices, navs, widget.company.id, qty);
-  }
-
-  Future<void> _submit(int qty, int? shareBp) async {
+  Future<void> _submit(int qty, {required bool ask}) async {
     if (_busy) return;
     // The sheet may be gone when the order ends; these are not.
     final l10n = AppLocalizations.of(context)!;
@@ -129,15 +209,14 @@ class _TradeSheetState extends State<_TradeSheet> {
     final account = AppScope.accountOf(context);
     setState(() {
       _busy = true;
-      _accountBefore = account.account;
       _refusal = null;
     });
 
-    if (shareBp != null && shareBp > GameConfig.concentrationWarnBp) {
+    if (ask) {
       final goOn = await showDialog<bool>(
         context: context,
         builder: (_) => _ConcentrationDialog(
-            companyName: widget.company.name, qty: qty, shareBp: shareBp),
+            company: widget.company, qty: qty, ticker: widget.ticker),
       );
       if (!mounted) return;
       if (goOn != true) {
@@ -146,6 +225,7 @@ class _TradeSheetState extends State<_TradeSheet> {
       }
     }
 
+    setState(() => _accountBefore = account.account);
     final result = await account.tradeStock(
       clientOrderId: _orderId,
       companyId: widget.company.id,
@@ -159,6 +239,7 @@ class _TradeSheetState extends State<_TradeSheet> {
       if (mounted) {
         setState(() {
           _busy = false;
+          _accountBefore = null;
           _refusal = result.error;
         });
       }
@@ -190,134 +271,76 @@ class _TradeSheetState extends State<_TradeSheet> {
     String money(int? kurus) =>
         kurus == null ? '—' : l10n.moneyTl(formatKurus(kurus, locale));
 
-    final nowMs = market.nowMs();
-    final account = _busy ? _accountBefore : controller.account;
-    final playback = market.playback;
-    final price = _price(market, nowMs);
-    final block = controller.tradeBlock(nowMs);
+    final quote = _quote(market, controller);
+    final _Quote(:account, :price, :block, :preview, :shareBp) = quote;
     final qty = _qty;
-    final preview = StockTradePreview.of(
-      account: account,
-      side: widget.side,
-      companyId: widget.company.id,
-      qty: qty,
-      priceKurus: price,
-    );
     final held = account == null
         ? null
         : account.position(widget.company.id)?.qty ?? 0;
     final reserved = account?.reservedKurus ?? 0;
-    final shareBp = _isBuy &&
-            account != null &&
-            playback != null &&
-            qty != null &&
-            preview.error == null
-        ? _shareAfterBuyBp(account, playback, nowMs, qty)
-        : null;
-    final error = preview.error ?? _refusal;
-    final reason = block != null
-        ? tradeBlockText(l10n, block)
-        : error != null
-            ? tradeErrorText(l10n, error)
-            : null;
-    final canSubmit =
-        !_busy && block == null && preview.error == null && qty != null;
+    final reason = quote.reason(l10n, _refusal);
 
-    return Padding(
-      // Above the keyboard.
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Only this part scrolls: the button stays in sight, and so does the
-          // reason unless the text is so large that both would fill the space
-          // above the keyboard.
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            _isBuy
-                                ? l10n.tradeBuyTitle(widget.company.name)
-                                : l10n.tradeSellTitle(widget.company.name),
-                            style: AppText.title,
-                          ),
-                        ),
-                      ),
-                      const CloseButton(color: AppColors.textMuted),
-                    ],
-                  ),
-                  Text(
-                    l10n.tradePriceHeld(
-                        money(price), held == null ? '—' : formatQty(held, locale)),
-                    style: AppText.caption,
-                  ),
-                  const SizedBox(height: 12),
-                  ExcludeSemantics(
-                      child: Text(l10n.tradeQty, style: AppText.caption)),
-                  const SizedBox(height: 4),
-                  _qtyRow(l10n, locale, _maxQty(account, price)),
-                  const SizedBox(height: 12),
-                  if (reason != null && _largeText(context)) _Reason(reason),
-                  if (block == null) ...[
-                    _AmountRow(l10n.tradeGross, money(preview.grossKurus)),
-                    _AmountRow(
-                        l10n.tradeCommission, money(preview.commissionKurus)),
-                  ],
-                  _AmountRow(_isBuy ? l10n.tradeTotal : l10n.tradeProceeds,
-                      money(preview.totalKurus),
-                      strong: true),
-                  if (block == null) ...[
-                    if (reserved > 0)
-                      _AmountRow(l10n.tradeReserved, money(reserved)),
-                    _AmountRow(
-                        reserved > 0
-                            ? l10n.tradeAvailableAfter
-                            : l10n.tradeCashAfter,
-                        money(preview.availableAfterKurus)),
-                    if (_isBuy) ...[
-                      _AmountRow(l10n.tradeShare,
-                          shareBp == null ? '—' : formatShare(shareBp, locale)),
-                      const SizedBox(height: 4),
-                      _ShareBar(shareBp ?? 0),
-                    ],
-                  ],
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (reason != null && !_largeText(context)) ...[
-                  _Reason(reason),
-                  const SizedBox(height: 12),
-                ],
-                FilledButton(
-                  key: const ValueKey('trade-confirm'),
-                  onPressed: canSubmit ? () => _submit(qty, shareBp) : null,
-                  style: tradeButtonStyle(widget.side),
-                  child: Text(_isBuy ? l10n.stockBuy : l10n.stockSell,
-                      style: tradeButtonText,
-                      semanticsLabel: _isBuy
-                          ? l10n.stockBuySemantics
-                          : l10n.stockSellSemantics),
-                ),
-              ],
-            ),
-          ),
+    // The reason stays in sight, unless the text is so large that it would fill
+    // the space above the keyboard together with the button.
+    return SheetFrame(
+      title: _isBuy
+          ? l10n.tradeBuyTitle(widget.company.name)
+          : l10n.tradeSellTitle(widget.company.name),
+      body: [
+        Text(
+          l10n.tradePriceHeld(
+              money(price), held == null ? '—' : formatQty(held, locale)),
+          style: AppText.caption,
+        ),
+        const SizedBox(height: 12),
+        ExcludeSemantics(
+            child: Text(l10n.tradeQty, style: AppText.caption)),
+        const SizedBox(height: 4),
+        _qtyRow(l10n, locale, _maxQty(account, price)),
+        const SizedBox(height: 12),
+        if (reason != null && _largeText(context)) _Reason(reason),
+        if (block == null) ...[
+          _AmountRow(l10n.tradeGross, money(preview.grossKurus)),
+          _AmountRow(
+              l10n.tradeCommission, money(preview.commissionKurus)),
         ],
-      ),
+        _AmountRow(_isBuy ? l10n.tradeTotal : l10n.tradeProceeds,
+            money(preview.totalKurus),
+            strong: true),
+        if (block == null) ...[
+          if (reserved > 0)
+            _AmountRow(l10n.tradeReserved, money(reserved)),
+          _AmountRow(
+              reserved > 0
+                  ? l10n.tradeAvailableAfter
+                  : l10n.tradeCashAfter,
+              money(preview.availableAfterKurus)),
+          if (_isBuy) ...[
+            _AmountRow(l10n.tradeShare,
+                shareBp == null ? '—' : formatShare(shareBp, locale)),
+            const SizedBox(height: 4),
+            _ShareBar(shareBp ?? 0),
+          ],
+        ],
+      ],
+      footer: [
+        if (reason != null && !_largeText(context)) ...[
+          _Reason(reason),
+          const SizedBox(height: 12),
+        ],
+        FilledButton(
+          key: const ValueKey('trade-confirm'),
+          onPressed: !_busy && quote.canSubmit && qty != null
+              ? () => _submit(qty, ask: quote.isConcentrated)
+              : null,
+          style: tradeButtonStyle(widget.side),
+          child: Text(_isBuy ? l10n.stockBuy : l10n.stockSell,
+              style: tradeButtonText,
+              semanticsLabel: _isBuy
+                  ? l10n.stockBuySemantics
+                  : l10n.stockSellSemantics),
+        ),
+      ],
     );
   }
 
@@ -587,19 +610,39 @@ class _StepButton extends StatelessWidget {
 }
 
 /// Asks before a buy that puts most of the portfolio into one stock. It states
-/// the fact and lets the player go on.
+/// the fact, as it is at the current price, and lets the player go on.
 class _ConcentrationDialog extends StatelessWidget {
   const _ConcentrationDialog(
-      {required this.companyName, required this.qty, required this.shareBp});
+      {required this.company, required this.qty, required this.ticker});
 
-  final String companyName;
+  final Company company;
   final int qty;
-  final int shareBp;
+  final Listenable ticker;
 
   @override
   Widget build(BuildContext context) {
+    final market = AppScope.of(context);
+    final controller = AppScope.accountOf(context);
+    return ListenableBuilder(
+      listenable: ticker,
+      builder: (context, _) => _dialog(
+          context,
+          _Quote(
+            market: market,
+            controller: controller,
+            account: controller.account,
+            company: company,
+            side: TradeSide.buy,
+            qty: qty,
+          )),
+    );
+  }
+
+  Widget _dialog(BuildContext context, _Quote quote) {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final shareBp = quote.shareBp;
+    final reason = quote.reason(l10n);
     return AlertDialog(
       backgroundColor: AppColors.surface,
       scrollable: true,
@@ -617,16 +660,25 @@ class _ConcentrationDialog extends StatelessWidget {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-              l10n.concentrationBody(formatQty(qty, locale),
-                  formatShare(shareBp, locale), companyName),
-              style: AppText.body),
-          const SizedBox(height: 12),
-          _ShareBar(shareBp),
-          const SizedBox(height: 12),
-          Text(l10n.concentrationNote,
-              style: AppText.body.copyWith(color: AppColors.textMuted)),
-          const SizedBox(height: 16),
+          // Null when the buy cannot go through; the reason is there then.
+          if (shareBp != null) ...[
+            Text(
+                l10n.concentrationBody(formatQty(qty, locale),
+                    formatShare(shareBp, locale), company.name),
+                style: AppText.body),
+            const SizedBox(height: 12),
+            _ShareBar(shareBp),
+            const SizedBox(height: 12),
+          ],
+          if (quote.isConcentrated) ...[
+            Text(l10n.concentrationNote,
+                style: AppText.body.copyWith(color: AppColors.textMuted)),
+            const SizedBox(height: 16),
+          ],
+          if (reason != null) ...[
+            _Reason(reason),
+            const SizedBox(height: 16),
+          ],
           Row(
             children: [
               Expanded(
@@ -636,7 +688,8 @@ class _ConcentrationDialog extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _button(context, l10n.concentrationConfirm, true,
-                    AppColors.warning, AppColors.onWarning),
+                    AppColors.warning, AppColors.onWarning,
+                    enabled: quote.canSubmit),
               ),
             ],
           ),
@@ -646,12 +699,14 @@ class _ConcentrationDialog extends StatelessWidget {
   }
 
   Widget _button(BuildContext context, String label, bool answer,
-          Color background, Color foreground) =>
+          Color background, Color foreground, {bool enabled = true}) =>
       FilledButton(
-        onPressed: () => Navigator.of(context).pop(answer),
+        onPressed: enabled ? () => Navigator.of(context).pop(answer) : null,
         style: FilledButton.styleFrom(
           backgroundColor: background,
           foregroundColor: foreground,
+          disabledBackgroundColor: AppColors.surface2,
+          disabledForegroundColor: AppColors.textMuted,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           shape: _fieldShape,
