@@ -107,9 +107,9 @@ class _CountedLedger extends LedgerDatabase {
   final void Function() onClose;
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
+    await super.close();
     onClose();
-    return super.close();
   }
 }
 
@@ -167,6 +167,9 @@ class _Rig {
   /// When set, opening the ledger throws it.
   Object? openError;
 
+  /// When set, closing the ledger throws it, after it is closed.
+  Object? closeError;
+
   /// When set, opening the ledger waits for it.
   Completer<void>? openGate;
 
@@ -180,7 +183,10 @@ class _Rig {
     if (error != null) throw error;
     opened++;
     return _CountedLedger(
-        _executor().interceptWith(faults), () => closed++);
+        _executor().interceptWith(faults), () {
+      closed++;
+      if (closeError case final error?) throw error;
+    });
   }
 
   void dispose() {
@@ -924,9 +930,51 @@ void main() {
       expect(await rig.buy(1), rejectedWith(TradeError.storage));
       expect(rig.account.status, AccountStatus.storageError);
       expect(rig.count('trades'), 0);
-      expect(rig.reported.single.toString(), contains('injected'));
+      final text = rig.reported.single.toString();
+      expect(text, contains('injected'));
+      // The amounts of the order stay out of the device log.
+      expect(text, contains('INSERT INTO positions'));
+      expect(text, contains('VALUES (?, ?, ?, ?)'));
+      expect(text, isNot(contains('parameters')));
+      expect(text, isNot(contains('4214'))); // 42.10 and commission
       rig.reported.clear();
       rig.raw.execute('DROP TRIGGER bug');
+    });
+
+    test('a failure of the first opening is reported without the install id',
+        () async {
+      final rig = _Rig()..audit = false;
+      final empty = LedgerDatabase(rig._executor());
+      expect(await empty.isInitialized(), isFalse); // creates the tables
+      await empty.close();
+      rig.raw.execute('CREATE TEMP TRIGGER bug AFTER INSERT ON main.meta '
+          "BEGIN SELECT RAISE(ABORT, 'injected'); END");
+      await rig.start();
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(rig.count('meta'), 0);
+      final text = rig.reported.single.toString();
+      expect(text, contains('injected'));
+      expect(text, contains('INSERT INTO meta'));
+      expect(text, isNot(contains('parameters')));
+      expect(text, isNot(matches(RegExp('[0-9a-f]{8}-[0-9a-f]{4}-'))));
+      expect(text, isNot(contains('10000000')));
+      rig.reported.clear();
+    });
+
+    test('a failure to close is reported without the values too', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.closeError = SqliteException(
+          extendedResultCode: 1,
+          message: 'injected',
+          causingStatement: 'UPDATE meta SET install_id = ?',
+          parametersToStatement: ['secret']);
+      rig.dispose();
+      await rig.account.idle;
+      final text = rig.reported.single.toString();
+      expect(text, contains('UPDATE meta SET install_id = ?'));
+      expect(text, isNot(contains('secret')));
+      rig.reported.clear();
     });
 
     test('market data that cannot be read is an error too', () async {

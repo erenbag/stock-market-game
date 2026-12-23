@@ -526,13 +526,15 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     if (!retryable && cause is! LedgerTooNew) _report(cause, stack);
   }
 
-  /// Once for a row of failures with the same message.
+  /// Once for a row of failures with the same message. The only way for an error
+  /// of the ledger to the device log.
   void _report(Object error, StackTrace stack) {
-    final text = '$error';
+    final shown = ledgerErrorForLog(error);
+    final text = '$shown';
     if (text == _lastReport) return;
     _lastReport = text;
     FlutterError.reportError(FlutterErrorDetails(
-      exception: error,
+      exception: shown,
       stack: stack,
       library: 'account controller',
     ));

@@ -55,6 +55,21 @@ Object ledgerErrorCause(Object error) {
   }
 }
 
+/// [error] for the device log: an SQLite error keeps its codes and its statement
+/// but not the values of that, which are amounts, trades and the install id.
+Object ledgerErrorForLog(Object error) {
+  final cause = ledgerErrorCause(error);
+  if (cause is! SqliteException) return cause;
+  return SqliteException(
+    extendedResultCode: cause.extendedResultCode,
+    message: cause.message,
+    explanation: cause.explanation,
+    operation: cause.operation,
+    causingStatement: cause.causingStatement,
+    offset: cause.offset,
+  );
+}
+
 /// Whether [error] says that the device could not write the file, so that the
 /// same call may work later. Any other SQLite error is not like that: a
 /// constraint or trigger failure is a bug, and a corrupt file stays corrupt.

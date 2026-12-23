@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show CouldNotRollBackException;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -289,6 +290,55 @@ void main() {
       final ids = {for (var i = 0; i < 200; i++) uuidV4()};
       expect(ids, hasLength(200));
       expect(ids, everyElement(matches(format)));
+    });
+  });
+
+  group('an error for the device log', () {
+    test('has the statement but not its values', () async {
+      final temp = TempLedger.create();
+      final db = await temp.open(); // on a background isolate, like the app
+      await db.ensureInitialized(marketMs: 1000);
+      Object? error;
+      try {
+        await db.customStatement(
+            'INSERT INTO cash_ledger (time_ms, kind, amount_kurus, '
+            "balance_after_kurus) VALUES (?, 'initial', ?, ?)",
+            [5000, 777001, 777002]);
+      } catch (e) {
+        error = e;
+      }
+      expect('$error', contains('777001'), reason: 'the raw error has them');
+
+      final shown = ledgerErrorForLog(error!);
+      expect(
+          shown,
+          isA<SqliteException>()
+              .having((e) => e.extendedResultCode, 'code', 1811)
+              .having((e) => e.message, 'message', 'ledger_balance_mismatch')
+              .having((e) => e.operation, 'operation', 'executing statement')
+              .having((e) => e.causingStatement, 'statement',
+                  contains("VALUES (?, 'initial', ?, ?)"))
+              .having((e) => e.parametersToStatement, 'parameters', isNull));
+      expect('$shown', isNot(contains('77700')));
+      expect('$shown', isNot(contains('parameters')));
+    });
+
+    test('is found below the error of a failed rollback', () {
+      final shown = ledgerErrorForLog(CouldNotRollBackException(
+          SqliteException(
+              extendedResultCode: 13,
+              message: 'disk is full',
+              causingStatement: 'UPDATE positions SET qty = ?',
+              parametersToStatement: [777001]),
+          StackTrace.empty,
+          StateError('no transaction')));
+      expect('$shown', contains('UPDATE positions SET qty = ?'));
+      expect('$shown', isNot(contains('777001')));
+    });
+
+    test('is unchanged if it is not from SQLite', () {
+      final error = StateError('bug');
+      expect(ledgerErrorForLog(error), same(error));
     });
   });
 
