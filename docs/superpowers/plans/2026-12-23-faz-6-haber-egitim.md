@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Durum: Kararlar verildi (2026-12-23), plan son onayı bekliyor.** Onaydan önce ürün kodu yazılmaz. Faz 5 ve [Faz 6a haber modeli](2026-12-23-faz-6a-haber-modeli.md) (PR 1) birleşmiş olmalıdır. Görev 7 (Figma) ile Görev 8-10 (ders metinleri) ayrı onay kapısıdır.
+> **Durum: Onaylandı (kullanıcı, 2026-12-23).** Faz 5 ve [Faz 6a haber modeli](2026-12-23-faz-6a-haber-modeli.md) (PR 1) birleşmiş olmalıdır. Görev 7 (Figma) ile Görev 8-10 (ders metinleri) ayrı onay kapısıdır.
 
 **Goal:** Oyuncu haberleri okur, 1-3. seviye derslerini tamamlar, şartları sağlayınca seviye atlar; ofisi değişir ve yeni araçlar (zarar kes, sektör fonu, mum grafiği, göstergeler, değer tablosu) açılır.
 

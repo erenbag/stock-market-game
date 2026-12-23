@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Durum: Taslak (2026-12-23), kullanıcı onayı bekliyor.** Onaydan önce ürün kodu yazılmaz. Faz 6 uygulama işinden **önce**, ayrı PR'larla birleşir.
+> **Durum: Onaylandı (kullanıcı, 2026-12-23).** Faz 6 uygulama işinden **önce**, ayrı PR'larla birleşir.
 
 **Goal:** Haberin etkisi haber anında fiyata yansısın. Hızlı okuyan küçük bir üstünlük elde etsin, yarım saat sonra gelen haberin kendisinden bir şey kazanamasın. Söylentiler kısa sürede doğrulansın ya da yalanlansın; yalnız uzun vadeli haberler haftalarca etkili olsun.
 
@@ -414,7 +414,7 @@ def earnings_effects(model: NewsModel, c: Company, rng: Rng, week_index: int) ->
 
 **Verildi (kullanıcı, 2026-12-23):** haberden sonraki etki belirsizdir; haber büyüyebilir de sönebilir de.
 
-**Açık, birlikte onaylanacak:**
+**Kullanıcı üç öneriyi de onayladı (2026-12-23):**
 
 1. **Büyük haberler (%10-20) bütün piyasada haftada yaklaşık bir gelsin mi?** Öneri: evet. Gerekçe: akılda kalan anlardır ve zarar kesin sınırını öğretir. Bedeli: bir hissenin %10'dan çok oynadığı günler %1,5'ten %3,5'e çıkar (çoğu, bütün haberlerin anında işlemesinden gelir).
 2. **Yalanlama ne zaman gelsin?** Öneri: söylentiden 10 dakika - 24 saat sonra (ortanca 2 saat); gelince etki anında silinir. Gerekçe: "dakikalar" etkinin silinmesi için geçerlidir; yalanlama hep birkaç dakikada gelseydi söylentiyi yalnız o an ekranda olan görürdü.
