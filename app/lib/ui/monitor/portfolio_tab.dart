@@ -103,10 +103,8 @@ class _PortfolioTabState extends State<PortfolioTab> {
     final account = controller.account;
     final block = controller.tradeBlock(market.nowMs());
     final pending = account?.pendingFundOrders ?? const <FundOrder>[];
-    // Every resume closes trading for a moment, until the clock is checked. The
-    // list would jump if that came and went; what was shown stays instead.
-    if (block != TradeBlock.loading || account == null) _shownBlock = block;
-    final shownBlock = _shownBlock;
+    final shownBlock = _shownBlock = blockToShow(block,
+        shown: _shownBlock, hasAccount: account != null);
     String nameOf(String id) => names[id] ?? id;
     return [
       if (shownBlock != null) ...[

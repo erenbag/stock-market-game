@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/account_controller.dart';
+import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/domain/account.dart';
 import 'package:stockgame/ui/fund/fund_screen.dart';
 import 'package:stockgame/ui/monitor/fund_list.dart';
 import 'package:stockgame/ui/monitor/market_list.dart';
 import 'package:stockgame/ui/stock/price_chart.dart';
 import 'package:stockgame/ui/theme.dart';
+import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
 import '../support/trading_app.dart';
 import '../support/trading_desk.dart' show nav1, nav2, noon;
@@ -256,6 +258,68 @@ void main() {
       await tester.tap(button());
       await tester.pumpAndSettle();
       expect(find.text('Emir iptal edildi.'), findsOneWidget);
+    });
+  });
+
+  group('after a resume', () {
+    void state(AppLifecycleState s) =>
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(s);
+
+    test('nothing moves while the clock is checked', height: 640,
+        (tester, app) async {
+      await app.orderFund(amountKurus: 10000);
+      await app.openFund();
+      ScrollPosition position() => tester
+          .state<ScrollableState>(find
+              .descendant(
+                  of: find.byType(SingleChildScrollView),
+                  matching: find.byType(Scrollable))
+              .first)
+          .position;
+      final cancel = find.widgetWithText(TextButton, 'Emri iptal et');
+      await tester.drag(
+          find.byType(SingleChildScrollView), const Offset(0, -60));
+      await tester.pumpAndSettle();
+      final place = position().pixels;
+      final top = tester.getTopLeft(cancel).dy;
+      expect(place, greaterThan(20));
+
+      state(AppLifecycleState.paused);
+      await app.account.idle;
+      final gate = app.source.refreshGate = Completer<RefreshResult>();
+      state(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(app.account.tradeBlock(app.now), TradeBlock.loading);
+      expect(find.byType(ReasonBox), findsNothing);
+      expect(position().pixels, place);
+      expect(tester.getTopLeft(cancel).dy, top);
+      expect(_enabled(tester, cancel), isFalse);
+
+      gate.complete(RefreshResult.unchanged);
+      await tester.pumpAndSettle();
+      expect(app.account.tradeBlock(app.now), isNull);
+      expect(position().pixels, place);
+      expect(tester.getTopLeft(cancel).dy, top);
+      expect(_enabled(tester, cancel), isTrue);
+    });
+
+    test('a reason that was there stays until it is known again',
+        (tester, app) async {
+      await app.orderFund(amountKurus: 10000);
+      await app.openFund();
+      app.account.closeTrading(TradeBlock.dataEnded);
+      await tester.pumpAndSettle();
+      final reason = find.textContaining('İndirilen piyasa verisi bitti.');
+      expect(reason, findsOneWidget);
+      app.account.closeTrading(TradeBlock.loading);
+      await tester.pumpAndSettle();
+      expect(reason, findsOneWidget);
+      app.account.closeTrading(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReasonBox), findsNothing);
+      app.account.closeTrading(TradeBlock.loading);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReasonBox), findsNothing);
     });
   });
 

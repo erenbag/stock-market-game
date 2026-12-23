@@ -162,6 +162,15 @@ class AmountRow extends StatelessWidget {
   }
 }
 
+/// The reason that a screen shows for [block], after it has shown [shown].
+///
+/// Every resume closes trading for a moment, until the clock is checked. The
+/// screen would jump if that came and went, so once there is an account what
+/// was shown stays instead.
+TradeBlock? blockToShow(TradeBlock? block,
+        {required TradeBlock? shown, required bool hasAccount}) =>
+    block == TradeBlock.loading && hasAccount ? shown : block;
+
 /// Why the button is off, or why the last try was refused. When it is that the
 /// ledger cannot be used, [block], there is a button to try again.
 class ReasonBox extends StatelessWidget {

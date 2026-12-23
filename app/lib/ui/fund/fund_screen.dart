@@ -45,6 +45,9 @@ class _FundScreenState extends State<FundScreen> {
   Ticker? _ticker;
   ChartPeriod _period = ChartPeriod.month;
 
+  /// Why trading is closed, as shown above the waiting orders.
+  TradeBlock? _shownBlock;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -90,6 +93,8 @@ class _FundScreenState extends State<FundScreen> {
         if (order.fundId == fund.id) order,
     ];
     final block = controller.tradeBlock(now);
+    final shownBlock = _shownBlock = blockToShow(block,
+        shown: _shownBlock, hasAccount: account != null);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -141,8 +146,9 @@ class _FundScreenState extends State<FundScreen> {
                       onSelected: (p) => setState(() => _period = p),
                     ),
                     const SizedBox(height: 16),
-                    if (pending.isNotEmpty && block != null) ...[
-                      ReasonBox(tradeBlockText(l10n, block), block: block),
+                    if (pending.isNotEmpty && shownBlock != null) ...[
+                      ReasonBox(tradeBlockText(l10n, shownBlock),
+                          block: shownBlock),
                       const SizedBox(height: 8),
                     ],
                     for (final order in pending) ...[
