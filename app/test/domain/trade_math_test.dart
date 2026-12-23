@@ -171,4 +171,29 @@ void main() {
         (c) => removedCostKurus(c['cost_basis_kurus'] as int,
             c['sell_qty'] as int, c['qty'] as int));
   });
+
+  group('maxBuyQty', () {
+    const cases = <(int, int, int)>[
+      (10000000, 4210, 2372), // 2 373 cost 10 000 320
+      (4214, 4210, 1),
+      (4213, 4210, 0),
+      (0, 4210, 0),
+      (-1, 4210, 0),
+      // The commission rounds down below half a kurus, up from there.
+      (1, 1, 1),
+      (400, 1, 400),
+      (500, 1, 499),
+      (9223372036854775807, 1, 9214157878975800007),
+      (9223372036854775807, 9223372036854775807, 0),
+    ];
+    for (final (available, price, qty) in cases) {
+      test('$available at $price', () {
+        expect(maxBuyQty(available, price), qty);
+      });
+    }
+
+    test('needs a price', () {
+      expect(() => maxBuyQty(100, 0), throwsArgumentError);
+    });
+  });
 }

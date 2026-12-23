@@ -96,3 +96,21 @@ int removedCostKurus(int costBasis, int sellQty, int qty) {
   return _toInt(_halfUp(
       BigInt.from(costBasis) * BigInt.from(sellQty), BigInt.from(qty)));
 }
+
+/// The largest quantity whose value at [priceKurus] plus commission fits
+/// [availableKurus]; 0 if not even one does.
+///
+/// Throws [ArgumentError] unless [priceKurus] is positive.
+int maxBuyQty(int availableKurus, int priceKurus) {
+  _require(priceKurus > 0, 'priceKurus must be positive');
+  if (availableKurus <= 0) return 0;
+  final available = BigInt.from(availableKurus);
+  final price = BigInt.from(priceKurus);
+  final ppm = BigInt.from(GameConfig.commissionPpm);
+  // Exact for a commission that is not rounded. Rounding moves the cost by half
+  // a kurus at most, so one more may fit, never two.
+  final qty = available * _ppmScale ~/ (price * (_ppmScale + ppm));
+  final gross = (qty + BigInt.one) * price;
+  final cost = gross + _halfUp(gross * ppm, _ppmScale);
+  return _toInt(cost <= available ? qty + BigInt.one : qty);
+}

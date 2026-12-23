@@ -15,6 +15,7 @@ import 'package:stockgame/ui/widgets/stale_banner.dart';
 
 import '../support/fake_market_source.dart';
 import '../support/fixture_snapshot.dart';
+import '../support/trading_app.dart';
 
 final int _dayStart = MarketPlayback.marketDayStart(1800000000000);
 final int _t0 = _dayStart + 2 * hourMs;
@@ -74,6 +75,7 @@ Future<Env> _pump(
   final calls = <Call>[];
   await tester.pumpWidget(AppScope(
     controller: controller,
+    account: idleAccount(controller),
     child: MaterialApp(
       locale: locale,
       localizationsDelegates: const [
@@ -111,7 +113,7 @@ void main() {
     }
     expect(find.text('AL'), findsOneWidget);
     expect(find.text('SAT'), findsOneWidget);
-    expect(find.text('Alım satım yakında açılacak'), findsOneWidget);
+    expect(find.textContaining('yakında'), findsNothing);
     expect(find.byType(PriceChart), findsOneWidget);
   });
 
@@ -136,21 +138,6 @@ void main() {
     await tester.tap(find.text('1G'));
     await tester.pump();
     expect(env.calls.last.period, ChartPeriod.day);
-  });
-
-  testWidgets('BUY and SELL are disabled and have semantics labels',
-      (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-    final buttons =
-        tester.widgetList<FilledButton>(find.byType(FilledButton)).toList();
-    expect(buttons, hasLength(2));
-    for (final b in buttons) {
-      expect(b.onPressed, isNull);
-    }
-    expect(find.bySemanticsLabel('Al, yakında'), findsOneWidget);
-    expect(find.bySemanticsLabel('Sat, yakında'), findsOneWidget);
-    handle.dispose();
   });
 
   testWidgets('News button opens the coming-soon sheet', (tester) async {
@@ -193,20 +180,35 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
   });
 
-  testWidgets('AL and SAT are exposed as disabled buttons', (tester) async {
-    final h = tester.ensureSemantics();
+  testWidgets('while the account loads both sheets open and say so',
+      (tester) async {
     await _pump(tester);
-    for (final label in ['Al, yakında', 'Sat, yakında']) {
+    for (final label in ['AL', 'SAT']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
       expect(
-        tester.getSemantics(find.bySemanticsLabel(label)),
-        matchesSemantics(
-          label: label,
-          isButton: true,
-          hasEnabledState: true,
-          isEnabled: false,
-        ),
-      );
+          find.text('Doğru saat henüz alınamadı. '
+              'İnternete bağlanınca işlem açılır.'),
+          findsOneWidget);
+      expect(find.text('Fiyat ₺103,10 · Elinde — adet'), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
     }
+  });
+
+  tradingTest('SAT is off without shares and says why', (tester, app) async {
+    final h = tester.ensureSemantics();
+    await app.openStock();
+    expect(find.text('Elinde bu hisseden yok.'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Sat')),
+      isSemantics(
+          isButton: true, hasEnabledState: true, isEnabled: false),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Al')),
+      isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+    );
     h.dispose();
   });
 
@@ -218,6 +220,7 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(AppScope(
       controller: controller,
+      account: idleAccount(controller),
       child: MaterialApp(
         locale: const Locale('tr'),
         localizationsDelegates: const [

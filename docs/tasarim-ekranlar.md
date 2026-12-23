@@ -11,7 +11,7 @@ Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3
 | 2 · Monitör › Piyasa | "← Ofis", nakit; satır: ad, kod, mini çizgi, fiyat, ▲▼ % |
 | 3 · Monitör › Haber | "Haberler yakında" yer tutucusu (Faz 6) |
 | 4 · Monitör › Portföy | Toplam değer = başlangıç nakdi; "henüz hissen yok" (Faz 5) |
-| 5 · Hisse | Ad, kod · sektör, fiyat, bugünkü değişim, çizgi grafik, 1G/1H/1A/Tümü, soluk AL/SAT + "yakında", sağ üstte Haber |
+| 5 · Hisse | Ad, kod · sektör, fiyat, bugünkü değişim, çizgi grafik, 1G/1H/1A/Tümü, AL/SAT (Faz 4'te soluk + "yakında"; Faz 5'ten beri 9 ve 10. çerçeveyi açar, hisse yoksa SAT kapalıdır), sağ üstte Haber |
 | 6a · Eğitim | "Dersler yakında" |
 | 6b · Profil | Seviye, dil, "Kurgusal piyasa · yatırım tavsiyesi değildir", sürüm satırı |
 | 7 · Veri güncel değil | Piyasa + sarı bant (⚠ + son güncelleme saati), satırlar soluk |

@@ -129,13 +129,190 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stockSell => 'SELL';
 
   @override
-  String get stockBuySemantics => 'Buy, coming soon';
+  String get stockBuySemantics => 'Buy';
 
   @override
-  String get stockSellSemantics => 'Sell, coming soon';
+  String get stockSellSemantics => 'Sell';
 
   @override
-  String get stockTradeSoon => 'Trading opens soon';
+  String get stockSellNone => 'You don\'t own this stock.';
+
+  @override
+  String tradeBuyTitle(String company) {
+    return 'Buy $company';
+  }
+
+  @override
+  String tradeSellTitle(String company) {
+    return 'Sell $company';
+  }
+
+  @override
+  String tradePriceHeld(String price, String qty) {
+    return 'Price $price · You own $qty';
+  }
+
+  @override
+  String get tradeQty => 'Quantity';
+
+  @override
+  String get tradeQtyLess => 'Decrease quantity';
+
+  @override
+  String get tradeQtyMore => 'Increase quantity';
+
+  @override
+  String get tradeQtyLessHint => 'decrease by 10';
+
+  @override
+  String get tradeQtyMoreHint => 'increase by 10';
+
+  @override
+  String get tradeMax => 'Max';
+
+  @override
+  String tradeMaxSemantics(String qty) {
+    return 'Max, $qty';
+  }
+
+  @override
+  String get tradeAll => 'All';
+
+  @override
+  String tradeAllSemantics(String qty) {
+    return 'All, $qty';
+  }
+
+  @override
+  String get tradeGross => 'Amount';
+
+  @override
+  String get tradeCommission => 'Commission (0.1%)';
+
+  @override
+  String get tradeTotal => 'Total';
+
+  @override
+  String get tradeProceeds => 'You receive';
+
+  @override
+  String get tradeCashAfter => 'Cash after the trade';
+
+  @override
+  String get tradeReserved => 'Cash set aside for fund orders';
+
+  @override
+  String get tradeAvailableAfter => 'Available cash after the trade';
+
+  @override
+  String get tradeShare => 'Share of your portfolio';
+
+  @override
+  String tradeBought(String qty, String price, String total) {
+    return 'Bought $qty · price $price · total $total';
+  }
+
+  @override
+  String tradeSold(String qty, String price, String total) {
+    return 'Sold $qty · price $price · you received $total';
+  }
+
+  @override
+  String tradeNotDone(String reason) {
+    return 'The trade did not go through. $reason';
+  }
+
+  @override
+  String get concentrationTitle => 'Are you sure?';
+
+  @override
+  String concentrationBody(String qty, String share, String company) {
+    return 'If you buy $qty, $share of your portfolio will be in one stock: $company.';
+  }
+
+  @override
+  String get concentrationNote =>
+      'If this stock falls, more than half of your portfolio falls with it.';
+
+  @override
+  String get concentrationCancel => 'Cancel';
+
+  @override
+  String get concentrationConfirm => 'Buy anyway';
+
+  @override
+  String get blockLoading =>
+      'The market and your account are getting ready. Wait a few seconds.';
+
+  @override
+  String get blockClockUnsynced =>
+      'The correct time is not known yet. Trading opens when you connect to the internet.';
+
+  @override
+  String get blockStorage =>
+      'Your saved account cannot be reached. Nothing was deleted. Free up space on your phone, then close and reopen the app.';
+
+  @override
+  String get blockAppOutdated =>
+      'Your saved account belongs to a newer version of the app. Update the app to trade.';
+
+  @override
+  String get blockClockBehind =>
+      'The clock was corrected and is now behind your last activity. Trading opens by itself when the time catches up.';
+
+  @override
+  String get blockDataEnded =>
+      'The downloaded market data has run out. Trading opens again when you connect to the internet.';
+
+  @override
+  String get blockPricesMissing =>
+      'Prices are missing for a stock with a stop-loss order. Connect to the internet; trading opens when they arrive.';
+
+  @override
+  String get errorInsufficientCash =>
+      'You do not have enough available cash. Choose a smaller quantity or amount.';
+
+  @override
+  String get errorInsufficientQty =>
+      'You do not own that many. Choose a smaller quantity.';
+
+  @override
+  String get errorInvalidQty => 'Enter a number greater than zero.';
+
+  @override
+  String get errorAmountTooSmall =>
+      'This amount is too small. Enter a larger one.';
+
+  @override
+  String get errorNoPrice =>
+      'There is no price right now. Try again in a moment.';
+
+  @override
+  String get errorEventsPending =>
+      'Market events are being applied to your account. Try again in a few seconds.';
+
+  @override
+  String get errorClockBehind =>
+      'The clock is being corrected. Try again in a few seconds.';
+
+  @override
+  String get errorTriggerNotBelowPrice =>
+      'The stop-loss price must be below the current price. Enter a lower one.';
+
+  @override
+  String get errorStopExists =>
+      'This stock already has a stop-loss order. Cancel it first to place a new one.';
+
+  @override
+  String get errorAlreadyClosed =>
+      'This order is already closed. There is nothing you need to do.';
+
+  @override
+  String get errorOverflow => 'This number is too large. Enter a smaller one.';
+
+  @override
+  String get errorStorage =>
+      'The trade could not be saved. Free up space on your phone and try again.';
 
   @override
   String get stockNotFound => 'Stock not found';

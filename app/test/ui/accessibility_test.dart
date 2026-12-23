@@ -6,10 +6,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/data/market_repository.dart';
+import 'package:stockgame/account_controller.dart';
 
 import '../support/fake_market_source.dart';
 import '../support/fixture_site.dart';
 import '../support/fixture_snapshot.dart';
+import '../support/trading_app.dart';
 
 const _failed = RefreshResult.failed('offline');
 final _snap = fixtureSnapshot();
@@ -42,7 +44,7 @@ Future<MarketController> _pump(
   );
   final c = MarketController(source: source);
   addTearDown(c.dispose);
-  await tester.pumpWidget(StockGameApp(controller: c));
+  await tester.pumpWidget(StockGameApp(controller: c, account: idleAccount(c)));
   await c.start();
   await tester.pumpAndSettle();
   return c;
@@ -142,6 +144,88 @@ void main() {
         expect(tester.takeException(), isNull);
         await _guidelines(tester);
         if (!large) await expectLater(tester, meetsGuideline(textContrastGuideline));
+        h.dispose();
+      });
+    });
+
+    group('trade sheet $tag', () {
+      final scale = large ? 2.0 : 1.0;
+      Future<void> check(WidgetTester tester) async {
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) {
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+      }
+
+      tradingTest('buy, with the keyboard, and too much', height: 640,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.openStock();
+        await app.openSheet('AL');
+        await check(tester);
+        for (final label in ['Kapat', 'Adedi azalt', 'Adedi artır']) {
+          expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+        }
+        expect(find.bySemanticsLabel('En çok, 2.372 adet'), findsOneWidget);
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.enterText(find.byType(TextField), '999999999999');
+        await tester.pumpAndSettle();
+        await check(tester);
+        final button = find.byKey(const ValueKey('trade-confirm'));
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(340));
+        h.dispose();
+      });
+
+      tradingTest('sell and its result', height: 640, textScale: scale,
+          (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.buy(1000);
+        await app.openStock();
+        await app.openSheet('SAT');
+        await check(tester);
+        await tester.tap(find.byKey(const ValueKey('trade-confirm')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1 adet satıldı'), findsOneWidget);
+        await check(tester);
+        h.dispose();
+      });
+
+      tradingTest('concentration warning', height: 640, textScale: scale,
+          (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.openStock();
+        await app.openSheet('AL');
+        await tester.enterText(find.byType(TextField), '1200');
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('trade-confirm')));
+        await tester.pumpAndSettle();
+        expect(find.text('Emin misin?'), findsOneWidget);
+        await check(tester);
+        h.dispose();
+      });
+
+      for (final block in TradeBlock.values) {
+        tradingTest('closed: ${block.name}', height: 640, textScale: scale,
+            (tester, app) async {
+          final h = tester.ensureSemantics();
+          await app.openStock();
+          await app.openSheet('AL');
+          app.account.closeTrading(block);
+          await tester.pumpAndSettle();
+          await check(tester);
+          h.dispose();
+        });
+      }
+
+      tradingTest('monitor with a balance', height: 640, textScale: scale,
+          (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.buy(10);
+        await _openMonitor(tester);
+        expect(find.text('₺99.578,58'), findsOneWidget);
+        await check(tester);
         h.dispose();
       });
     });

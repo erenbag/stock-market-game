@@ -50,4 +50,26 @@ void main() {
       expect(formatBp(310, 'fr'), '3.10%');
     });
   });
+
+  test('formatShare has one decimal, rounded down', () {
+    const cases = <(int, String, String)>[
+      (0, '%0,0', '0.0%'),
+      (42, '%0,4', '0.4%'),
+      (4633, '%46,3', '46.3%'),
+      (5059, '%50,5', '50.5%'),
+      (10000, '%100,0', '100.0%'),
+    ];
+    for (final (bp, tr, en) in cases) {
+      expect(formatShare(bp, 'tr'), tr);
+      expect(formatShare(bp, 'en'), en);
+    }
+  });
+
+  test('formatQty groups the digits', () {
+    expect(formatQty(0, 'tr'), '0');
+    expect(formatQty(999, 'tr'), '999');
+    expect(formatQty(2372, 'tr'), '2.372');
+    expect(formatQty(2372, 'en'), '2,372');
+    expect(formatQty(1234567, 'tr'), '1.234.567');
+  });
 }

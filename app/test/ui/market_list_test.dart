@@ -8,12 +8,14 @@ import 'package:stockgame/domain/money.dart';
 import 'package:stockgame/l10n/app_localizations.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
+import 'package:stockgame/ui/monitor/market_list.dart';
 import 'package:stockgame/ui/stock/stock_screen.dart';
 import 'package:stockgame/ui/theme.dart';
 import 'package:stockgame/ui/widgets/change_label.dart';
 import 'package:stockgame/ui/widgets/sparkline.dart';
 
 import '../support/fake_market_source.dart';
+import '../support/trading_app.dart';
 import '../support/fixture_site.dart';
 import '../support/fixture_snapshot.dart';
 
@@ -77,6 +79,10 @@ class MonitorEnv {
   final void Function(int) setNow;
 }
 
+/// Not the header, which has a dash too while there is no account.
+Finder inList(String text) =>
+    find.descendant(of: find.byType(MarketList), matching: find.text(text));
+
 Future<MonitorEnv> pumpMonitor(
   WidgetTester tester, {
   MarketSnapshot? snapshot,
@@ -90,7 +96,10 @@ Future<MonitorEnv> pumpMonitor(
   final source = FakeSource(cached: snapshot ?? _snapshot(), deviceNowMs: () => now);
   final controller = MarketController(source: source);
   addTearDown(controller.dispose);
-  await tester.pumpWidget(StockGameApp(controller: controller, locale: locale));
+  await tester.pumpWidget(StockGameApp(
+      controller: controller,
+      account: idleAccount(controller),
+      locale: locale));
   await controller.start();
   await tester.pumpAndSettle();
   await tester
@@ -117,13 +126,13 @@ void main() {
         (tester) async {
       await pumpMonitor(tester);
       expect(find.text('%0,00'), findsOneWidget);
-      expect(find.text('—'), findsOneWidget);
+      expect(inList('—'), findsOneWidget);
     });
 
     testWidgets('colours follow the sign', (tester) async {
       await pumpMonitor(tester);
       Color colorOf(String t) =>
-          tester.widget<Text>(find.text(t)).style!.color!;
+          tester.widget<Text>(inList(t)).style!.color!;
       expect(colorOf('▲ %3,10'), AppColors.up);
       expect(colorOf('▼ %5,00'), AppColors.down);
       expect(colorOf('%0,00'), AppColors.textMuted);
@@ -153,12 +162,26 @@ void main() {
 
     testWidgets('before the first window prices are dashes', (tester) async {
       await pumpMonitor(tester, nowMs: _t0 - 5000);
-      expect(find.text('—'), findsNWidgets(4 * 2));
+      expect(inList('—'), findsNWidgets(4 * 2));
     });
 
-    testWidgets('header shows the starting cash', (tester) async {
-      await pumpMonitor(tester);
+    tradingTest('header shows the balance, also what is set aside',
+        (tester, app) async {
+      await tester.tap(find.bySemanticsLabel('Monitör'));
+      await tester.pumpAndSettle();
       expect(find.text('₺100.000,00'), findsOneWidget);
+      await app.buy(10);
+      expect(find.text('₺99.578,58'), findsOneWidget);
+      await app.account
+          .buyFund(clientOrderId: 'f', fundId: 'F1', amountKurus: 5000000);
+      await tester.pump();
+      expect(find.text('₺99.578,58'), findsOneWidget);
+    });
+
+    testWidgets('header has a dash while there is no account', (tester) async {
+      await pumpMonitor(tester);
+      expect(find.text('—'), findsNWidgets(2)); // header, change of Delta
+      expect(find.text('₺100.000,00'), findsNothing);
     });
 
     testWidgets('portfolio total shows the starting cash with the lira sign',
@@ -166,7 +189,7 @@ void main() {
       await pumpMonitor(tester);
       await tester.tap(find.text('Portföy'));
       await tester.pumpAndSettle();
-      expect(find.text('₺100.000,00'), findsNWidgets(2)); // header + total card
+      expect(find.text('₺100.000,00'), findsOneWidget);
     });
 
     testWidgets('English uses its own phrases and number format',

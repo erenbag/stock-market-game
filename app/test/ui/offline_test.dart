@@ -12,6 +12,7 @@ import 'package:stockgame/data/server_clock.dart';
 import 'package:stockgame/data/site_verifier.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
+import 'package:stockgame/ui/monitor/market_list.dart';
 import 'package:stockgame/ui/theme.dart';
 import 'package:stockgame/ui/widgets/empty_state.dart';
 import 'package:stockgame/ui/widgets/stale_banner.dart';
@@ -19,6 +20,7 @@ import 'package:stockgame/ui/widgets/stale_banner.dart';
 import '../support/fake_market_source.dart';
 import '../support/fixture_site.dart';
 import '../support/fixture_snapshot.dart';
+import '../support/trading_app.dart';
 
 final MarketSnapshot _snap = fixtureSnapshot();
 final int _end = _snap.manifest.windows.last.endMs; // 2027-01-02T00:00Z
@@ -35,7 +37,7 @@ Future<void> _openMonitor(WidgetTester tester) async {
 Future<void> _pumpApp(WidgetTester tester, MarketController c) async {
   await tester.binding.setSurfaceSize(const Size(360, 800));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  await tester.pumpWidget(StockGameApp(controller: c));
+  await tester.pumpWidget(StockGameApp(controller: c, account: idleAccount(c)));
 }
 
 void main() {
@@ -76,7 +78,8 @@ void main() {
       final first = _snap.universe.companies.first;
       expect(find.byKey(ValueKey('row-${first.id}')), findsOneWidget);
       // Last prices are still shown (no dash), at 0.7 opacity.
-      expect(find.text('—'), findsNothing);
+      expect(find.descendant(of: find.byType(MarketList), matching: find.text('—')),
+          findsNothing);
       final opacity = tester.widget<Opacity>(find.ancestor(
           of: find.byKey(ValueKey('row-${first.id}')),
           matching: find.byType(Opacity)));

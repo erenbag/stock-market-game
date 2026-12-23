@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
-import '../../config/game_config.g.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
@@ -52,7 +51,6 @@ class _MonitorScreenState extends State<MonitorScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final locale = Localizations.localeOf(context).toLanguageTag();
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -70,18 +68,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                           style: const TextStyle(color: AppColors.accent)),
                     ),
                     // Wraps under large text instead of overflowing.
-                    Expanded(
-                      child: Wrap(
-                        alignment: WrapAlignment.end,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        children: [
-                          Text(l10n.monitorCash, style: AppText.caption),
-                          Text(l10n.moneyTl(formatKurus(GameConfig.startingCashKurus, locale)),
-                              style: AppText.cash),
-                        ],
-                      ),
-                    ),
+                    const Expanded(child: _Cash()),
                     const SizedBox(width: 8),
                   ],
                 ),
@@ -124,6 +111,29 @@ class _MonitorScreenState extends State<MonitorScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The balance, cash reserved for fund orders included; a dash until the
+/// account has been read. On its own so that a trade rebuilds only this.
+class _Cash extends StatelessWidget {
+  const _Cash();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final cash = AppScope.accountOf(context).account?.cashKurus;
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text(l10n.monitorCash, style: AppText.caption),
+        Text(cash == null ? '—' : l10n.moneyTl(formatKurus(cash, locale)),
+            style: AppText.cash),
+      ],
     );
   }
 }

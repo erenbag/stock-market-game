@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_scope.dart';
 import '../../data/market_snapshot.dart';
 import '../../data/schema.dart';
+import '../../domain/account.dart';
 import '../../domain/chart_series.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme.dart';
+import '../trade/trade_sheet.dart';
 import '../widgets/change_label.dart';
 import '../widgets/stale_banner.dart';
 import '../../market_controller.dart';
@@ -17,8 +19,8 @@ import 'price_chart.dart';
 typedef SeriesBuilder = List<Candle> Function(
     MarketSnapshot, String, ChartPeriod, int nowMs);
 
-/// Stock detail: price, change, line chart and the (still passive) buy/sell
-/// buttons. The company id arrives as the route argument.
+/// Stock detail: price, change, line chart and the buttons that open the
+/// buy/sell sheet. The company id arrives as the route argument.
 class StockScreen extends StatefulWidget {
   const StockScreen({
     super.key,
@@ -152,7 +154,7 @@ class _StockScreenState extends State<StockScreen> {
                         const SizedBox(height: 12),
                         _periodSelector(l10n),
                         const SizedBox(height: 24),
-                        _tradeButtons(l10n),
+                        _tradeButtons(l10n, company),
                       ],
                     ),
                   ),
@@ -226,42 +228,44 @@ class _StockScreenState extends State<StockScreen> {
         ],
       );
 
-  Widget _tradeButtons(AppLocalizations l10n) => Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                  child: _tradeButton(
-                      l10n.stockBuy, l10n.stockBuySemantics, AppColors.up)),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: _tradeButton(
-                      l10n.stockSell, l10n.stockSellSemantics, AppColors.down)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(l10n.stockTradeSoon, style: AppText.caption),
-        ],
-      );
-
-  Widget _tradeButton(String label, String semantics, Color color) => Semantics(
-        button: true,
-        enabled: false,
-        label: semantics,
-        excludeSemantics: true,
-        child: Opacity(
-          opacity: 0.35,
-          child: FilledButton(
-            onPressed: null,
-            style: FilledButton.styleFrom(
-              disabledBackgroundColor: color,
-              disabledForegroundColor: AppColors.onWarning,
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: Text(label,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
+  /// Both open the sheet even while trading is closed: it says why. There is
+  /// nothing to sell once the account is known to hold no shares.
+  Widget _tradeButtons(AppLocalizations l10n, Company company) {
+    final account = AppScope.accountOf(context).account;
+    final canSell = account == null || account.position(company.id) != null;
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+                child: _tradeButton(l10n.stockBuy, l10n.stockBuySemantics,
+                    company, TradeSide.buy)),
+            const SizedBox(width: 12),
+            Expanded(
+                child: _tradeButton(l10n.stockSell, l10n.stockSellSemantics,
+                    company, TradeSide.sell,
+                    enabled: canSell)),
+          ],
         ),
+        if (!canSell) ...[
+          const SizedBox(height: 8),
+          Text(l10n.stockSellNone, style: AppText.caption),
+        ],
+      ],
+    );
+  }
+
+  Widget _tradeButton(
+          String label, String semantics, Company company, TradeSide side,
+          {bool enabled = true}) =>
+      FilledButton(
+        onPressed: enabled
+            ? () => showTradeSheet(context,
+                company: company, side: side, ticker: _ticker!)
+            : null,
+        style: tradeButtonStyle(side),
+        child: Text(label,
+            style: tradeButtonText, semanticsLabel: semantics),
       );
 
   // No snapshot yet (first download running or failed): neutral body.

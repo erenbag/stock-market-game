@@ -16,7 +16,10 @@ Hazırlık: Ayarlar > Erişilebilirlik > TalkBack açık; Ayarlar > Ekran > Yaz�
 | Hisse | Değişim "yükseliş %x" / "düşüş %x" diye okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Hisse | Grafik "Fiyat grafiği, 1G" diye okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Hisse | Dönem düğmeleri seçili durumu söyler | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
-| Hisse | AL ve SAT "Al, yakında" / "Sat, yakında" diye, devre dışı olarak okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Hisse | AL ve SAT "Al" / "Sat" diye okunur; hisse yoksa SAT devre dışı ve altında nedeni okunur | | Faz 5, cihazda denenecek |
+| AL / SAT penceresi | Odak sırası: başlık, kapat, fiyat ve eldeki adet, azalt, adet, artır, En çok / Tümü, tutarlar, düğme | | Faz 5, cihazda denenecek |
+| AL / SAT penceresi | Kapanma ya da ret nedeni çıkınca kendiliğinden okunur; sonuç mesajı okunur | | Faz 5, cihazda denenecek |
+| AL / SAT penceresi | "Emin misin?" penceresi okunur; Vazgeç ve Yine de al çalışır | | Faz 5, cihazda denenecek |
 | Eğitim | "Dersler yakında" ve açıklama okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Profil | Seviye, Dil, Veri ve sürüm satırı sırayla okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Bayat bant | "Veri güncel değil · son güncelleme SS:DD" okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
