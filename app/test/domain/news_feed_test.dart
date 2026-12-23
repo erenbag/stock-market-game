@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
@@ -54,9 +56,10 @@ EarningsRecord _earnings(int timeMs, int netIncome,
         netIncomeKurus: netIncome,
         bookValuePerShareKurus: 2400);
 
-DividendRecord _dividend(int announceMs, int exMs, {int amount = 85}) =>
+DividendRecord _dividend(int announceMs, int exMs,
+        {int amount = 85, String company = 'BLKS'}) =>
     DividendRecord(
-        companyId: 'BLKS',
+        companyId: company,
         announceMs: announceMs,
         exMs: exMs,
         amountPerShareKurus: amount);
@@ -184,6 +187,35 @@ void main() {
       expect([for (final f in feed) f.about], [null, null, null, null]);
     });
 
+    test('of two for one rumour the later one counts, in any file order', () {
+      final rumor = _news('r', _now - 9, 'rumor');
+      final confirmed =
+          _news('z', _now - 5, 'rumor_confirmed', followUpOf: 'r');
+      final denied = _news('b', _now - 4, 'rumor_denied', followUpOf: 'r');
+      // At the time of [denied], with a greater id.
+      final last = _news('c', _now - 4, 'rumor_confirmed', followUpOf: 'r');
+      FeedKind? outcome(List<NewsItem> news) =>
+          newsFeed(_market(news: news), _now).last.outcome;
+      expect(outcome([rumor, confirmed, denied]), FeedKind.rumorDenied);
+      expect(outcome([denied, confirmed, rumor]), FeedKind.rumorDenied);
+      expect(outcome([rumor, denied, last]), FeedKind.rumorConfirmed);
+      expect(outcome([last, denied, rumor]), FeedKind.rumorConfirmed);
+    });
+
+    test('are linked in the list of one company', () {
+      final s = _market(news: [
+        _news('r', _now - 2, 'rumor'),
+        _news('f', _now - 1, 'rumor_denied', followUpOf: 'r'),
+        _news('gr', _now - 2, 'rumor', company: 'GNSK'),
+        _news('gf', _now - 1, 'rumor_confirmed',
+            company: 'GNSK', followUpOf: 'gr'),
+      ]);
+      final feed = newsFeed(s, _now, companyId: 'BLKS');
+      expect(_ids(feed), ['f', 'r']);
+      expect(feed[0].about, same(feed[1]));
+      expect(feed[1].outcome, FeedKind.rumorDenied);
+    });
+
     test('a link between other kinds is ignored', () {
       final s = _market(news: [
         _news('a', _now - 4, 'fundamental'),
@@ -208,6 +240,80 @@ void main() {
     expect(_ids(newsFeed(s, _now)), ['c', 'a', 'b']);
   });
 
+  group('a repeated id', () {
+    test('is listed once, the earliest row', () {
+      final first = _news('f', _now - 5, 'rumor_confirmed');
+      final second = _news('f', _now - 4, 'rumor_denied');
+      for (final news in [
+        [first, second],
+        [second, first],
+      ]) {
+        final item = newsFeed(_market(news: news), _now).single;
+        expect(item.timeMs, 999999999995);
+        expect(item.kind, FeedKind.rumorConfirmed);
+      }
+    });
+
+    test('of another kind is not shown as the rumour', () {
+      final rumor = _news('x', _now - 4, 'rumor');
+      final other = _news('x', _now - 5, 'fundamental');
+      for (final news in [
+        [rumor, other],
+        [other, rumor],
+      ]) {
+        final item = newsFeed(_market(news: news), _now).single;
+        expect(item.kind, FeedKind.fundamental);
+        expect(item.timeMs, 999999999995);
+      }
+    });
+
+    test('that is not out yet or too old does not hide the listed row', () {
+      final s = _market(news: [
+        _news('a', _now + 1, 'fundamental'),
+        _news('a', _now - 1, 'major'),
+        _news('b', 999395199999, 'fundamental'),
+        _news('b', _now - 2, 'major'),
+      ]);
+      expect([for (final f in newsFeed(s, _now)) f.timeMs],
+          [999999999999, 999999999998]);
+    });
+  });
+
+  test('the file order does not matter', () {
+    final news = [
+      _news('a', _now - 1, 'fundamental'),
+      _news('b', _now - 1, 'major'),
+      _news('c', _now - 1, 'rumor_denied', followUpOf: 'e'),
+      _news('d', _now - 2, 'rumor_confirmed', followUpOf: 'e'),
+      _news('e', _now - 3, 'rumor'),
+      _news('d', _now - 4, 'fundamental'),
+      _news('f', _now - 5, 'sector', company: null, sector: 'tech'),
+    ];
+    final earnings = [_earnings(_now - 6, 120), _earnings(_now - 7, 100)];
+    final dividends = [
+      _dividend(_now - 8, 1000172800000),
+      _dividend(_now - 8, 1000172800000, company: 'GNSK'),
+    ];
+    for (var seed = 0; seed < 50; seed++) {
+      final r = Random(seed);
+      final feed = newsFeed(
+          _market(
+              news: [...news]..shuffle(r),
+              earnings: [...earnings]..shuffle(r),
+              dividends: [...dividends]..shuffle(r)),
+          _now);
+      expect(_ids(feed), [
+        'a', 'b', 'c', 'e', 'd', 'f', //
+        'earnings-999999999994-BLKS', 'earnings-999999999993-BLKS',
+        'dividend-1000172800000-BLKS', 'dividend-1000172800000-GNSK',
+      ], reason: 'seed $seed');
+      expect(feed[2].about, same(feed[3]));
+      expect(feed[3].outcome, FeedKind.rumorDenied);
+      expect(feed[4].kind, FeedKind.fundamental);
+      expect(feed[6].previousNetIncomeKurus, 100);
+    }
+  });
+
   test('every row has its own id', () {
     final s = _market(earnings: [
       _earnings(_now, 100),
@@ -230,15 +336,19 @@ void main() {
     ], earnings: [
       _earnings(_now - 6, 100),
       _earnings(_now - 6, 200, company: 'GNSK'),
+    ], dividends: [
+      _dividend(_now - 7, 1000172800000),
+      _dividend(_now - 7, 1000172800000, company: 'GNSK', amount: 90),
     ]);
     final feed = newsFeed(s, _now, companyId: 'BLKS');
     expect([for (final f in feed) f.timeMs],
-        [999999999999, 999999999997, 999999999994]);
+        [999999999999, 999999999997, 999999999994, 999999999993]);
     expect(feed[0].id, 'blks');
     expect(feed[1].kind, FeedKind.sector);
     expect(feed[1].sectorId, 'tech');
     expect(feed[2].netIncomeKurus, 100);
-    expect(newsFeed(s, _now), hasLength(7));
+    expect(feed[3].amountPerShareKurus, 85);
+    expect(newsFeed(s, _now), hasLength(9));
   });
 
   test('a company the universe does not know has only its own news', () {

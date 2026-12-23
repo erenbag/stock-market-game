@@ -91,14 +91,17 @@ List<FeedItem> newsFeed(MarketSnapshot s, int nowMs, {String? companyId}) {
           company == companyId ||
           (company == null && sector != null && sector == sectorId));
 
+  final ids = <String>{};
   final news = [
-    for (final n in s.news)
+    for (final n in [...s.news]..sort(_oldestFirst))
       if (listed(n.timeMs, n.companyId, n.sectorId,
           keepMs: _kindOf(n) == FeedKind.longTerm ? _keepLongTermMs : _keepMs))
-        n,
+        // Of rows with the same id the oldest one stays.
+        if (ids.add(n.id)) n,
   ];
   // From here on only listed news is looked at, so no link can lead to an item
   // that is not out yet.
+  // Two follow-ups of one rumour: the later one replaces the earlier.
   final outcomes = {
     for (final n in news)
       if (_isFollowUp(n)) n.followUpOf: _kindOf(n),
@@ -111,8 +114,10 @@ List<FeedItem> newsFeed(MarketSnapshot s, int nowMs, {String? companyId}) {
 
   return [
     for (final n in news)
-      rumors[n.id] ??
-          _newsItem(n, about: _isFollowUp(n) ? rumors[n.followUpOf] : null),
+      if (_kindOf(n) == FeedKind.rumor)
+        rumors[n.id]!
+      else
+        _newsItem(n, about: _isFollowUp(n) ? rumors[n.followUpOf] : null),
     for (final e in s.corporate.earnings)
       if (listed(e.timeMs, e.companyId, null))
         FeedItem(
@@ -144,6 +149,14 @@ List<FeedItem> newsFeed(MarketSnapshot s, int nowMs, {String? companyId}) {
 /// Whether [feed] has something that came out after [seenMs].
 bool hasUnread(List<FeedItem> feed, {required int seenMs}) =>
     feed.any((f) => f.timeMs > seenMs);
+
+/// By time, then id. The kind only decides between rows that share both.
+int _oldestFirst(NewsItem a, NewsItem b) {
+  var c = a.timeMs.compareTo(b.timeMs);
+  if (c == 0) c = a.id.compareTo(b.id);
+  if (c == 0) c = a.kind.compareTo(b.kind);
+  return c;
+}
 
 FeedItem _newsItem(NewsItem n, {FeedItem? about, FeedKind? outcome}) =>
     FeedItem(
