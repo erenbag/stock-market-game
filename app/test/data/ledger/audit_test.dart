@@ -141,7 +141,7 @@ INSERT INTO positions VALUES ('C2', 'stock', 1, 1001)''');
   group('A-8', () {
     test('paid dividend without a ledger row', () async {
       await finds(['A-8'],
-          "INSERT INTO dividend_payouts VALUES (3, 'C2', 6000, 'paid', 1, 5, 5)");
+          "INSERT INTO dividend_payouts VALUES (3, 'C1', 6000, 'paid', 6, 5, 30)");
     });
     test('dividend row with another amount than its payout',
         () => finds(['A-8'], shiftAmount(6)));
@@ -158,6 +158,25 @@ INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, rever
         () => finds(['A-8'], reversal(6, -249, 9963793)));
     test('reversal of a row that is not a dividend',
         () => finds(['A-8'], reversal(8, 16, 9964058)));
+    group('payout for a quantity that was not held before the ex time:', () {
+      test('one share too many', () => finds(['A-8'], '''
+DROP TRIGGER dividend_payouts_no_update;
+UPDATE dividend_payouts SET qty_held = 11 WHERE id = 2'''));
+      // Trade 1 bought at 2000 and trade 3 sold 4 of 10 at 5000.
+      for (final (exMs, qty, codes) in [
+        (2000, 10, ['A-8']), // bought at the ex time: too late
+        (2000, 0, <String>[]),
+        (2001, 10, <String>[]),
+        (5000, 10, <String>[]), // sold at the ex time: still entitled
+        (5000, 6, ['A-8']),
+        (5001, 6, <String>[]),
+      ]) {
+        test('$qty shares at $exMs', () => finds(codes, '''
+INSERT INTO dividend_payouts VALUES (3, 'C1', $exMs, 'skipped', $qty, 0, 0)'''));
+      }
+      test('a company that was never held', () => finds(['A-8'], '''
+INSERT INTO dividend_payouts VALUES (3, 'C2', 6000, 'skipped', 1, 0, 0)'''));
+    });
     test('triggered stop order without a trade', () async {
       await finds(['A-8'],
           "UPDATE stop_orders SET status = 'triggered', closed_ms = 6000 WHERE id = 2");
@@ -196,9 +215,9 @@ UPDATE fund_orders SET $change WHERE id = 1''');
   test('A-9 market time went backwards', () async {
     await finds(['A-9'], '''
 DROP TRIGGER cash_ledger_monotonic;
-INSERT INTO dividend_payouts VALUES (3, 'C2', 4999, 'paid', 1, 5, 5);
+INSERT INTO dividend_payouts VALUES (3, 'C1', 4999, 'paid', 10, 1, 10);
 INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, dividend_id)
-  VALUES (4999, 'dividend', 5, 9964047, 3)''');
+  VALUES (4999, 'dividend', 10, 9964052, 3)''');
   });
 
   group('A-10', () {
@@ -215,6 +234,14 @@ INSERT INTO cash_ledger (time_ms, kind, amount_kurus, balance_after_kurus, divid
       await finds(['A-11'], '''
 DROP TRIGGER market_cursor_monotonic;
 UPDATE market_cursor SET applied_ms = 4999''');
+    });
+    test('cursor behind a skipped payout', () async {
+      await finds(['A-11'],
+          "INSERT INTO dividend_payouts VALUES (3, 'C1', 6001, 'skipped', 6, 0, 0)");
+    });
+    test('cursor at a skipped payout', () async {
+      await finds([],
+          "INSERT INTO dividend_payouts VALUES (3, 'C1', 6000, 'skipped', 6, 0, 0)");
     });
     test('no cursor', () async {
       await finds(['A-11'], '''

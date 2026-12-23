@@ -81,7 +81,11 @@ SELECT 'payout_match', p.id FROM cash_ledger l JOIN dividend_payouts p ON p.id =
 WHERE l.amount_kurus <> p.amount_kurus OR l.time_ms <> p.ex_ms
 UNION ALL
 SELECT 'reversal_match', l.id FROM cash_ledger l JOIN cash_ledger r ON r.id = l.reverses_id
-WHERE r.kind <> 'dividend' OR l.amount_kurus <> -r.amount_kurus''',
+WHERE r.kind <> 'dividend' OR l.amount_kurus <> -r.amount_kurus
+UNION ALL
+SELECT 'payout_qty', p.id FROM dividend_payouts p
+WHERE p.qty_held <> (SELECT COALESCE(SUM(CASE t.side WHEN 'buy' THEN t.qty ELSE -t.qty END), 0)
+                     FROM trades t WHERE t.instrument_id = p.company_id AND t.time_ms < p.ex_ms)''',
   // Time order.
   'A-9': '''
 SELECT id FROM (SELECT id, time_ms, LAG(time_ms) OVER (ORDER BY id) AS prev FROM cash_ledger)
@@ -93,10 +97,11 @@ SELECT 1 WHERE (SELECT COUNT(*) FROM meta) <> 1
    OR (SELECT COUNT(*) FROM cash_ledger WHERE kind = 'initial') <> 1
    OR (SELECT amount_kurus FROM cash_ledger WHERE kind = 'initial')
       IS NOT (SELECT starting_cash_kurus FROM meta)''',
-  // The cursor exists and is not behind the ledger.
+  // The cursor exists and is not behind the ledger or a payout.
   'A-11': '''
 SELECT 1 WHERE (SELECT COUNT(*) FROM market_cursor) <> 1
-   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(time_ms) FROM cash_ledger)''',
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(time_ms) FROM cash_ledger)
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(ex_ms) FROM dividend_payouts)''',
   // Pending fund orders are covered by cash and by held units.
   'A-12': '''
 SELECT 'cash' WHERE

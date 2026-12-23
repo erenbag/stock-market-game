@@ -308,10 +308,10 @@ Her değişmezin bir denetimi (A-n) vardır: A-1…A-12 SQL sorgusu, A-13 Dart't
 | I-5 | Her işlemin tam bir `buy`/`sell` satırı ve komisyon > 0 ise tam bir `commission` satırı vardır; tutarları ve zamanları işlemden gelir | `one_row_per_trade_kind`, `cash_ledger_matches_trade` | A-5 |
 | I-6 | Defter, işlemler ve temettü kayıtları silinmez, değişmez | `*_no_update`, `*_no_delete` | A-6 |
 | I-7 | Bir emir tek kez uygulanır | `trades.client_order_id UNIQUE` | A-7 |
-| I-8 | Ödenen temettünün tam bir defter satırı vardır (tutarı ödemenin tutarı, zamanı `ex_ms`), atlananın yoktur; ters kayıt yalnız temettü satırını ve tam tutarıyla çevirir; tetiklenen zarar kesin ve gerçekleşen (`filled`) fon emrinin tam bir işlemi vardır, diğer durumdakilerin yoktur; işlem emriyle uyuşur ve `closed_ms` = işlemin `time_ms`'i | `UNIQUE(company_id, ex_ms)`, `dividend_id UNIQUE`, `stop_order_id UNIQUE`, `fund_order_id UNIQUE`, `cash_ledger_matches_dividend`, `cash_ledger_reversal`, `trades_match_fund_order`, `trades_match_stop_order` | A-8 |
+| I-8 | Ödenen temettünün tam bir defter satırı vardır (tutarı ödemenin tutarı, zamanı `ex_ms`), atlananın yoktur; `qty_held`, ex anından önceki işlemlerin (`time_ms < ex_ms`) net adedidir; ters kayıt yalnız temettü satırını ve tam tutarıyla çevirir; tetiklenen zarar kesin ve gerçekleşen (`filled`) fon emrinin tam bir işlemi vardır, diğer durumdakilerin yoktur; işlem emriyle uyuşur ve `closed_ms` = işlemin `time_ms`'i | `UNIQUE(company_id, ex_ms)`, `dividend_id UNIQUE`, `stop_order_id UNIQUE`, `fund_order_id UNIQUE`, `cash_ledger_matches_dividend`, `cash_ledger_reversal`, `trades_match_fund_order`, `trades_match_stop_order` | A-8 |
 | I-9 | Defterde piyasa zamanı geri gitmez | `cash_ledger_monotonic` | A-9 |
 | I-10 | İlk satır tek `initial` satırıdır ve `meta.starting_cash_kurus`'a eşittir | `one_initial` + ilk açılış işlemi (§6) | A-10 |
-| I-11 | İmleç vardır, geri gitmez ve hiçbir defter satırı imleçten ileride değildir | `market_cursor_monotonic`, `market_cursor_no_delete` | A-11 |
+| I-11 | İmleç vardır, geri gitmez ve hiçbir defter satırı ya da temettü kaydı (`skipped` dahil) imleçten ileride değildir | `market_cursor_monotonic`, `market_cursor_no_delete` | A-11 |
 | I-12 | Bloke nakit bakiyeyi, bekleyen satış payı pozisyonu aşmaz | §6 denetimleri | A-12 |
 | I-13 | `positions` satırları (adet, maliyet, tür) işlemlerden yeniden hesaplananla aynıdır | §6 adım 5 | A-13 |
 
@@ -384,7 +384,11 @@ SELECT 'payout_match', p.id FROM cash_ledger l JOIN dividend_payouts p ON p.id =
 WHERE l.amount_kurus <> p.amount_kurus OR l.time_ms <> p.ex_ms
 UNION ALL
 SELECT 'reversal_match', l.id FROM cash_ledger l JOIN cash_ledger r ON r.id = l.reverses_id
-WHERE r.kind <> 'dividend' OR l.amount_kurus <> -r.amount_kurus;
+WHERE r.kind <> 'dividend' OR l.amount_kurus <> -r.amount_kurus
+UNION ALL
+SELECT 'payout_qty', p.id FROM dividend_payouts p
+WHERE p.qty_held <> (SELECT COALESCE(SUM(CASE t.side WHEN 'buy' THEN t.qty ELSE -t.qty END), 0)
+                     FROM trades t WHERE t.instrument_id = p.company_id AND t.time_ms < p.ex_ms);
 -- A-9 time order
 SELECT id FROM (SELECT id, time_ms, LAG(time_ms) OVER (ORDER BY id) AS prev FROM cash_ledger)
 WHERE time_ms < prev;
@@ -394,9 +398,10 @@ SELECT 1 WHERE (SELECT COUNT(*) FROM meta) <> 1
    OR (SELECT COUNT(*) FROM cash_ledger WHERE kind = 'initial') <> 1
    OR (SELECT amount_kurus FROM cash_ledger WHERE kind = 'initial')
       IS NOT (SELECT starting_cash_kurus FROM meta);
--- A-11 the cursor exists and is not behind the ledger
+-- A-11 the cursor exists and is not behind the ledger or a payout (skipped ones included)
 SELECT 1 WHERE (SELECT COUNT(*) FROM market_cursor) <> 1
-   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(time_ms) FROM cash_ledger);
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(time_ms) FROM cash_ledger)
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(ex_ms) FROM dividend_payouts);
 -- A-12 pending fund orders are covered by cash and by held units
 SELECT 'cash' WHERE
   (SELECT COALESCE(SUM(amount_kurus + (amount_kurus * :commission_ppm + 500000) / 1000000), 0)

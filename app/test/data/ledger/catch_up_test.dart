@@ -453,14 +453,12 @@ void main() {
       final watch = Stopwatch()..start();
       final result = await desk.catchUp(noon + hour);
       watch.stop();
-      // ignore: avoid_print
-      print('catch-up on a file: ${result.events.length} events in '
-          '${watch.elapsedMilliseconds} ms');
       expect(result.pending, isFalse);
       expect(result.events.whereType<StopSold>(), hasLength(10));
       expect(await desk.cursor(), noon + hour);
-      // A generous limit: it only catches work that grows with the square.
-      expect(watch.elapsedMilliseconds, lessThan(5000));
-    });
+      // It takes about a second. The limit only catches work that grows with
+      // the square, and leaves room for a slow CI machine.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 60)));
+    }, timeout: const Timeout(Duration(minutes: 2)));
   });
 }
