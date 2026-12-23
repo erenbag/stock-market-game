@@ -1,0 +1,25 @@
+{
+  "id": "fon-ve-risk",
+  "title": "Fon ve risk değeri",
+  "popup": "Fonun risk değeri, fiyatının ne kadar inip çıkabileceğini 1 ile 7 arasında gösterir.",
+  "body": [
+    "Fon, birçok kişinin parasının birlikte yönetildiği bir sepettir. Fon alınca bu sepetten pay alırsın. Oyunda fon fiyatı günde bir kez yenilenir.",
+    "Her fonun 1 ile 7 arasında bir risk değeri vardır. 1 en sakin, 7 en oynak demektir. Değer büyüdükçe fiyat daha çok inip çıkabilir. Yüksek risk daha çok kazanç sözü vermez. Kayıp da daha büyük olabilir.",
+    "Kumbara bir para piyasası fonudur. Böyle fonlar parayı kısa süreliğine borç vererek değerlendirir, fiyatları sakin ilerler. Denge bir karma fondur. Karma fon, farklı türden yatırımları bir arada tutar.",
+    "Sektör, benzer iş yapan şirketlerin grubudur. Sektör fonu yalnız bir sektörün hisselerini izler, bu yüzden daha oynaktır. Sektör fonları 2. seviyede açılır."
+  ],
+  "example": {
+    "text": "Kumbara 1/7, Denge 3/7, Gıda Sektör Fonu 4/7, Teknoloji Sektör Fonu 6/7. Teknoloji şirketleri için kötü bir haftada Teknoloji fonu belirgin biçimde düşebilir. Kumbara'nın fiyatı ise neredeyse hiç oynamaz. İyi bir haftada da en çok Teknoloji fonu yükselebilir."
+  },
+  "task": {
+    "question": "Kumbara'nın riski 1/7, Denge'nin 3/7, Enerji Sektör Fonu'nun 6/7. Hangisinin fiyatının en çok inip çıkması beklenir?",
+    "options": ["Kumbara", "Denge", "Enerji Sektör Fonu"],
+    "answer": 2,
+    "why": [
+      "1 en iyi not değil, en düşük risk demektir. Kumbara bu üç fonun en sakinidir.",
+      "3, 1'den büyük ama 6'dan küçüktür. Denge, Kumbara'dan oynak, Enerji fonundan sakindir.",
+      "Risk değeri en büyük olan 6/7'dir. Fiyatı iki yöne de en çok oynayabilecek fon budur."
+    ]
+  },
+  "real_life": "Oyundaki Kumbara hiç düşmez. Gerçekte para piyasası fonu da değer kaybedebilir. Gerçek fonlar yönetim ücreti de alır. Bu ücret fonun içinden kesilir, yani fonun fiyatına yansır."
+}

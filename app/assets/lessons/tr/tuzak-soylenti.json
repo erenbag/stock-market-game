@@ -1,0 +1,24 @@
+{
+  "id": "tuzak-soylenti",
+  "title": "Tuzak: Söylenti",
+  "popup": "Söylenti, doğru olup olmadığı henüz bilinmeyen haberdir.",
+  "body": [
+    "Söylenti çıkınca fiyat hemen oynar, ama haberin doğru olup olmadığı belli değildir. Oyunda sonuç en geç bir gün içinde gelir. Söylenti ya doğrulanır, yani doğru çıkar, ya da yalanlanır, yani yanlış çıkar.",
+    "Oyunda 10 söylentinin yaklaşık 7'si doğrulanır, 3'ü yalanlanır. Bu, söylentiyle alan kazanır demek değildir. Çünkü sen söylentiyi gördüğünde fiyat bu olasılığı zaten içerir.",
+    "İyi bir söylenti doğrulanınca fiyat biraz daha artar. Yalanlanınca söylentinin getirdiği artış bir anda silinir. Yani sık gelen kazanç küçük, seyrek gelen kayıp büyüktür. Tuzak buradadır. Kötü söylentide yönler tersine döner: fiyat önce düşer, yalanlanınca geri çıkar."
+  ],
+  "example": {
+    "text": "100,00 TL'lik hisse iyi bir söylentiyle 107,00 TL olur. Doğrulanırsa 110,00 TL'ye çıkar: 107,00 TL'den alan 3 TL kazanır. Yalanlanırsa 100,00 TL'ye döner: 107,00 TL'den alan 7 TL kaybeder."
+  },
+  "task": {
+    "question": "Örnekteki gibi 10 söylentide 107,00 TL'den 1'er hisse aldın, sonuç gelince sattın. 7'si doğrulandı, 3'ü yalanlandı. Toplamda ne olur?",
+    "options": ["Kazanç kaybı ancak karşılar, komisyon cebinden çıkar", "12 TL eksi komisyon kazanırsın", "21 TL eksi komisyon kazanırsın"],
+    "answer": 0,
+    "why": [
+      "Kazanç 7 × 3 = 21 TL, kayıp 3 × 7 = 21 TL. Fark 0 TL. Her alımda ve satımda komisyon da ödediğin için sonunda paran azalır.",
+      "Kazanç ve kayıp aynı boyda olsaydı 7 × 3 − 3 × 3 = 12 TL olurdu. Ama yalanlanan söylentide kayıp 3 TL değil, 7 TL'dir.",
+      "21 TL yalnız doğrulanan 7 söylentinin kazancıdır: 7 × 3. Yalanlanan 3 söylentide 3 × 7 = 21 TL kaybettin."
+    ]
+  },
+  "real_life": "Yalan haber yayarak fiyatı oynatmak gerçekte suçtur. Gerçek bir söylentinin sonucu hiç açıklanmayabilir. Haberden önceki küçük bir hareket de kesin işaret değildir, rastlantı olabilir."
+}

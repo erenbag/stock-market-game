@@ -1,0 +1,25 @@
+{
+  "id": "pd-dd",
+  "title": "PD/DD oranı",
+  "popup": "PD/DD, hissenin fiyatını şirketin defterlerinde yazan değerle karşılaştırır.",
+  "body": [
+    "Bir şirketin parası, binaları ve makineleri gibi varlıkları vardır. Borçları da vardır. Varlıklardan borçları çıkarınca kalan tutara defter değeri denir.",
+    "Piyasa değeri, şirketin borsadaki toplam değeridir: hisse fiyatı × hisse sayısı. PD/DD, “piyasa değeri / defter değeri” demektir. Tek hisse için de aynı sonuç çıkar: hisse fiyatını hisse başına defter değerine bölersin.",
+    "Oran 1 ise fiyat defter değerine eşittir. 1'den büyükse fiyat onun üstünde, 1'den küçükse altındadır. Oyunda defter değeri son bilançodan, yani şirketin haftalık raporundan gelir.",
+    "Düşük PD/DD tek başına “ucuz”, yüksek PD/DD tek başına “pahalı” demek değildir. Oran, şirketin işleri kötü gittiği için de düşük olabilir. Marka ve bilgi gibi değerler ise deftere çoğu zaman tam yazılmaz."
+  ],
+  "example": {
+    "text": "Nabız Medikal hissesi 40,00 TL. Hisse başına defter değeri 24,00 TL. PD/DD = 40,00 ÷ 24,00 = 1,67. Yani fiyat, defter değerinin yaklaşık 1,67 katı."
+  },
+  "task": {
+    "question": "Bir hissenin fiyatı 30,00 TL, hisse başına defter değeri 20,00 TL. PD/DD kaçtır?",
+    "options": ["1,5", "0,67", "10"],
+    "answer": 0,
+    "why": [
+      "30,00 ÷ 20,00 = 1,5. Fiyat, defter değerinin bir buçuk katıdır.",
+      "Bölmeyi ters yapmışsın: 20 ÷ 30 yaklaşık 0,67 eder. PD/DD'de fiyat üstte, defter değeri alttadır.",
+      "30'dan 20'yi çıkarmışsın. 10 TL aradaki farktır. PD/DD bir orandır, bölmeyle bulunur."
+    ]
+  },
+  "real_life": "Gerçekte PD/DD sektörden sektöre çok değişir. Çok makinesi olan bir fabrika ile bir yazılım şirketinin oranı çok farklı olabilir. Bu yüzden oran genellikle benzer iş yapan şirketler arasında karşılaştırılır."
+}

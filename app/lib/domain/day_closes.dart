@@ -1,8 +1,10 @@
 /// What the portfolio was worth at the close of each market day.
 ///
 /// The ledger does not store it: it is rebuilt from the trades, the balances
-/// and the published daily candles and NAVs, none of which change afterwards.
-/// So one look after a long absence sees the same closes as one every day.
+/// and the published daily candles and NAVs. A close is final once the cursor is
+/// past it; at the close itself it is not, because a trade in the same tick
+/// still joins that day. So one look after a long absence sees the same final
+/// closes as one every day.
 library;
 
 import 'dart:math';
@@ -31,7 +33,8 @@ class DayClose {
 
 /// Completed market days whose close is in ([afterMs], [cursorMs]], oldest
 /// first. A day without the price of something held then is left out, and so
-/// are days that closed before the first row of [cash].
+/// are days that closed before the first row of [cash] and days whose close
+/// lies past the published ticks.
 ///
 /// [trades] and [cash], as (time, balance after it), are all rows in ledger
 /// order, in which time never goes back. Trades at the close itself belong to

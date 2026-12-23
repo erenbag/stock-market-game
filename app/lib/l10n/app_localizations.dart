@@ -617,6 +617,12 @@ abstract class AppLocalizations {
   /// **'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.'**
   String get errorStorage;
 
+  /// No description provided for @errorLevelLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu işlem daha yüksek bir seviyede açılır. Seviye atlamak için dersleri tamamla ve portföyünü büyüt.'**
+  String get errorLevelLocked;
+
   /// No description provided for @marketStocks.
   ///
   /// In tr, this message translates to:

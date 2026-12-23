@@ -8,6 +8,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../../domain/account.dart';
 import '../../domain/catch_up_result.dart';
+import '../../domain/level_rules.dart';
 import '../../domain/market_events.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/movement.dart';
@@ -127,6 +128,7 @@ class LedgerStore {
   /// at or below [triggerKurus].
   ///
   /// A [clientOrderId] that is already there returns that order as it is now.
+  /// Needs the level of [Feature.stopLoss]; an order that is there does not.
   Future<OrderResult> placeStop({
     required String clientOrderId,
     required String companyId,
@@ -143,6 +145,9 @@ class LedgerStore {
         return order == null ? null : StopPlaced(order);
       },
       place: (tickMs, account) async {
+        if (await _rows.readLevel() < requiredLevel(Feature.stopLoss)) {
+          return const OrderRejected(TradeError.levelLocked);
+        }
         final error = stopOrderError(
           account: account,
           companyId: companyId,
@@ -168,7 +173,8 @@ class LedgerStore {
   ///
   /// A buy takes [amountKurus], a sale [units] (micro-units); anything else is
   /// an [ArgumentError]. A [clientOrderId] that is already there returns that
-  /// order as it is now.
+  /// order as it is now. Buying a sector fund needs the level of
+  /// [Feature.sectorFund]; selling it does not.
   Future<OrderResult> placeFundOrder({
     required String clientOrderId,
     required String fundId,
@@ -191,6 +197,16 @@ class LedgerStore {
         return order == null ? null : OrderQueued(order);
       },
       place: (_, account) async {
+        final kind = snapshot.universe.funds
+            .where((f) => f.id == fundId)
+            .firstOrNull
+            ?.kind;
+        // A fund that is not in the universe has no NAV either.
+        if (isBuy &&
+            kind != null &&
+            fundLocked(kind, await _rows.readLevel())) {
+          return const OrderRejected(TradeError.levelLocked);
+        }
         final nav = MarketPlayback(snapshot).navAt(fundId, nowMs);
         // Without a NAV the order might wait forever.
         if (nav == null || nav <= 0) {

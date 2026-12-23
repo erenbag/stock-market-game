@@ -214,6 +214,34 @@ void main() {
           ]);
     });
 
+    test('a dividend is a cash row without a trade', () {
+      // 1.00 TL at 21:00:00, the start of day 2, and 2.00 TL in the middle of
+      // it: both are in the balance of day 2 and not in that of day 1.
+      expect(
+          run([_stock(_opened, TradeSide.buy, 1, 4210)], const [
+            (_opened, 1000),
+            (_day2, 1100),
+            (_day2 + 43200000, 1300),
+          ]),
+          [
+            (_close1, 5500, 4500),
+            (_close2, 5900, 4600),
+            (_close3, 6000, 4700),
+          ]);
+    });
+
+    test('a stock bought and sold on one day needs no candle of it', () {
+      expect(
+          run([
+            _stock(_opened, TradeSide.buy, 2, 1000, id: 'C3'),
+            _stock(_opened + 10000, TradeSide.sell, 2, 1100, id: 'C3'),
+          ], const [
+            (_opened, 8000),
+            (_opened + 10000, 10200),
+          ]),
+          [(_close1, 10200, 0), (_close2, 10200, 0), (_close3, 10200, 0)]);
+    });
+
     test('sold shares are gone from later days', () {
       expect(
           run([

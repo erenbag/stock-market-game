@@ -46,6 +46,30 @@ MarketSnapshot _market({
   );
 }
 
+/// 2027-01-03 20:59:50 UTC, the third close after [noon].
+const _close3 = 1799009990000;
+
+/// The lessons of level 1.
+const _lessons = [
+  'al-sat', 'emir-turleri', 'komisyon', 'parayi-bolmek', 'fon-ve-risk', //
+];
+
+/// C1 at 42.10 for an hour from [noon]; it closes three days at 45.00. 1000 of
+/// it then make +2.9%. The files end 5 minutes after the third close.
+MarketSnapshot _threeGoodDays() => handSnapshot(
+      windows: [
+        ticksFrom(noon, {'C1': List.filled(360, 4210)}),
+        ticksFrom(_close3, {'C1': List.filled(31, 4500)}),
+      ],
+      c1d: const {
+        'C1': [
+          Candle(tMs: 1798750800000, o: 4210, h: 4500, l: 4210, c: 4500),
+          Candle(tMs: 1798837200000, o: 4500, h: 4500, l: 4500, c: 4500),
+          Candle(tMs: 1798923600000, o: 4500, h: 4500, l: 4500, c: 4500),
+        ],
+      },
+    );
+
 class _BrokenSnapshot extends MarketSnapshot {
   _BrokenSnapshot(MarketSnapshot s)
       : super(
@@ -76,8 +100,18 @@ class _Faults extends QueryInterceptor {
   bool failReadsAfterTrade = false;
   bool _failReads = false;
 
+  /// Statements that contain [failWhere] fail with [failWhereWith].
+  String? failWhere;
+  Object? failWhereWith;
+
+  final statements = <String>[];
+
   Future<T> _run<T>(String statement, Future<T> Function() run) async {
     await gate?.future;
+    statements.add(statement);
+    if (failWhere case final part? when statement.contains(part)) {
+      throw failWhereWith!;
+    }
     final error = failWith;
     final isRead = statement.startsWith('SELECT');
     if (error != null && !isRead) throw error;
@@ -104,8 +138,9 @@ class _Faults extends QueryInterceptor {
 final _diskFull =
     SqliteException(extendedResultCode: 13, message: 'disk is full');
 
-class _CountedLedger extends LedgerDatabase {
-  _CountedLedger(super.executor, this.openAudit, this.onClose);
+class _CountedLedger extends LeveledLedger {
+  _CountedLedger(super.executor, this.openAudit, this.onClose,
+      {required super.startLevel});
   final void Function() onClose;
 
   @override
@@ -124,6 +159,7 @@ class _Rig {
     MarketSnapshot? market,
     List<RefreshResult>? results,
     Duration openTimeout = const Duration(seconds: 30),
+    this.level = 3,
   }) {
     TestWidgetsFlutterBinding.ensureInitialized();
     _appState(AppLifecycleState.resumed);
@@ -153,6 +189,9 @@ class _Rig {
       expect(reported, isEmpty, reason: 'unexpected reported errors');
     });
   }
+
+  /// Of a new player; at 3 nothing is locked.
+  final int level;
 
   final raw = sqlite3.openInMemory();
   final faults = _Faults();
@@ -194,7 +233,7 @@ class _Rig {
         _executor().interceptWith(faults), openAudit, () {
       closed++;
       if (closeError case final error?) throw error;
-    });
+    }, startLevel: level);
   }
 
   void dispose() {
@@ -837,6 +876,243 @@ void main() {
       rig.faults.failReadsAfterTrade = false;
       await rig.tickAt(noon + 10000);
       expect(quantities(rig), [10]);
+    });
+  });
+
+  group('progress', () {
+    /// The part of the evaluation that no other action reads.
+    const allBalances = 'SELECT time_ms, balance_after_kurus FROM cash_ledger';
+    int evaluations(_Rig rig) =>
+        rig.faults.statements.where((s) => s.startsWith(allBalances)).length;
+
+    test('level 2 after the third good close, in one notification', () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      expect(rig.account.progress, isNull);
+      await rig.start();
+      expect(rig.account.progress!.level, 1);
+      expect(rig.account.progress!.next!.conditions.first.heldDays, 0);
+      await rig.buy(1000);
+      for (final id in _lessons) {
+        expect(await rig.account.completeLesson(id), isTrue);
+      }
+      await rig.tickAt(_close3);
+      expect(rig.account.progress!.level, 1);
+      expect(rig.account.progress!.next!.conditions.first.heldDays, 2);
+
+      final levels = <int>[];
+      rig.account.addListener(() => levels.add(rig.account.progress!.level));
+      await rig.tickAt(_close3 + 60000);
+      expect(levels, [2]);
+      expect(rig.account.progress!.level, 2);
+      expect(rig.raw.select('SELECT level, attained_ms FROM level_events').rows,
+          [
+            [2, _close3]
+          ]);
+      await rig.tickAt(_close3 + 120000);
+      expect(levels, [2]);
+    });
+
+    test('the last lesson raises the level in one notification', () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      await rig.buy(1000);
+      for (final id in _lessons.skip(1)) {
+        await rig.account.completeLesson(id);
+      }
+      await rig.tickAt(_close3 + 60000);
+      expect(rig.account.progress!.level, 1);
+      rig.notified = 0;
+      expect(await rig.account.completeLesson('al-sat'), isTrue);
+      expect(rig.account.progress!.level, 2);
+      expect(rig.notified, 1);
+      await rig.account.idle;
+      expect(rig.notified, 1);
+    });
+
+    test('is evaluated after a day closes or new data, not at every tick',
+        () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      expect(evaluations(rig), 1);
+      await rig.tickAt(noon + 10000);
+      await rig.tickAt(noon + 5 * _minute); // writes the cursor
+      await rig.buy(1000);
+      expect(evaluations(rig), 1);
+      await rig.tickAt(_close3 + 60000);
+      expect(evaluations(rig), 2);
+      await rig.tickAt(_close3 + 120000);
+      expect(evaluations(rig), 2);
+
+      rig.notified = 0;
+      rig.source
+        ..cached = _threeGoodDays()
+        ..results.add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(evaluations(rig), 3);
+      expect(rig.notified, 0); // nothing is different
+    });
+
+    test('an order that is already waiting goes first', () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      rig.faults.statements.clear();
+      rig.now = _close3 + 60000;
+      rig.account.tick();
+      expect(await rig.buy(1), isA<OrderDone>());
+      expect(evaluations(rig), 0);
+      await rig.account.idle;
+      expect(evaluations(rig), 1);
+    });
+
+    test('an order that the level does not allow is refused', () async {
+      final rig = _Rig(level: 1);
+      await rig.start();
+      await rig.buy(10);
+      expect(await rig.stop(10, 4000), rejectedWith(TradeError.levelLocked));
+      expect(rig.count('stop_orders'), 0);
+    });
+
+    test('marks are stored and shown at once', () async {
+      final rig = _Rig(level: 1);
+      await rig.start();
+      rig.notified = 0;
+      expect(await rig.account.markPopupSeen('al-sat'), isTrue);
+      expect(await rig.account.markNewsSeen(400), isTrue);
+      expect(await rig.account.markNewsSeen(500, companyId: 'C1'), isTrue);
+      expect(await rig.account.markLevelShown(2), isTrue);
+      expect(rig.notified, 4);
+      final progress = rig.account.progress!;
+      expect(progress.popupsSeen, {'al-sat'});
+      expect(progress.newsSeenMs, 400);
+      expect(progress.companyNewsSeenMs, {'C1': 500});
+      expect(progress.levelShown, 2);
+      expect(progress.next, isNotNull);
+
+      expect(await rig.account.markNewsSeen(300), isTrue);
+      expect(rig.notified, 4);
+    });
+
+    test('nothing can be stored before the ledger is open', () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      rig.source.clock.synced = false;
+      expect(await rig.account.completeLesson('al-sat'), isFalse);
+      await rig.start();
+      expect(await rig.account.completeLesson('al-sat'), isFalse);
+      expect(await rig.account.markPopupSeen('al-sat'), isFalse);
+      expect(await rig.account.markNewsSeen(1), isFalse);
+      expect(await rig.account.markLevelShown(1), isFalse);
+      expect(rig.openAttempts, 0);
+      expect(rig.account.progress, isNull);
+    });
+
+    test('a closed market does not stop a lesson', () async {
+      final rig = _Rig(level: 1);
+      rig.now = noon + 3 * _hour;
+      await rig.start();
+      rig.now = noon + 2 * _hour;
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.clockBehind);
+      expect(await rig.account.completeLesson('al-sat'), isTrue);
+      rig.now = noon + 72 * _hour;
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.dataEnded);
+      expect(await rig.account.completeLesson('komisyon'), isTrue);
+      expect(rig.account.progress!.lessonsDone,
+          {'al-sat': noon + 3 * _hour, 'komisyon': noon + 3 * _hour});
+    });
+
+    test('a full disk refuses a lesson and leaves trading open', () async {
+      final rig = _Rig(level: 1);
+      await rig.start();
+      rig.faults
+        ..failWhere = 'lesson_progress'
+        ..failWhereWith = _diskFull;
+      expect(await rig.account.completeLesson('al-sat'), isFalse);
+      expect(rig.account.canTrade(noon), isTrue);
+      rig.faults.failWhere = null;
+      expect(await rig.account.completeLesson('al-sat'), isTrue);
+    });
+
+    test('a mark that could not be read back shows after the next tick',
+        () async {
+      final rig = _Rig(level: 1);
+      await rig.start();
+      rig.faults
+        ..failWhere = 'SELECT * FROM "lesson_popups"'
+        ..failWhereWith = _diskFull;
+      expect(await rig.account.markPopupSeen('al-sat'), isTrue);
+      expect(rig.count('lesson_popups'), 1);
+      expect(rig.account.progress!.popupsSeen, isEmpty);
+      rig.faults.failWhere = null;
+      await rig.tickAt(noon + 10000);
+      expect(rig.account.progress!.popupsSeen, {'al-sat'});
+    });
+
+    test('a lesson done while the clock is checked raises the level', () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      await rig.buy(1000);
+      for (final id in _lessons.skip(1)) {
+        await rig.account.completeLesson(id);
+      }
+      await rig.tickAt(_close3 + 60000);
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      expect(await rig.account.completeLesson('al-sat'), isTrue);
+      expect(rig.account.progress!.level, 2);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.canTrade(rig.now), isTrue);
+    });
+
+    test('a bug in storing a mark is reported without its values', () async {
+      final rig = _Rig(level: 1);
+      await rig.start();
+      rig.raw.execute('CREATE TEMP TRIGGER bug BEFORE INSERT ON settings '
+          "BEGIN SELECT RAISE(ABORT, 'injected'); END");
+      expect(await rig.account.markNewsSeen(777001), isFalse);
+      expect(rig.account.canTrade(noon), isTrue);
+      final text = rig.reported.single.toString();
+      expect(text, contains('injected'));
+      expect(text, isNot(contains('777001')));
+      rig.reported.clear();
+      rig.raw.execute('DROP TRIGGER bug');
+    });
+
+    test('an evaluation that cannot write is tried at the next tick', () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      await rig.buy(1000);
+      for (final id in _lessons) {
+        await rig.account.completeLesson(id);
+      }
+      rig.faults
+        ..failWhere = 'INTO "level_events"'
+        ..failWhereWith = _diskFull;
+      await rig.tickAt(_close3 + 60000);
+      expect(rig.account.progress!.level, 1);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      rig.faults.failWhere = null;
+      await rig.tickAt(_close3 + 70000);
+      expect(rig.account.progress!.level, 2);
+    });
+
+    test('a bug in the evaluation is reported once and trading goes on',
+        () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      rig.faults
+        ..failWhere = allBalances
+        ..failWhereWith = StateError('bug');
+      await rig.tickAt(_close3 + 60000);
+      await rig.tickAt(_close3 + 120000);
+      await rig.tickAt(_close3 + 180000);
+      expect(rig.reported.map((e) => '$e'), ['Bad state: bug']);
+      expect(await rig.buy(1), isA<OrderDone>());
+      rig.reported.clear();
     });
   });
 

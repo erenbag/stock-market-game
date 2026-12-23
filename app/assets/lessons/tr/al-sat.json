@@ -1,0 +1,24 @@
+{
+  "id": "al-sat",
+  "title": "Al-sat",
+  "popup": "Hisse alınca bir şirketin küçük bir parçasına sahip olursun.",
+  "body": [
+    "Hisse, bir şirketin küçük bir parçasıdır. Hisse alınca o şirketin küçük bir ortağı olursun. Hisselerin alınıp satıldığı yere borsa denir.",
+    "Hisse ekranında AL ile alır, SAT ile satarsın. Hisseler tane tane alınır, yarım hisse olmaz. Alırken adet × fiyat kadar para ödersin. Üstüne komisyon eklenir. Komisyon, her işlemde ödenen küçük ücrettir. Oyunda oran binde 1'dir.",
+    "Fiyat oyunda 10 saniyede bir yenilenir. Yükselebilir de düşebilir de. Satınca eline geçen para, alırken ödediğinden çoksa kâr edersin. Azsa zarar edersin."
+  ],
+  "example": {
+    "text": "Güvercin Kargo hissesi 42,10 TL. 10 adet aldın: 10 × 42,10 = 421,00 TL. Komisyon 0,42 TL. Nakdinden, yani hesabında duran paradan, toplam 421,42 TL çıktı."
+  },
+  "task": {
+    "question": "Fiyatı 20,00 TL olan bir hisseden 5 adet aldın. Nakdinden toplam ne kadar çıktı?",
+    "options": ["100,00 TL", "100,10 TL", "101,00 TL"],
+    "answer": 1,
+    "why": [
+      "100,00 TL yalnızca hisselerin tutarıdır: 5 × 20,00. Üstüne komisyon da ödersin.",
+      "5 × 20,00 = 100,00 TL. Bunun binde 1'i 0,10 TL'dir. Toplam 100,00 + 0,10 = 100,10 TL.",
+      "Oran yüzde 1 olsaydı komisyon 1,00 TL olurdu. Oyunda oran binde 1'dir, yani komisyon 0,10 TL'dir."
+    ]
+  },
+  "real_life": "Oyunda piyasa hep açıktır. Gerçek borsa belirli gün ve saatlerde açılır; bu süreye seans denir. Hissenin ve paranın el değiştirmesi, yani takas, işlemden sonra zaman alır. Fiyatın bir günde ne kadar değişebileceğinin de sınırı vardır."
+}

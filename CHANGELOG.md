@@ -7,8 +7,9 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 ## [Unreleased]
 
 ### Added
-- Config: the conditions for reaching a level are in the new `config/levels.json`; `sync_config` validates the file strictly and generates `app/lib/config/level_rules.g.dart` (#20). No level can be reached yet.
+- Config: the conditions for reaching a level are in the new `config/levels.json`; `sync_config` validates the file strictly and generates `app/lib/config/level_rules.g.dart` (#20).
 - App: ledger schema v2 stores earned levels and shown lesson pop-ups. An existing ledger is migrated in one transaction after a backup, which is removed only when the audit of the migrated ledger is clean (#40).
+- App: lessons, pop-ups and seen marks are stored; the level is raised when its conditions were met at the daily closes, also those during an absence. New stop-loss orders and buying a sector fund need level 2; orders and holdings that are there already keep working (#39, #40, #41). There are no screens for this yet.
 
 ### Changed
 - Engine test suite runs in parallel (`pytest-xdist`, one worker per test file); same tests and coverage gate.

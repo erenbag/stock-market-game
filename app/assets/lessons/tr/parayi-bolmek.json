@@ -1,0 +1,23 @@
+{
+  "id": "parayi-bolmek",
+  "title": "Parayı bölmek",
+  "popup": "Bütün paran tek hissedeyse, o hisse düşünce bütün paran birlikte düşer.",
+  "body": [
+    "Portföy, nakdinin, hisselerinin ve fonlarının toplamıdır. Portföyün tek bir hisseye bağlıysa, o şirkete gelen tek bir kötü haber bütün paranı etkiler.",
+    "Paranı birkaç hisseye bölersen bir hissenin düşüşü yalnızca o parçayı küçültür. Bölmek zararı yok etmez: hisselerin hepsi birlikte de düşebilir. Bir bedeli de vardır. Hisselerden biri çok yükselirse, kazancın bütün paran ondaymış gibi büyümez.",
+    "Bir alımdan sonra portföyünün yarısından fazlası tek hissede olacaksa oyun “Emin misin?” diye sorar. Bu bir yasak değil, uyarıdır. Karar senindir."
+  ],
+  "example": {
+    "text": "100.000 TL'n var. Hepsi tek hissedeyse ve o hisse yüzde 50 düşerse 50.000 TL kalır. Parayı 5 hisseye 20.000'er TL bölseydin ve yalnız biri yüzde 50 düşseydi, o parça 10.000 TL olurdu. Toplam 90.000 TL kalırdı. (Komisyonu saymadık.)"
+  },
+  "task": {
+    "question": "Portföyün 4 eşit parçaya bölünmüş. Parçalardan biri yüzde 20 düştü, ötekiler hiç değişmedi. Portföyün yüzde kaç düştü?",
+    "options": ["Yüzde 5", "Yüzde 20", "Yüzde 80"],
+    "answer": 0,
+    "why": [
+      "Düşen parça portföyün dörtte biridir: 20 ÷ 4 = 5. Örneğin 100 TL'nin 25 TL'lik parçası 20 TL'ye iner, toplam 95 TL olur.",
+      "Yüzde 20, yalnızca o parçanın düşüşüdür. Ötekiler değişmedi. Bütün paran o hissede olsaydı portföyün yüzde 20 düşerdi.",
+      "20'yi 4 ile çarpmışsın. Yalnız bir parça düştü. Onun etkisi portföyde büyümez, dörtte bire iner."
+    ]
+  }
+}

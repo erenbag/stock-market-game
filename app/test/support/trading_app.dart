@@ -18,6 +18,7 @@ import 'package:stockgame/ui/fund/fund_screen.dart';
 import 'package:stockgame/ui/stock/stock_screen.dart';
 
 import 'fake_market_source.dart';
+import 'ledger_harness.dart' show LeveledLedger;
 import 'trading_desk.dart' show nav1, nav2, noon, ticksFrom;
 
 /// An account that is never started: it stays without data and has no timers.
@@ -268,7 +269,7 @@ class TradingApp {
     market = MarketController(source: source);
     account = TestAccount(
         market: market,
-        openLedger: () async => LedgerDatabase(
+        openLedger: () async => LeveledLedger(
             NativeDatabase.opened(_raw, closeUnderlyingOnClose: false)));
   }
 

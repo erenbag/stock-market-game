@@ -89,6 +89,7 @@
   "errorAlreadyClosed": "This order is already closed. There is nothing you need to do.",
   "errorOverflow": "This number is too large. Enter a smaller one.",
   "errorStorage": "The trade could not be saved. Free up space on your phone and try again.",
+  "errorLevelLocked": "This order type unlocks at a higher level.",
   "marketStocks": "Stocks",
   "marketFunds": "Funds",
   "fundRisk": "Risk {risk}/7",

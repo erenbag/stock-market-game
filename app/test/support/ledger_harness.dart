@@ -12,18 +12,48 @@ const ledgerStartMs = 1000;
 
 /// An in-memory ledger that is closed at teardown.
 ///
-/// It is initialised at [marketMs] unless that is null. The audit runs before
-/// closing and must report nothing; pass [audit] false for a test that
-/// corrupts the ledger or never initialises it.
+/// It is initialised at [marketMs] and raised to [level] unless [marketMs] is
+/// null. The audit runs before closing and must report nothing; pass [audit]
+/// false for a test that corrupts the ledger or never initialises it.
 Future<LedgerDatabase> openMemoryLedger({
   int? marketMs = ledgerStartMs,
+  int level = 1,
   bool audit = true,
 }) async {
   _silenceMultipleDatabaseWarning();
   final db = LedgerDatabase(NativeDatabase.memory());
   _closeAtTeardown(db, audit: audit && marketMs != null);
-  if (marketMs != null) await db.ensureInitialized(marketMs: marketMs);
+  if (marketMs != null) {
+    await db.ensureInitialized(marketMs: marketMs);
+    await raiseLevel(db, level);
+  }
   return db;
+}
+
+/// Gives the player every level up to [level] at the time of the cursor,
+/// without the conditions for it.
+Future<void> raiseLevel(LedgerDatabase db, int level) =>
+    db.transaction(() async {
+      final now = await db.value('SELECT level FROM progress') as int;
+      for (var next = now + 1; next <= level; next++) {
+        await db.run('INSERT INTO level_events SELECT $next, applied_ms '
+            'FROM market_cursor; UPDATE progress SET level = $next');
+      }
+    });
+
+/// A ledger whose player starts at [startLevel], for tests of tools that are
+/// locked at first.
+class LeveledLedger extends LedgerDatabase {
+  LeveledLedger(super.executor, {this.startLevel = 3});
+
+  final int startLevel;
+
+  @override
+  Future<void> ensureInitialized({required int marketMs}) =>
+      transaction(() async {
+        await super.ensureInitialized(marketMs: marketMs);
+        await raiseLevel(this, startLevel);
+      });
 }
 
 /// A ledger file in its own temporary directory, for tests that reopen it.

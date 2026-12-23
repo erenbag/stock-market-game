@@ -6,10 +6,12 @@ import 'package:flutter/widgets.dart';
 
 import 'data/ledger/ledger_database.dart';
 import 'data/ledger/ledger_store.dart';
+import 'data/ledger/progress_store.dart';
 import 'data/market_snapshot.dart';
 import 'domain/account.dart';
 import 'domain/catch_up_result.dart';
 import 'domain/market_events.dart';
+import 'domain/market_playback.dart';
 import 'domain/movement.dart';
 import 'domain/ticker.dart';
 import 'market_controller.dart';
@@ -89,6 +91,12 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   List<Movement> _movements = const [];
 
   bool _hasDividend = false;
+  ProgressState? _progress;
+
+  /// The market data and the market day of the cursor at the last evaluation of
+  /// the level. Not a memory of the days it saw: older data may lack some.
+  (MarketSnapshot, int)? _evaluatedAt;
+  bool _evaluationQueued = false;
 
   /// Whether the ledger may have movements that [_movements] does not.
   bool _movementsStale = true;
@@ -139,6 +147,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// The last 20 trades and dividends, newest first. The same list as long as
   /// there is no new one.
   List<Movement> get movements => _movements;
+
+  /// Level, lessons and marks; null as long as [account] is. The check of the
+  /// next level follows a moment after the first one.
+  ProgressState? get progress => _progress;
 
   /// Whether a dividend has ever been paid, also one that is no longer among
   /// the [movements].
@@ -257,9 +269,32 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _order((store, snapshot, nowMs) =>
           store.cancelFundOrder(id: id, snapshot: snapshot, nowMs: nowMs));
 
-  /// Done when everything queued so far is done.
+  /// The writes of [ProgressStore]. They work whenever the ledger is open, also
+  /// while trading is closed. The result is whether it is stored; listeners are
+  /// notified before it arrives. A failure does not close trading.
+  ///
+  /// The last missing lesson raises the level before the result arrives.
+  Future<bool> completeLesson(String id) =>
+      _write((store) => store.completeLesson(id), evaluate: true);
+
+  Future<bool> markPopupSeen(String id) =>
+      _write((store) => store.markPopupSeen(id));
+
+  Future<bool> markNewsSeen(int seenMs, {String? companyId}) =>
+      _write((store) => store.markNewsSeen(seenMs, companyId: companyId));
+
+  Future<bool> markLevelShown(int level) =>
+      _write((store) => store.markLevelShown(level));
+
+  /// Done when everything queued so far, and what that queued, is done.
   @visibleForTesting
-  Future<void> get idle => _tail;
+  Future<void> get idle async {
+    Future<void> tail;
+    do {
+      tail = _tail;
+      await tail;
+    } while (!identical(tail, _tail));
+  }
 
   /// What happens at every tick.
   @visibleForTesting
@@ -360,12 +395,14 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       if (reopen) await _closeLedger();
     } else if (!_isDue(snapshot, nowMs, flushCursor: flushAtMs != null)) {
       _publish(changed: false);
+      _requestEvaluation();
       return;
     }
     final before = _account;
     final eventsBefore = _events.length;
     await _catchUp(snapshot, nowMs);
     _publish(changed: _changedSince(before, eventsBefore));
+    _requestEvaluation();
   }
 
   Future<OrderResult> _order(
@@ -386,6 +423,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       final eventsBefore = _events.length;
       final result = await _catchUpAndPlace(place, snapshot, nowMs);
       _publish(changed: _changedSince(before, eventsBefore));
+      _requestEvaluation();
       return result;
     });
   }
@@ -428,6 +466,87 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _fail(e, st);
     }
     return result;
+  }
+
+  // --------------------------------------------------------------- progress
+
+  Future<bool> _write(Future<void> Function(ProgressStore store) write,
+      {bool evaluate = false}) {
+    return _enqueue(() async {
+      final ledger = _ledger;
+      final before = _progress;
+      if (_disposed || ledger == null || before == null) return false;
+      final store = ProgressStore(ledger);
+      try {
+        await write(store);
+      } on Object catch (e, st) {
+        if (!isLedgerStorageFailure(e)) _report(e, st);
+        return false;
+      }
+      try {
+        _progress = (await store.loadStored()).withNext(before.next);
+      } on Object catch (e, st) {
+        // It is in the ledger, whatever this says; the evaluation at the next
+        // tick reads it again.
+        _evaluatedAt = null;
+        if (!isLedgerStorageFailure(e)) _report(e, st);
+      }
+      if (evaluate) {
+        _evaluatedAt = null;
+        await _evaluate();
+      }
+      _publish(changed: _progressChangedSince(before));
+      return true;
+    });
+  }
+
+  /// Queues an evaluation of the level if a market day has closed or there is
+  /// new market data since the last one. It is an action of its own, so that
+  /// orders that are already waiting go first.
+  void _requestEvaluation() {
+    if (_evaluationQueued || _evaluationKey == null) return;
+    _evaluationQueued = true;
+    unawaited(_enqueue(() async {
+      _evaluationQueued = false;
+      final before = _progress;
+      await _evaluate();
+      _publish(changed: _progressChangedSince(before));
+    }));
+  }
+
+  /// What an evaluation now would look at; null if that is what the last one
+  /// did, or if there is nothing to look at.
+  (MarketSnapshot, int)? get _evaluationKey {
+    final snapshot = _market.snapshot;
+    final account = _account;
+    if (_disposed ||
+        _ledger == null ||
+        _failure != null ||
+        snapshot == null ||
+        account == null) {
+      return null;
+    }
+    final day = MarketPlayback.marketDayStart(account.cursorMs);
+    final last = _evaluatedAt;
+    return last != null && identical(last.$1, snapshot) && last.$2 == day
+        ? null
+        : (snapshot, day);
+  }
+
+  /// A failure leaves [progress] as it is and trading open. One to write the
+  /// file is tried again at the next tick, any other one at the next reason for
+  /// an evaluation.
+  Future<void> _evaluate() async {
+    final key = _evaluationKey;
+    if (key == null) return;
+    try {
+      _progress = await ProgressStore(_ledger!).evaluate(key.$1);
+      _evaluatedAt = key;
+    } on Object catch (e, st) {
+      if (isLedgerStorageFailure(e)) return;
+      _evaluatedAt = key;
+      _report(e, st);
+    }
   }
 
   // ----------------------------------------------------------------- ledger
@@ -496,6 +615,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _hasDividend = _hasDividend || await store.hasDividend();
       _movementsStale = false;
     }
+    // From here on only [_write] and [_evaluate] change it.
+    _progress ??= await ProgressStore(_ledger!).loadStored();
     _account = account;
   }
 
@@ -586,8 +707,24 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
             [for (final f in after.pendingFundOrders) f.id]);
   }
 
-  /// Notifies once if the account [changed], or [status] or [tradeBlock] did
-  /// since the last time.
+  bool _progressChangedSince(ProgressState? before) {
+    final after = _progress;
+    if (identical(before, after)) return false;
+    if (before == null || after == null) return true;
+    List<(int?, int)>? check(ProgressState p) => p.next == null
+        ? null
+        : [for (final c in p.next!.conditions) (c.metMs, c.heldDays)];
+    return before.level != after.level ||
+        before.newsSeenMs != after.newsSeenMs ||
+        before.levelShown != after.levelShown ||
+        !mapEquals(before.lessonsDone, after.lessonsDone) ||
+        !setEquals(before.popupsSeen, after.popupsSeen) ||
+        !mapEquals(before.companyNewsSeenMs, after.companyNewsSeenMs) ||
+        !listEquals(check(before), check(after));
+  }
+
+  /// Notifies once if the account or the progress [changed], or [status] or
+  /// [tradeBlock] did since the last time.
   void _publish({required bool changed}) {
     if (_disposed) return;
     final state = (status, tradeBlock(_market.nowMs()));
