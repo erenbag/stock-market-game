@@ -318,6 +318,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The trade could not be saved. Free up space on your phone and try again.';
 
   @override
+  String get errorLevelLocked =>
+      'This order opens at a higher level. To level up, complete the lessons and grow your portfolio.';
+
+  @override
   String get marketStocks => 'Stocks';
 
   @override

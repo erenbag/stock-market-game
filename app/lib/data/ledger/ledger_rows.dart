@@ -268,6 +268,94 @@ class LedgerRows {
     }
     return amount;
   }
+
+  // --------------------------------------------------------------- progress
+
+  /// When and with how much the ledger was opened.
+  Future<({int createdMs, int startingCashKurus})> readOpening() async {
+    final meta = await _db.select(_db.meta).getSingle();
+    return (
+      createdMs: meta.createdMs,
+      startingCashKurus: meta.startingCashKurus,
+    );
+  }
+
+  /// All trades in the order in which they were written.
+  Future<List<TradeRecord>> readTrades() async {
+    final query = _db.select(_db.trades)
+      ..orderBy([(t) => OrderingTerm.asc(t.id)]);
+    return [for (final row in await query.get()) _tradeRecord(row)];
+  }
+
+  /// All cash rows as (time, balance after it), in the order in which they were
+  /// written.
+  Future<List<(int, int)>> readBalances() async {
+    final rows = await _db
+        .customSelect('SELECT time_ms, balance_after_kurus FROM cash_ledger '
+            'ORDER BY id')
+        .get();
+    return [
+      for (final QueryRow(:data) in rows)
+        (data['time_ms'] as int, data['balance_after_kurus'] as int),
+    ];
+  }
+
+  Future<int> readLevel() async =>
+      (await _db.select(_db.progress).getSingle()).level;
+
+  /// When [level] was reached; null for level 1 and those not reached.
+  Future<int?> readAttainedMs(int level) async {
+    final query = _db.select(_db.levelEvents)
+      ..where((e) => e.level.equals(level));
+    return (await query.getSingleOrNull())?.attainedMs;
+  }
+
+  /// Raises the level by one to [level]: first the title, then the level, as
+  /// the triggers want it.
+  Future<void> writeLevel(int level, int attainedMs) async {
+    await _db.into(_db.levelEvents).insert(LevelEventsCompanion.insert(
+        level: Value(level), attainedMs: attainedMs));
+    await _db.customUpdate(
+      'UPDATE progress SET level = ?',
+      variables: [Variable.withInt(level)],
+      updates: {_db.progress},
+    );
+  }
+
+  Future<Map<String, int>> readLessonsDone() async => {
+        for (final row in await _db.select(_db.lessonProgress).get())
+          row.lessonId: row.completedMs,
+      };
+
+  Future<void> writeLessonDone(String id, int timeMs) =>
+      _db.into(_db.lessonProgress).insert(
+          LessonProgressCompanion.insert(lessonId: id, completedMs: timeMs),
+          onConflict: DoNothing());
+
+  Future<Set<String>> readPopupsSeen() async => {
+        for (final row in await _db.select(_db.lessonPopups).get())
+          row.lessonId,
+      };
+
+  Future<void> writePopupSeen(String id, int timeMs) =>
+      _db.into(_db.lessonPopups).insert(
+          LessonPopupsCompanion.insert(lessonId: id, seenMs: timeMs),
+          onConflict: DoNothing());
+
+  /// The settings that are whole numbers.
+  Future<Map<String, int>> readIntSettings() async => {
+        for (final row in await _db.select(_db.settings).get())
+          row.key: ?int.tryParse(row.value),
+      };
+
+  /// Stores [value] unless the setting already has one that is not lower.
+  Future<void> raiseSetting(String key, int value) => _db.customUpdate(
+        'INSERT INTO settings ("key", value) VALUES (?, ?) '
+        'ON CONFLICT ("key") DO UPDATE SET value = excluded.value '
+        'WHERE CAST(value AS INTEGER) < CAST(excluded.value AS INTEGER)',
+        variables: [Variable.withString(key), Variable.withString('$value')],
+        updates: {_db.settings},
+      );
 }
 
 TradeSide _side(String dbName) =>

@@ -100,6 +100,7 @@
   "errorAlreadyClosed": "Bu emir zaten kapanmış. Yapman gereken bir şey yok.",
   "errorOverflow": "Bu sayı çok büyük. Daha küçük bir sayı yaz.",
   "errorStorage": "İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.",
+  "errorLevelLocked": "Bu işlem daha yüksek bir seviyede açılır. Seviye atlamak için dersleri tamamla ve portföyünü büyüt.",
   "marketStocks": "Hisse",
   "marketFunds": "Fon",
   "fundRisk": "Risk {risk}/7",

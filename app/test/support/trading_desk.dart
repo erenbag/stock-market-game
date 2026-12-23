@@ -29,17 +29,20 @@ Matcher rejectedWith(TradeError error) =>
     isA<OrderRejected>().having((r) => r.error, 'error', error);
 
 /// Sends orders to a [LedgerStore]; [market] is what the app has downloaded.
+/// The player is at level 3, where nothing is locked, unless told otherwise.
 class TradingDesk {
   TradingDesk(this.db, this.market) : store = LedgerStore(db);
 
-  static Future<TradingDesk> inMemory(MarketSnapshot market) async =>
-      TradingDesk(await openMemoryLedger(marketMs: noon), market);
+  static Future<TradingDesk> inMemory(MarketSnapshot market,
+          {int level = 3}) async =>
+      TradingDesk(await openMemoryLedger(marketMs: noon, level: level), market);
 
   /// On a background isolate, like the app's database.
   static Future<TradingDesk> onFile(TempLedger temp, MarketSnapshot market,
       {int startMs = noon}) async {
     final db = await temp.open();
     await db.ensureInitialized(marketMs: startMs);
+    await raiseLevel(db, 3);
     return TradingDesk(db, market);
   }
 

@@ -37,7 +37,7 @@ void main() {
       if (now >= lastVisitMs) {
         // The market is over; go on with a new one and an empty ledger.
         desk = TradingDesk(
-            await openMemoryLedger(marketMs: marketStartMs), randomMarket(r));
+            await openMemoryLedger(marketMs: marketStartMs, level: 3), randomMarket(r));
         now = marketStartMs;
       }
       now = nextRandomTime(r, now);

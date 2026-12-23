@@ -500,11 +500,17 @@ Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca 
 
 Satış komisyonu brütü aşamaz (oran `< 1` olduğundan); satış nakdi eksiye düşüremez.
 
-**Zarar kes emri** (hisse başına tek etkin emir): hissenin o tick'te fiyatı yoksa ya da 0 ise → `noPrice`; `qty ≤ 0` ya da tetik `≤ 0` → `invalidQty`; `qty > positions.qty` → `insufficientQty`; etkin emir varsa → `stopExists`; tetik güncel fiyattan düşük değilse → `triggerNotBelowPrice`. `INSERT stop_orders (active, created_ms = now)`.
+**Zarar kes emri** (hisse başına tek etkin emir): `progress.level` 2'den küçükse → `levelLocked`; hissenin o tick'te fiyatı yoksa ya da 0 ise → `noPrice`; `qty ≤ 0` ya da tetik `≤ 0` → `invalidQty`; `qty > positions.qty` → `insufficientQty`; etkin emir varsa → `stopExists`; tetik güncel fiyattan düşük değilse → `triggerNotBelowPrice`. `INSERT stop_orders (active, created_ms = now)`.
 
-**Fon emri** (ADR-0011): fonun `now`'da bilinen NAV'ı yoksa ya da 0 ise → `noPrice` (yoksa emir sonsuza kadar bekleyebilir); `amount_kurus ≤ 0` (AL) ya da `qty ≤ 0` (SAT) → `invalidQty`. AL: `amount_kurus + komisyon ≤ bakiye − bloke`, değilse `insufficientCash`; tutar bilinen son NAV'da 0 paya düşüyorsa `amountTooSmall`. SAT: `qty ≤ positions.qty − bekleyen satış payı`, değilse `insufficientQty`; bilinen son NAV'da brüt 0 ise `amountTooSmall`. `INSERT fund_orders (pending, created_ms = now)`. Nakit ve pozisyon NAV gelene kadar değişmez.
+**Fon emri** (ADR-0011): AL'da fon sektör fonuysa ve `progress.level` 2'den küçükse → `levelLocked`; fonun `now`'da bilinen NAV'ı yoksa ya da 0 ise → `noPrice` (yoksa emir sonsuza kadar bekleyebilir); `amount_kurus ≤ 0` (AL) ya da `qty ≤ 0` (SAT) → `invalidQty`. AL: `amount_kurus + komisyon ≤ bakiye − bloke`, değilse `insufficientCash`; tutar bilinen son NAV'da 0 paya düşüyorsa `amountTooSmall`. SAT: `qty ≤ positions.qty − bekleyen satış payı`, değilse `insufficientQty`; bilinen son NAV'da brüt 0 ise `amountTooSmall`. `INSERT fund_orders (pending, created_ms = now)`. Nakit ve pozisyon NAV gelene kadar değişmez.
 
 **İptal** (zarar kes ve fon emri): emir hâlâ açıksa `status = 'cancelled'`, `closed_ms = now`; değilse (hiç olmayan emir kimliğinde de) `alreadyClosed` (adım d'de gerçekleşen olay da yazılmış kalır).
+
+**Seviye kilidi** yalnız bu iki yeni emri tutar. Satış, iptal, bekleyen fon emrinin gerçekleşmesi ve zarar kesin tetiklenmesi seviyeye bakmaz; evrende olmayan fon kilitli sayılmaz. Önceki sürümden gelen etkin zarar kes ve sektör fonu bu yüzden 1. seviyede de çalışır.
+
+**Seviye değerlendirmesi** (`ProgressStore.evaluate`): tek transaction; bütün `trades` ve `cash_ledger` satırlarından gün kapanışlarını kurar, şartlar sağlandıkça `level_events` ve `progress` yazar (uzun yokluktan sonra iki seviye olabilir). Yalnız imlecin geçtiği kapanışlar sayılır: imleç tam kapanıştayken aynı tick'teki işlem o günü hâlâ değiştirebilir. `attained_ms` = şartların sağlandığı an ile bir alt seviyenin `attained_ms`'inden geç olanı. `AccountController` onu yakalama ve emirlerle aynı kuyrukta, ayrı bir iş olarak çalıştırır (bekleyen emirler önce geçer): uygulama açılınca, yeni bir piyasa günü kapanınca, yeni piyasa verisi inince ve ders tamamlanınca; her tick'te değil. Hatası işlemi kapatmaz.
+
+**Ders, pop-up ve görüldü işaretleri** defter açıksa yazılır; `clockBehind` ve `dataEnded` engellemez. Aynı ders ya da pop-up ikinci kez yazılmaz, ilk zaman kalır. `settings`'teki değerler geri gitmez.
 
 ## 7. Piyasa olayları (zarar kes, temettü, fon emri)
 
@@ -592,6 +598,8 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-32 | `v1 to v2` | Göçün her ifadesinde sırayla hata → dosya v1 kalır, içerik ve yedek aynı; sonraki açılış göçü tamamlar. Commit'ten önce öldürülen uygulamanın dosyası da v1'dir |
 | T-33 | `v1 to v2` | Göçten sonra denetim bulgu verirse ya da çalışamazsa yedek kalır (sonraki açılışlarda da) ve yalnız kodlar bir kez günlüğe yazılır; temizse silinir. Açılış ve yazma denetimi beklemez; denetim açılıştaki hâli görür |
 | T-34 | `level_rules` | Sırasız olay → `level_order`; olaysız, geri giden ya da atlayan seviye → `level_transition`; seviye, ders ve pop-up satırlarında güncelleme, silme ve `INSERT OR REPLACE` reddedilir |
+| T-35 | `progress_test` | Seviye, şartın sağlandığı kapanışın zamanıyla bir kez yazılır; uzun yokluk, eski dosya, ileri alınmış saat ve düşen portföy sonucu bozmaz; olay ile seviye arasında hata → ikisi de yok |
+| T-36 | `level_lock_test` | 1. seviyede zarar kes ve sektör fonu alımı → `levelLocked`, satır yok; v1'den gelen emir tetiklenir ve iptal edilir, sektör fonu satılır |
 
 ## 10. Supabase (Faz 7, taslak)
 

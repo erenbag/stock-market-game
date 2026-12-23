@@ -315,6 +315,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.';
 
   @override
+  String get errorLevelLocked =>
+      'Bu işlem daha yüksek bir seviyede açılır. Seviye atlamak için dersleri tamamla ve portföyünü büyüt.';
+
+  @override
   String get marketStocks => 'Hisse';
 
   @override

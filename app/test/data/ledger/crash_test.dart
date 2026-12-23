@@ -75,6 +75,7 @@ void main() {
     final temp = TempLedger.create();
     final first = await temp.open();
     await first.ensureInitialized(marketMs: crashStartMs);
+    await raiseLevel(first, 2); // the writer places stop orders
     await first.closeNow();
 
     final expected = <String>{}; // ids of all orders that must be there

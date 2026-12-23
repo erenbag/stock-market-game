@@ -31,6 +31,7 @@ String tradeErrorText(AppLocalizations l10n, TradeError error) =>
       TradeError.alreadyClosed => l10n.errorAlreadyClosed,
       TradeError.overflow => l10n.errorOverflow,
       TradeError.storage => l10n.errorStorage,
+      TradeError.levelLocked => l10n.errorLevelLocked,
     };
 
 /// Why trading is closed, or else why the order cannot go through; null when
