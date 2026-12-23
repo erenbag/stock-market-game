@@ -464,6 +464,8 @@ void main() {
       expect(hourly(8800, 9200, 8700, 9100), ['1798505990000 stop 1 8800']);
       expect(hourly(8800, 8900, 8400, 8500), ['1798505990000 stop 1 8500']);
       expect(hourly(9500, 9600, 9001, 9100), isEmpty);
+      // The ledger voids an order at a price of 0, as it does for a tick.
+      expect(hourly(9500, 9600, 0, 0), ['1798505990000 stop 1 0']);
     });
 
     test('a whole day: the lowest of open, trigger and close', () {
