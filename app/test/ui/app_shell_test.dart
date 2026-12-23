@@ -9,6 +9,7 @@ import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/monitor/monitor_screen.dart';
 
 import '../support/fake_market_source.dart';
+import '../support/fixture_snapshot.dart';
 import '../support/trading_app.dart';
 import '../support/hand_snapshot.dart';
 
@@ -203,7 +204,7 @@ void main() {
     });
 
     test('start is idempotent', () async {
-      final source = FakeSource();
+      final source = FakeSource(cached: fixtureSnapshot());
       final c = MarketController(source: source);
       addTearDown(c.dispose);
       await c.start();

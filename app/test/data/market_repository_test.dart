@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
@@ -14,6 +15,29 @@ import 'package:stockgame/data/site_verifier.dart';
 import '../support/fixture_site.dart';
 
 const String dateHeader = 'Fri, 01 Jan 2027 06:30:00 GMT';
+
+/// Runs the work in place and counts it.
+class CountingRunner {
+  int calls = 0;
+  Object? error;
+
+  Future<R> call<R>(FutureOr<R> Function() work) async {
+    calls++;
+    if (error case final error?) throw error;
+    return work();
+  }
+}
+
+/// Records the files this isolate names; overrides do not reach other isolates.
+base class OpenedFiles extends IOOverrides {
+  final List<String> paths = [];
+
+  @override
+  File createFile(String path) {
+    paths.add(path.replaceAll('\\', '/'));
+    return super.createFile(path);
+  }
+}
 
 void main() {
   late Directory tmp;
@@ -29,7 +53,13 @@ void main() {
 
   Uri base = Uri.parse('https://example.test/data/');
 
-  MarketRepository makeRepo({Duration? timeout}) => MarketRepository(
+  // A new repository on the same directory stands for a new process.
+  MarketRepository makeRepo({
+    Duration? timeout,
+    BackgroundRunner background = Isolate.run,
+  }) =>
+      MarketRepository(
+        background: background,
         client: client,
         cacheDir: tmp,
         verifier: SiteVerifier(FixtureSite.publicKey),
@@ -89,6 +119,24 @@ void main() {
     }
   }
 
+  /// Serves [manifest] signed with the fixture's TEST-ONLY key.
+  Future<void> publish(List<int> manifest) async {
+    final seed = (await Sha256().hash(
+            utf8.encode('TEST-ONLY stockgame app fixture signing key')))
+        .bytes;
+    final sig = await Ed25519()
+        .sign(manifest, keyPair: await Ed25519().newKeyPairFromSeed(seed));
+    site['manifest.json'] = Uint8List.fromList(manifest);
+    site['manifest.sig'] =
+        Uint8List.fromList(utf8.encode(base64.encode(sig.bytes)));
+  }
+
+  List<int> manifestAt(String generatedAtMs) =>
+      utf8.encode(utf8.decode(site['manifest.json']!).replaceFirst(
+          '"generated_at_ms":1798785000000', '"generated_at_ms":$generatedAtMs'));
+
+  String oneTickFile() => site.keys.firstWhere((k) => k.startsWith('ticks/'));
+
   int totalSize() => site.values.fold(0, (s, b) => s + b.length);
 
   test('empty cache: refresh updates, loadCached matches, bytes counted',
@@ -136,6 +184,7 @@ void main() {
     File('${current().path}/${ticks.last}').writeAsBytesSync([1, 2, 3]);
     File('${current().path}/manifest.json').writeAsBytesSync(
         [...site['manifest.json']!, 0x20]);
+    repo = makeRepo();
     requested.clear();
     final r = await repo.refresh();
     expect(r.status, RefreshStatus.updated, reason: r.reason);
@@ -156,6 +205,7 @@ void main() {
       File('${current().path}/manifest.json').writeAsBytesSync(
           [...site['manifest.json']!, 0x20]);
       before = readTree(current());
+      repo = makeRepo();
     });
 
     Future<void> expectFailed() async {
@@ -273,6 +323,7 @@ void main() {
     await repo.refresh();
     File('${current().path}/manifest.json').writeAsBytesSync(
         [...site['manifest.json']!, 0x20]);
+    repo = makeRepo();
     final ticks = site.keys.where((k) => k.startsWith('ticks/')).toList()
       ..sort();
     // Two files must be fetched; the second fails after the first is staged.
@@ -405,28 +456,24 @@ void main() {
     expectSameTree(readTree(current()), site);
   });
 
-  test('an older but validly signed manifest never rolls the cache back',
-      () async {
-    await repo.refresh();
-    final before = readTree(current());
-    // Re-sign the fixture manifest with an earlier generated_at_ms, using the
-    // fixture's TEST-ONLY key (sha256 of its documented source text).
-    final seed = (await Sha256().hash(
-            utf8.encode('TEST-ONLY stockgame app fixture signing key')))
-        .bytes;
-    final older = utf8
-        .encode(utf8.decode(site['manifest.json']!).replaceFirst(
-            '"generated_at_ms":1798785000000', '"generated_at_ms":1798784000000'));
-    expect(older, isNot(orderedEquals(site['manifest.json']!)));
-    final sig = await Ed25519()
-        .sign(older, keyPair: await Ed25519().newKeyPairFromSeed(seed));
-    site['manifest.json'] = Uint8List.fromList(older);
-    site['manifest.sig'] =
-        Uint8List.fromList(utf8.encode(base64.encode(sig.bytes)));
-    final r = await repo.refresh();
-    expect(r.status, RefreshStatus.unchanged, reason: r.reason);
-    expectSameTree(readTree(current()), before);
-  });
+  // A new process has only the copy on disk to compare with.
+  for (final loadFirst in [false, true]) {
+    test(
+        'an older but validly signed manifest never rolls the cache back, '
+        '${loadFirst ? 'after' : 'without'} loading the cache', () async {
+      await repo.refresh();
+      final before = readTree(current());
+      final older = manifestAt('1798784000000');
+      expect(older, isNot(orderedEquals(site['manifest.json']!)));
+      await publish(older);
+      repo = makeRepo();
+      if (loadFirst) expect(await repo.loadCached(), isNotNull);
+      final r = await repo.refresh();
+      expect(r.status, RefreshStatus.unchanged, reason: r.reason);
+      expectSameTree(readTree(current()), before);
+      expect((await repo.loadCached())!.manifest.generatedAtMs, 1798785000000);
+    });
+  }
 
   test('a signed but malformed corporate.json keeps the last good set',
       () async {
@@ -461,7 +508,8 @@ void main() {
     await repo.refresh();
     final k = site.keys.firstWhere((k) => k.startsWith('ticks/'));
     File('${current().path}/$k').deleteSync();
-    expect(await makeRepo().loadCached(), isNull);
+    repo = makeRepo();
+    expect(await repo.loadCached(), isNull);
     final r = await repo.refresh();
     expect(r.status, RefreshStatus.updated, reason: r.reason);
     expect(await repo.loadCached(), isNotNull);
@@ -492,5 +540,159 @@ void main() {
     repo = makeRepo(timeout: const Duration(milliseconds: 150));
     final r = await repo.refresh();
     expect(r.status, RefreshStatus.failed);
+  });
+
+  group('off the UI isolate', () {
+    test('an unchanged refresh reads no data file but corrects the clock',
+        () async {
+      final runner = CountingRunner();
+      repo = makeRepo(background: runner.call);
+      await repo.refresh();
+      // Damage that any read of the file would find.
+      File('${current().path}/${oneTickFile()}').writeAsBytesSync([1]);
+      runner.calls = 0;
+      requested.clear();
+      device = 5000000;
+      final manifest = site['manifest.json']!;
+      overrides['manifest.json'] = () => http.Response.bytes(manifest, 200,
+          headers: {'date': 'Fri, 01 Jan 2027 08:00:00 GMT'});
+
+      final r = await repo.refresh();
+      expect(r.status, RefreshStatus.unchanged, reason: r.reason);
+      expect(requested.map((u) => u.path).toList(),
+          ['/data/manifest.json', '/data/manifest.sig']);
+      expect(runner.calls, 0);
+      // 2027-01-01T08:00:00Z plus half a second.
+      expect(clock.nowMs(), 1798790400500);
+      expect(File('${market().path}/clock.json').readAsStringSync(),
+          '{"offset_ms":1798785400500,"synced":true}');
+    });
+
+    test('the copy loaded at the start counts as loaded', () async {
+      await repo.refresh();
+      final runner = CountingRunner();
+      repo = makeRepo(background: runner.call);
+      final snap = await repo.loadCached();
+      expect(runner.calls, 1);
+      expect((await repo.refresh()).status, RefreshStatus.unchanged);
+      expect(runner.calls, 1);
+      expect(await repo.loadCached(), same(snap));
+    });
+
+    test('new data is verified once, not again when it is picked up',
+        () async {
+      final runner = CountingRunner();
+      repo = makeRepo(background: runner.call);
+      await repo.refresh();
+      runner.calls = 0;
+      expect((await repo.loadCached())!.windows, hasLength(4));
+      expect(runner.calls, 0);
+    });
+
+    test('a new process finds the damage and repairs it', () async {
+      await repo.refresh();
+      File('${current().path}/${oneTickFile()}').writeAsBytesSync([1]);
+      repo = makeRepo();
+      expect(await repo.loadCached(), isNull);
+      requested.clear();
+      expect((await repo.refresh()).status, RefreshStatus.updated);
+      expect(requested.map((u) => u.path.substring('/data/'.length)).toList(),
+          ['manifest.json', 'manifest.sig', oneTickFile()]);
+      expectSameTree(readTree(current()), site);
+    });
+
+    test('a different signature text is not the loaded copy', () async {
+      final runner = CountingRunner();
+      repo = makeRepo(background: runner.call);
+      await repo.refresh();
+      runner.calls = 0;
+      site['manifest.sig'] =
+          Uint8List.fromList([...site['manifest.sig']!, 0x0a]);
+      expect((await repo.refresh()).status, RefreshStatus.updated);
+      expect(runner.calls, greaterThan(0));
+    });
+
+    test('the loaded manifest with a forged signature is refused', () async {
+      await repo.refresh();
+      final at = clock.offsetMs;
+      device = 5000000;
+      final forged = Uint8List.fromList(site['manifest.sig']!);
+      forged[10] = forged[10] == 0x41 ? 0x42 : 0x41;
+      site['manifest.sig'] = forged;
+      final r = await repo.refresh();
+      expect(r.status, RefreshStatus.failed);
+      expect(r.reason, contains('signature does not match'));
+      expect(clock.offsetMs, at);
+    });
+
+    test('damage on disk does not open the way for older data', () async {
+      await repo.refresh();
+      final snap = await repo.loadCached();
+      File('${current().path}/${oneTickFile()}').deleteSync();
+      await publish(manifestAt('1798784000000'));
+      expect((await repo.refresh()).status, RefreshStatus.unchanged);
+      expect(await repo.loadCached(), same(snap));
+    });
+
+    test('bad new data keeps the loaded copy', () async {
+      await repo.refresh();
+      final snap = await repo.loadCached();
+      final before = readTree(current());
+      final good = Map.of(site);
+      final bad = Uint8List.fromList(utf8.encode('{"earnings":[]}'));
+      final manifest = jsonDecode(utf8.decode(site['manifest.json']!)) as Map;
+      (manifest['files'] as Map)['corporate.json'] = (await Sha256().hash(bad))
+          .bytes
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+      site['corporate.json'] = bad;
+      await publish(utf8.encode(jsonEncode(manifest)));
+      final r = await repo.refresh();
+      expect(r.status, RefreshStatus.failed);
+      expect(r.reason, contains('dividends must be an array'));
+      expect(await repo.loadCached(), same(snap));
+      expectSameTree(readTree(current()), before);
+      site = good;
+      expect((await repo.refresh()).status, RefreshStatus.unchanged);
+    });
+
+    test('a worker that dies fails the refresh and nothing else', () async {
+      await repo.refresh();
+      final before = readTree(current());
+      final runner = CountingRunner()..error = RemoteError('killed', '');
+      repo = makeRepo(background: runner.call);
+      expect(await repo.loadCached(), isNull);
+      expect((await repo.refresh()).status, RefreshStatus.failed);
+      expectSameTree(readTree(current()), before);
+      runner.error = null;
+      expect((await repo.refresh()).status, RefreshStatus.unchanged);
+      expect(await repo.loadCached(), isNotNull);
+    });
+
+    test('no data file is touched on the calling isolate', () async {
+      final opened = OpenedFiles();
+      await IOOverrides.runWithIOOverrides(() async {
+        expect((await repo.refresh()).status, RefreshStatus.updated);
+        await publish(manifestAt('1798785000001'));
+        expect((await repo.refresh()).status, RefreshStatus.updated);
+        expect(await makeRepo().loadCached(), isNotNull);
+      }, opened);
+      expect(opened.paths, isNotEmpty);
+      expect(opened.paths.where((p) => !p.contains('/clock.json')), isEmpty);
+    });
+
+    test('a load during a refresh waits for it', () async {
+      final gate = Completer<void>();
+      final sig = site['manifest.sig']!;
+      overrides['manifest.sig'] = () async {
+        await gate.future;
+        return http.Response.bytes(sig, 200);
+      };
+      final refresh = repo.refresh();
+      final load = repo.loadCached();
+      gate.complete();
+      expect((await refresh).status, RefreshStatus.updated);
+      expect(await load, isNotNull);
+    });
   });
 }
