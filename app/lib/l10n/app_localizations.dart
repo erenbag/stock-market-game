@@ -896,8 +896,14 @@ abstract class AppLocalizations {
   /// No description provided for @portfolioPending.
   ///
   /// In tr, this message translates to:
-  /// **'Bekleyen emirler'**
+  /// **'Bekleyen fon emirleri'**
   String get portfolioPending;
+
+  /// No description provided for @portfolioDividendNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Temettüler nakde eklenir; hissenin kâr/zararına katılmaz.'**
+  String get portfolioDividendNote;
 
   /// No description provided for @portfolioMovements.
   ///
@@ -1138,13 +1144,13 @@ abstract class AppLocalizations {
   /// No description provided for @stopNoteQty.
   ///
   /// In tr, this message translates to:
-  /// **'Emir en çok {qty} adet satar. Sonradan aldığın hisseler emre eklenmez.'**
+  /// **'Emir tetiklenince elindeki hisselerden en çok {qty} adet satılır. Yeni hisse alman bu sayıyı artırmaz.'**
   String stopNoteQty(String qty);
 
   /// No description provided for @stopReplaceNote.
   ///
   /// In tr, this message translates to:
-  /// **'Değiştirmek için bu emri iptal et, sonra yenisini koy.'**
+  /// **'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.'**
   String get stopReplaceNote;
 
   /// No description provided for @stopCancel.

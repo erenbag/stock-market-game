@@ -3,21 +3,54 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/account_controller.dart';
+import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
+import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/account.dart';
 import 'package:stockgame/ui/fund/fund_screen.dart';
+import 'package:stockgame/ui/monitor/holding_card.dart';
 import 'package:stockgame/ui/monitor/market_list.dart';
 import 'package:stockgame/ui/stock/stock_screen.dart';
 import 'package:stockgame/ui/theme.dart';
+import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
 import '../support/trading_app.dart';
-import '../support/trading_desk.dart' show dividend, nav1, nav2, noon;
+import '../support/trading_desk.dart' show dividend, nav1, nav2, noon, ticksFrom;
 
 /// C1 is at 42.10 at [noon] and at [price] from the next tick on.
 MarketSnapshot _then(int price) => fundMarket(
       c1: {for (var i = 1; i < 36 * 360; i++) i: price},
       dividends: [dividend(noon + 30000, 25)],
     );
+
+const _dividendNote =
+    'Temettüler nakde eklenir; hissenin kâr/zararına katılmaz.';
+
+/// [fundMarket] with 20 companies instead of two.
+MarketSnapshot _fullMarket() {
+  final base = fundMarket();
+  final ids = [for (var i = 1; i <= 20; i++) 'C$i'];
+  return MarketSnapshot(
+    manifest: base.manifest,
+    universe: Universe(
+      sectors: base.universe.sectors,
+      companies: [
+        for (final id in ids)
+          Company(id: id, name: 'Bulutkuşu Yazılım $id', sectorId: 'tech'),
+      ],
+      funds: base.universe.funds,
+    ),
+    windows: [
+      ticksFrom(noon, {for (final id in ids) id: List.filled(36 * 360, 4210)}),
+    ],
+    candles1m: base.candles1m,
+    candles1h: base.candles1h,
+    candles1d: base.candles1d,
+    news: base.news,
+    funds: base.funds,
+    corporate: base.corporate,
+  );
+}
 
 Finder _holding(String id) => find.byKey(ValueKey('holding-$id'));
 Finder _movement(int i) => find.byKey(ValueKey('movement-$i'));
@@ -59,6 +92,7 @@ void main() {
       await app.openPortfolio();
       await app.tickAt(noon + 10000);
       expect(find.text('Toplam değer'), findsOneWidget);
+      expect(find.text(_dividendNote), findsNothing);
       expect(find.text('₺100.028,58'), findsOneWidget);
       expect(find.text('▲ %0,03'), findsOneWidget);
       expect(find.text('başlangıçtan beri'), findsOneWidget);
@@ -190,7 +224,7 @@ void main() {
       await app.account
           .buyFund(clientOrderId: 'k', fundId: 'KMBR', amountKurus: 20000);
       await app.openPortfolio();
-      expect(find.text('Bekleyen emirler'), findsOneWidget);
+      expect(find.text('Bekleyen fon emirleri'), findsOneWidget);
       expect(find.text('Denge Karma Fon'), findsOneWidget);
       expect(find.text('Kumbara Para Piyasası Fonu'), findsOneWidget);
       expect(
@@ -243,6 +277,7 @@ void main() {
       ]);
       expect(_movement(2), findsOneWidget);
       expect(_movement(3), findsNothing);
+      expect(find.text(_dividendNote), findsOneWidget);
     });
 
     test('the last 20 of 21', height: 800, (tester, app) async {
@@ -287,6 +322,91 @@ void main() {
       expect(_position(tester).pixels, place);
     });
   });
+
+  group('after a resume', () {
+    void state(AppLifecycleState s) =>
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(s);
+
+    test('nothing moves while the clock is checked', height: 640,
+        (tester, app) async {
+      await app.buy(10);
+      await app.buy(5, companyId: 'C2');
+      await app.openPortfolio();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -150));
+      await tester.pumpAndSettle();
+      final place = _position(tester).pixels;
+      final top = tester.getTopLeft(_holding('C1')).dy;
+      expect(place, greaterThan(100));
+
+      state(AppLifecycleState.paused);
+      await app.account.idle;
+      final gate = app.source.refreshGate = Completer<RefreshResult>();
+      state(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(app.account.tradeBlock(app.now), TradeBlock.loading);
+      expect(find.byType(ReasonBox), findsNothing);
+      expect(_position(tester).pixels, place);
+      expect(tester.getTopLeft(_holding('C1')).dy, top);
+
+      gate.complete(RefreshResult.unchanged);
+      await tester.pumpAndSettle();
+      expect(app.account.tradeBlock(app.now), isNull);
+      expect(_position(tester).pixels, place);
+      expect(tester.getTopLeft(_holding('C1')).dy, top);
+    });
+
+    test('a reason that was there stays until it is known again',
+        (tester, app) async {
+      await app.buy(10);
+      await app.openPortfolio();
+      app.account.closeTrading(TradeBlock.dataEnded);
+      await tester.pumpAndSettle();
+      final reason = find.textContaining('İndirilen piyasa verisi bitti.');
+      expect(reason, findsOneWidget);
+      app.account.closeTrading(TradeBlock.loading);
+      await tester.pumpAndSettle();
+      expect(reason, findsOneWidget);
+      app.account.closeTrading(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReasonBox), findsNothing);
+      app.account.closeTrading(TradeBlock.loading);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReasonBox), findsNothing);
+    });
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    tradingTest('20 stocks and 7 funds at text scale $scale',
+        market: _fullMarket, height: 640, textScale: scale,
+        (tester, app) async {
+      for (var i = 1; i <= 20; i++) {
+        await app.buy(i, companyId: 'C$i');
+      }
+      for (final id in [
+        'TKFN', 'ENFN', 'GDFN', 'ULFN', 'SGFN', 'KMBR', 'DNGE', //
+      ]) {
+        expect(
+            await app.account
+                .buyFund(clientOrderId: id, fundId: id, amountKurus: 10000),
+            isA<OrderQueued>());
+      }
+      await app.jumpTo(nav1);
+      await app.openPortfolio();
+      final cards = <String>{};
+      final last = _movement(19);
+      for (var i = 0; i < 100 && last.hitTestable().evaluate().isEmpty; i++) {
+        for (final card
+            in tester.widgetList<HoldingCard>(find.byType(HoldingCard))) {
+          cards.add(card.line.position.instrumentId);
+        }
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+      expect(last.hitTestable(), findsOneWidget);
+      expect(cards, hasLength(27));
+    });
+  }
 
   test('FR-08: the same screen after a restart', onFile: true,
       (tester, app) async {

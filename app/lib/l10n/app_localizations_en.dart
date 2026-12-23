@@ -505,7 +505,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get portfolioHoldings => 'Your holdings';
 
   @override
-  String get portfolioPending => 'Waiting orders';
+  String get portfolioPending => 'Waiting fund orders';
+
+  @override
+  String get portfolioDividendNote =>
+      'Dividends are added to your cash. They are not part of a stock\'s profit or loss.';
 
   @override
   String get portfolioMovements => 'Recent activity';
@@ -673,12 +677,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stopNoteQty(String qty) {
-    return 'The order sells at most $qty shares. Shares you buy later are not added to it.';
+    return 'When the order fires, at most $qty of the shares you hold are sold. Buying more shares does not raise this number.';
   }
 
   @override
   String get stopReplaceNote =>
-      'To change it, cancel this order and set a new one.';
+      'To change it, cancel this order and set a new one. Until you do, this stock has no stop-loss.';
 
   @override
   String get stopCancel => 'Cancel stop-loss';

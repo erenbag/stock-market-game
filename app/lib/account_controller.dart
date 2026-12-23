@@ -88,6 +88,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   List<AppliedEvent> _events = const [];
   List<Movement> _movements = const [];
 
+  bool _hasDividend = false;
+
   /// Whether the ledger may have movements that [_movements] does not.
   bool _movementsStale = true;
   _Failure? _failure;
@@ -136,6 +138,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// The last 20 trades and dividends, newest first. The same list as long as
   /// there is no new one.
   List<Movement> get movements => _movements;
+
+  /// Whether a dividend has ever been paid, also one that is no longer among
+  /// the [movements].
+  bool get hasDividend => _hasDividend;
 
   AccountStatus get status {
     if (_failure != null) return AccountStatus.storageError;
@@ -481,6 +487,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     final account = await store.load();
     if (_movementsStale) {
       _movements = List.unmodifiable(await store.loadMovements());
+      // Once true it stays true.
+      _hasDividend = _hasDividend || await store.hasDividend();
       _movementsStale = false;
     }
     _account = account;

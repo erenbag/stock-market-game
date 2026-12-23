@@ -67,6 +67,13 @@ class LedgerRows {
     ];
   }
 
+  Future<bool> hasDividend() async {
+    final query = _db.select(_db.cashLedger)
+      ..where((l) => l.kind.equals('dividend'))
+      ..limit(1);
+    return (await query.get()).isNotEmpty;
+  }
+
   Future<int> readCursor() async =>
       (await _db.select(_db.marketCursor).getSingle()).appliedMs;
 

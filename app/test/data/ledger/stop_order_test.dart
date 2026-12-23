@@ -144,6 +144,18 @@ void main() {
     expect(await desk.cash(), 9999766);
   });
 
+  test('shares bought after a partial sale are sold up to its quantity',
+      () async {
+    await desk.buy(10);
+    await desk.stop(10, 4000);
+    await desk.sell(7, at: noon + 10000);
+    await desk.buy(20, at: noon + 20000);
+    final result = await desk.catchUp(noon + 40000);
+    expect(result.events.map(describeApplied),
+        ['30 stop 1 triggered: 10 at 3950']);
+    expect((await desk.store.load()).positions.single.qty, 13);
+  });
+
   test('a stop for part of the holding leaves the rest', () async {
     await desk.buy(10);
     await desk.stop(4, 4000);

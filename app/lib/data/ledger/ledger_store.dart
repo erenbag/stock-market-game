@@ -44,6 +44,9 @@ class LedgerStore {
   Future<List<Movement>> loadMovements([int limit = 20]) =>
       _db.transaction(() => _rows.readMovements(limit));
 
+  /// Whether a dividend has ever been paid.
+  Future<bool> hasDividend() => _db.transaction(_rows.hasDividend);
+
   /// Applies the dividends, fund orders and stop-losses that have come due up
   /// to the last published tick at or before [nowMs]. Does nothing if that
   /// tick has been applied already or there is no data.

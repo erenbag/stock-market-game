@@ -501,7 +501,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get portfolioHoldings => 'Varlıkların';
 
   @override
-  String get portfolioPending => 'Bekleyen emirler';
+  String get portfolioPending => 'Bekleyen fon emirleri';
+
+  @override
+  String get portfolioDividendNote =>
+      'Temettüler nakde eklenir; hissenin kâr/zararına katılmaz.';
 
   @override
   String get portfolioMovements => 'Son hareketler';
@@ -668,12 +672,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String stopNoteQty(String qty) {
-    return 'Emir en çok $qty adet satar. Sonradan aldığın hisseler emre eklenmez.';
+    return 'Emir tetiklenince elindeki hisselerden en çok $qty adet satılır. Yeni hisse alman bu sayıyı artırmaz.';
   }
 
   @override
   String get stopReplaceNote =>
-      'Değiştirmek için bu emri iptal et, sonra yenisini koy.';
+      'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.';
 
   @override
   String get stopCancel => 'Zarar kesi iptal et';

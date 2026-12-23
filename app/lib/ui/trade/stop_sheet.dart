@@ -411,7 +411,8 @@ class _ActiveStopSheetState extends State<_ActiveStopSheet> with OrderSheet {
     final price = market.playback?.priceAt(instrumentId, nowMs);
     final block = controller.tradeBlock(nowMs);
     final account = shownAccount(controller);
-    final error = _isActive(controller) ? refusal : TradeError.alreadyClosed;
+    final isActive = _isActive(controller);
+    final error = isActive ? refusal : TradeError.alreadyClosed;
     final reason = closedOrRefusedText(l10n, block, error,
         (error) => _errorText(l10n, controller, error));
     return SheetFrame(
@@ -434,10 +435,12 @@ class _ActiveStopSheetState extends State<_ActiveStopSheet> with OrderSheet {
             l10n.moneyTl(formatKurus(triggerPriceKurus, locale)),
             strong: true),
         AmountRow(l10n.tradeQty, formatQty(qty, locale)),
-        _distance(l10n, locale, triggerPriceKurus, price),
-        ..._notes(l10n, locale, qty),
-        const SizedBox(height: 4),
-        Text(l10n.stopReplaceNote, style: AppText.caption),
+        if (isActive) ...[
+          _distance(l10n, locale, triggerPriceKurus, price),
+          ..._notes(l10n, locale, qty),
+          const SizedBox(height: 4),
+          Text(l10n.stopReplaceNote, style: AppText.caption),
+        ],
       ],
       button: _stopButton(
         const ValueKey('stop-cancel'),

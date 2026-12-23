@@ -15,6 +15,9 @@ Finder get _sheet => find.byType(BottomSheet);
 Finder get _price => find.byType(TextField).first;
 Finder get _qty => find.byType(TextField).last;
 
+const _replaceNote = 'Değiştirmek için bu emri iptal et, sonra yenisini koy. '
+    'Yenisini koyana kadar bu hissede zarar kes olmaz.';
+
 bool _enabled(WidgetTester tester, Finder button) =>
     tester.widget<ButtonStyleButton>(button).onPressed != null;
 
@@ -72,8 +75,8 @@ void main() {
             'fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.',
         'Uygulama kapalıyken de geçerlidir: satış, uygulamayı bir sonraki '
             'açışında hesabına işlenir.',
-        'Emir en çok 500 adet satar. Sonradan aldığın hisseler emre '
-            'eklenmez.',
+        'Emir tetiklenince elindeki hisselerden en çok 500 adet satılır. '
+            'Yeni hisse alman bu sayıyı artırmaz.',
       ]) {
         expect(find.descendant(of: _sheet, matching: find.text(text)),
             findsOneWidget,
@@ -111,7 +114,7 @@ void main() {
       await _tap(tester, find.byKey(const ValueKey('price-less')));
       expect(_text(tester, _price), '0,01');
       await _enter(tester, _qty, '5');
-      expect(find.textContaining('Emir en çok 5 adet satar.'), findsOneWidget);
+      expect(find.textContaining('en çok 5 adet satılır.'), findsOneWidget);
       await _tap(tester, find.text('Tümü'));
       expect(_text(tester, _qty), '20');
     });
@@ -237,8 +240,9 @@ void main() {
       expect(_confirm, findsNothing);
       for (final text in [
         'Zarar kes fiyatı', '₺40,00', '▼ %4,99', '4', //
-        'Emir en çok 4 adet satar. Sonradan aldığın hisseler emre eklenmez.',
-        'Değiştirmek için bu emri iptal et, sonra yenisini koy.',
+        'Emir tetiklenince elindeki hisselerden en çok 4 adet satılır. '
+            'Yeni hisse alman bu sayıyı artırmaz.',
+        _replaceNote,
       ]) {
         expect(find.descendant(of: _sheet, matching: find.text(text)),
             findsOneWidget,
@@ -255,6 +259,24 @@ void main() {
       expect(app.account.account!.activeStops.single.qty, 10);
     });
 
+    test('after a partial sale it says what is held and what can be sold',
+        (tester, app) async {
+      await app.buy(10);
+      await app.stop(10, 4000);
+      await app.account.tradeStock(
+          clientOrderId: 's', companyId: 'C1', side: TradeSide.sell, qty: 7);
+      await _open(tester, app);
+      expect(find.text('Fiyat ₺42,10 · Elinde 3 adet'), findsOneWidget);
+      const note = 'Emir tetiklenince elindeki hisselerden en çok 10 adet '
+          'satılır. Yeni hisse alman bu sayıyı artırmaz.';
+      expect(find.text(note), findsOneWidget);
+      await app.buy(20);
+      expect(find.text('Fiyat ₺42,10 · Elinde 23 adet'), findsOneWidget);
+      expect(find.text(note), findsOneWidget);
+      await app.tickAt(noon + 60000);
+      expect(app.account.account!.position('C1')!.qty, 13);
+    });
+
     test('fires under the open sheet', (tester, app) async {
       await app.buy(10);
       await app.stop(10, 4000);
@@ -265,6 +287,12 @@ void main() {
               "hareketler'de."),
           findsOneWidget);
       expect(_enabled(tester, _cancel), isFalse);
+      expect(find.text('Zarar kes fiyatı'), findsOneWidget);
+      expect(find.text('Şimdiki fiyattan'), findsNothing);
+      expect(find.textContaining('Fiyat bu düzeye'), findsNothing);
+      expect(find.textContaining('Uygulama kapalıyken'), findsNothing);
+      expect(find.textContaining('Emir tetiklenince'), findsNothing);
+      expect(find.text(_replaceNote), findsNothing);
     });
 
     test('fires before the cancellation reaches it', (tester, app) async {

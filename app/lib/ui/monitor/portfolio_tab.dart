@@ -33,10 +33,18 @@ PortfolioView? currentPortfolio(
 ///
 /// Only the first part follows the [ticker]; the movements are built again when
 /// the account changes.
-class PortfolioTab extends StatelessWidget {
+class PortfolioTab extends StatefulWidget {
   const PortfolioTab({super.key, required this.ticker});
 
   final Listenable ticker;
+
+  @override
+  State<PortfolioTab> createState() => _PortfolioTabState();
+}
+
+class _PortfolioTabState extends State<PortfolioTab> {
+  /// Why trading is closed, as shown above the total.
+  TradeBlock? _shownBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +69,7 @@ class PortfolioTab extends StatelessWidget {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: ListenableBuilder(
-            listenable: ticker,
+            listenable: widget.ticker,
             builder: (context, _) => SliverList.list(
                 children: _live(context, market, controller, names)),
           ),
@@ -95,10 +103,14 @@ class PortfolioTab extends StatelessWidget {
     final account = controller.account;
     final block = controller.tradeBlock(market.nowMs());
     final pending = account?.pendingFundOrders ?? const <FundOrder>[];
+    // Every resume closes trading for a moment, until the clock is checked. The
+    // list would jump if that came and went; what was shown stays instead.
+    if (block != TradeBlock.loading || account == null) _shownBlock = block;
+    final shownBlock = _shownBlock;
     String nameOf(String id) => names[id] ?? id;
     return [
-      if (block != null) ...[
-        ReasonBox(tradeBlockText(l10n, block), block: block),
+      if (shownBlock != null) ...[
+        ReasonBox(tradeBlockText(l10n, shownBlock), block: shownBlock),
         const SizedBox(height: 12),
       ],
       _TotalCard(view),
@@ -121,13 +133,18 @@ class PortfolioTab extends StatelessWidget {
         _Heading(l10n.portfolioAllocation),
         Allocation(view),
         _Heading(l10n.portfolioHoldings),
+        if (controller.hasDividend &&
+            view.lines.any((l) => l.position.kind == InstrumentKind.stock)) ...[
+          Text(l10n.portfolioDividendNote, style: AppText.caption),
+          const SizedBox(height: 8),
+        ],
         for (final line in view.lines) ...[
           HoldingCard(
             key: ValueKey('holding-${line.position.instrumentId}'),
             line: line,
             name: nameOf(line.position.instrumentId),
             stop: account?.activeStop(line.position.instrumentId),
-            ticker: ticker,
+            ticker: widget.ticker,
           ),
           const SizedBox(height: 8),
         ],

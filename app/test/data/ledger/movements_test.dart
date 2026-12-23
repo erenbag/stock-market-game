@@ -86,6 +86,30 @@ void main() {
     expect(await movements(desk), ['0 stockBuy C1 1 4210 -4214']);
   });
 
+  test('hasDividend: a paid one, however long ago', () async {
+    final desk = await TradingDesk.inMemory(market);
+    expect(await desk.store.hasDividend(), isFalse);
+    await desk.buy(10);
+    expect(await desk.store.hasDividend(), isFalse);
+    await desk.catchUp(noon + 30000);
+    expect(await desk.store.hasDividend(), isTrue);
+    for (var qty = 1; qty <= 20; qty++) {
+      await desk.buy(qty, at: noon + 30000);
+    }
+    expect(await movements(desk), everyElement(contains('stockBuy')));
+    expect(await desk.store.hasDividend(), isTrue);
+  });
+
+  test('hasDividend: one that rounds to 0 is not paid', () async {
+    final desk = await TradingDesk.inMemory(handSnapshot(
+      windows: market.windows,
+      dividends: [dividend(noon + 30000, 0)],
+    ));
+    await desk.buy(10);
+    await desk.catchUp(noon + 40000);
+    expect(await desk.store.hasDividend(), isFalse);
+  });
+
   test('the last 20 of 21; at the same time the later one first', () async {
     final desk = await TradingDesk.inMemory(market);
     for (var qty = 1; qty <= 21; qty++) {
