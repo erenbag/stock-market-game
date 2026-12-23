@@ -6,6 +6,9 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ## [Unreleased]
 
+### Added
+- Config: the conditions for reaching a level are in the new `config/levels.json`; `sync_config` validates the file strictly and generates `app/lib/config/level_rules.g.dart` (#20). No level can be reached yet.
+
 ### Changed
 - Engine test suite runs in parallel (`pytest-xdist`, one worker per test file); same tests and coverage gate.
 - Engine: daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.

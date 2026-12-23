@@ -11,7 +11,8 @@ Gelecek veri dosyada durur. Uygulama, sunucu saatiyle düzeltilmiş saatine gör
 
 ## Sonuçlar
 - Tek oyunculu ilk sürümde risk kabul edilir; sızan gelecek fiyat yalnızca kendi oyununu bozar.
-- Saat düzeltmesi gerekir: cihaz saati kaydırılırsa gelecek görünür (FR-03). Sunucu saati kaynağı ve sapma sınırı Faz 4'te yazılır.
+- Saat düzeltmesi gerekir: cihaz saati kaydırılırsa gelecek görünür (FR-03). Kaynak HTTP `Date` başlığıdır (`ServerClock`, Faz 4); sapma sınırı için aşağıdaki nota bak.
+- **Not (2026-12-23, [#72](https://github.com/erenbag/stock-market-game/issues/72)):** saat farkına üst sınır konmaz. Defterin imleci (`market_cursor.applied_ms`) yayımlanmış son tick'i geçemez ve geri gitmez; ileri alınmış bir cihaz saati defteri ve Faz 6'da imleçle sayılacak seviye günlerini en çok yayımlanmış pencere kadar (yaklaşık 12 saat) ileri taşır ([`veri-modeli.md`](../veri-modeli.md) §7).
 - Lig ya da sıralama gelirse bu karar yeniden açılır (2. aşama): o zaman gelecek veri dosyada tutulmaz, yeni ADR yazılır.
 - Mum kovası yeniden kurulumu istemcide test edilir.
 

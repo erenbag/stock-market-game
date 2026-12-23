@@ -1,0 +1,8 @@
+{"levels": [
+  {"level": 2, "conditions": [
+    {"type": "portfolio_hold", "target_return": 0.02, "hold_days": 3, "max_stock_share": 0.5},
+    {"type": "lessons_done"}]},
+  {"level": 3, "conditions": [
+    {"type": "portfolio_hold", "target_return": 0.10, "hold_days": 7, "max_stock_share": 0.5},
+    {"type": "lessons_done"}]}
+]}

@@ -62,6 +62,7 @@ Kaynak: Sürümler (haberler), Piyasa ve fiyat. Faz 2 (üretim), 6 (gösterim).
 
 ### FR-10 Sinyaller 10'da 7
 Kaynak: İlke (sinyaller her zaman tutmaz). Faz 2 (oran), 6 (gösterim).
+Tanım (karar, 2026-12-23): sinyal = söylenti (`kind = rumor`); sinyalin tutması = sonradan doğrulanması (`rumor_confirmed`). Doğrulama ve yalanlama haberleri Faz 6a haber modeliyle gelir; bugünkü motorda henüz yoktur.
 - Verilen: uzun bir haber akışı. Olduğunda: sinyallerin sonucu ölçülür. O zaman: plan hedefi ≥ 1000 sinyal; test en az 500 sinyalde doğru oranının 0,65-0,75 aralığında olduğunu doğrular (`signal_accuracy` = 0,7; plan 2.5; `test_news.py::test_signal_accuracy`).
 
 ### FR-11 Dersler ve tuzaklar
@@ -72,7 +73,11 @@ Kaynak: Dersler, seviye ve ofis. Faz 6.
 
 ### FR-12 Seviyeler ve ofis
 Kaynak: Dersler, seviye ve ofis. Faz 6.
-- Verilen: oyuncu 1. seviyede. Olduğunda: atlama şartlarını sağlar. O zaman: seviye ve ofis arka planı değişir, unvan geri alınmaz; şartlar sağlanmadan açılmayan araçlar (zarar kes, temettü, sektör fonu, göstergeler) kilitlidir.
+Şartların dosyası ve denetimi kodda vardır; seviye atlama, kilitler ve ofis değişimi Faz 6'nın sonraki görevlerindedir.
+- Verilen: oyuncu 1. seviyede. Olduğunda: atlama şartlarını sağlar. O zaman: seviye ve ofis arka planı değişir, unvan geri alınmaz; seviyesi gelmeyen araçlar kilitlidir (2. seviye: zarar kes, sektör fonu, mum grafiği; 3. seviye: göstergeler, şirket değer tablosu).
+- Verilen: atlama şartları. Olduğunda: seviye değerlendirilir. O zaman: ikisi birlikte aranır: (1) toplam değer arka arkaya 3 piyasa günü kapanışında başlangıç parasının en az %2 (3. seviye için 7 gün, %10) üstündedir ve en büyük tek hisse toplamın en çok %50'sidir; (2) bulunulan seviyenin bütün dersleri tamamdır. Uygulama kapalıyken geçen günler sayılır.
+- Verilen: `config/levels.json`. Olduğunda: rakam değişir ve `scripts/sync_config.py` çalışır. O zaman: kod değişmeden yeni şart geçerli olur, kazanılmış unvanlar kalır; geçersiz dosya (bilinmeyen tür ya da alan, yanlış seviye sırası, aralık dışı rakam) nedeni yazılarak reddedilir.
+- Verilen: herhangi bir seviyede temettü hakkı. Olduğunda: ex anı gelir. O zaman: para her seviyede ödenir (FR-07); 2. seviyede açılan şey temettü dersidir.
 - Verilen: büyük ofis. Olduğunda: haber akışı izlenir. O zaman: haber erken ya da fiyat ucuz verilmez (ofis rahatlık sağlar, kazanç sağlamaz).
 
 ### FR-13 Kayıtsız (misafir) oynama
@@ -171,7 +176,7 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 | FR-09 | 2; 6 (#38) | `test_news.py::test_templates_valid`, `::test_news_is_pure`, `::test_fundamental_effect_matches_direction`, `test_publish.py::test_news_has_template_ids_only`, `::test_published_files_hide_internal_values`; ekran: — |
 | FR-10 | 2; 6 (Faz 6 öğesi, ayrı issue yok) | `test_news.py::test_signal_accuracy`, `::test_rates_and_mix`; ekran: — |
 | FR-11 | 6 (#39) | — |
-| FR-12 | 6 (#40, #41, #42; seviye rakamları #20) | — |
+| FR-12 | 6 (#40, #41, #42; seviye rakamları #20) | Şart dosyası: `test_sync_config.py::test_writes_level_rules`, `::test_rejects_level_numbers_out_of_range`, `::test_rejects_malformed_levels`, `level_condition_test.dart`; seviye, kilit ve ofis: — |
 | FR-13 | 7 (#43) | — |
 | FR-14 | 7 (#43, #44) | — |
 | FR-15 | 7 (#45) | — |
@@ -205,8 +210,8 @@ Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 5. **Erişilebilirlik (NFR-09):** %200 yazı ölçeği hedefi öneri; ekran okuyucu ve kontrast oranı kapsamı belirsiz.
 6. **AL ekranında risk göstergesi ve büyük alımda "Emin misin?":** kapandı (2026-12-23). Alım sonrası tek hissenin payı portföyün %50'sini aşınca uyarılır, engellenmez (FR-04).
 7. **"Sen yokken" özetinin kapsamı ve 2 dakikalık turun içeriği (`tasarim.md` > öneri):** FR-15 yalnızca asgari davranışı yazar.
-8. **Seviye atlama şartları ve unvanlar (FR-12):** issue #20'de karar bekliyor.
+8. **Seviye atlama şartları ve unvanlar (FR-12):** kararlaştırıldı (2026-12-23, #20): şartlar FR-12'de ve `config/levels.json`'da; unvanlar Stajyer, Yatırımcı, Uzman. Rakamlar oynanışa göre değişebilir.
 9. **Zarar kes tetiği kapalıyken (FR-05):** kapandı (2026-12-23). Tick yoksa saatlik, sonra günlük mumdan bulunur (FR-05, `veri-modeli.md` §7).
-10. **Sinyalin tanımı (FR-10):** neyin "sinyal" sayıldığı (haberin yön ipucu mu, ayrı bir gösterge mi) Faz 6 planında netleşmeli.
+10. **Sinyalin tanımı (FR-10):** kararlaştırıldı (2026-12-23): sinyal = söylenti, tutması = doğrulanması (FR-10).
 
 2. aşama özellikleri (kaldıraç, açığa satış, halka arz, opsiyon, fiyat etkisi, bulmaca, lig, bildirimler) bu dokümanın kapsamı dışındadır; fiyat etkisi için motor yapısı hazırdır (`test_simulator.py::test_no_impact_equals_default`, `::test_constant_impact_raises_prices`).
