@@ -11,6 +11,8 @@ void main() {
     test('null until the period is full, mean rounded half up', () {
       // (20 + 31) / 2 = 25.5
       expect(sma([10, 20, 31], 2), [null, 15, 26]);
+      // 24.5 rounds up, not to the even 24.
+      expect(sma([24, 25], 2), [null, 25]);
     });
 
     test('a mean below the half rounds down', () {
@@ -32,8 +34,10 @@ void main() {
     });
 
     test('a sum beyond int64 does not wrap', () {
-      expect(sma([9000000000000000000, 9000000000000000000], 2),
-          [null, 9000000000000000000]);
+      expect(sma([9000000000000000000, 9000000000000000000], 2), [
+        null,
+        9000000000000000000,
+      ]);
     });
 
     test('a period below 1 is refused', () {

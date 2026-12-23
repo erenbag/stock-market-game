@@ -55,5 +55,7 @@ List<double?> rsi(List<int> closes, int period) {
 }
 
 void _checkPeriod(int period) {
-  if (period < 1) throw ArgumentError.value(period, 'period', 'must be at least 1');
+  if (period < 1) {
+    throw ArgumentError.value(period, 'period', 'must be at least 1');
+  }
 }
