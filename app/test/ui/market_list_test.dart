@@ -184,12 +184,14 @@ void main() {
       expect(find.text('₺100.000,00'), findsNothing);
     });
 
-    testWidgets('portfolio total shows the starting cash with the lira sign',
+    testWidgets('portfolio has a dash while there is no account',
         (tester) async {
       await pumpMonitor(tester);
       await tester.tap(find.text('Portföy'));
       await tester.pumpAndSettle();
-      expect(find.text('₺100.000,00'), findsOneWidget);
+      expect(find.text('Toplam değer'), findsOneWidget);
+      expect(find.text('Nakit —'), findsOneWidget);
+      expect(find.textContaining('Henüz hissen yok'), findsNothing);
     });
 
     testWidgets('English uses its own phrases and number format',

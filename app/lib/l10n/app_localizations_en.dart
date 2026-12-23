@@ -83,7 +83,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get portfolioEmpty =>
-      'You don\'t own any stocks yet. Browse the Market tab to look at one.';
+      'You don\'t own anything yet. Pick a stock or a fund in the Market tab for your first purchase.';
 
   @override
   String changeUp(String percent) {
@@ -250,7 +250,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blockStorage =>
-      'Your saved account cannot be reached. Nothing was deleted. Free up space on your phone, then close and reopen the app.';
+      'Your saved account cannot be reached. Nothing was deleted. Free up space on your phone, then try again.';
 
   @override
   String get blockAppOutdated =>
@@ -474,6 +474,230 @@ class AppLocalizationsEn extends AppLocalizations {
   String fundErrorNoPrice(String time) {
     return 'This fund has no price right now. Next price: $time. You can place your order after that.';
   }
+
+  @override
+  String monitorCaption(String change) {
+    return 'Portfolio $change · Cash';
+  }
+
+  @override
+  String monitorSummarySemantics(String change, String cash) {
+    return 'Portfolio $change since the start, cash $cash';
+  }
+
+  @override
+  String get portfolioSinceStart => 'since the start';
+
+  @override
+  String portfolioCash(String amount) {
+    return 'Cash $amount';
+  }
+
+  @override
+  String portfolioReserved(String amount) {
+    return '$amount set aside for fund orders';
+  }
+
+  @override
+  String get portfolioAllocation => 'Allocation';
+
+  @override
+  String get portfolioHoldings => 'Your holdings';
+
+  @override
+  String get portfolioPending => 'Waiting orders';
+
+  @override
+  String get portfolioMovements => 'Recent activity';
+
+  @override
+  String get portfolioNothingHeld =>
+      'You don\'t own any stocks or funds right now.';
+
+  @override
+  String get portfolioToMarket => 'Go to the market';
+
+  @override
+  String portfolioStockQty(String qty, String cost) {
+    return '$qty shares · avg. $cost';
+  }
+
+  @override
+  String portfolioFundQty(String units, String cost) {
+    return '$units units · avg. $cost';
+  }
+
+  @override
+  String portfolioShare(String share) {
+    return '$share of your portfolio';
+  }
+
+  @override
+  String portfolioStockSemantics(
+    String name,
+    String qty,
+    String cost,
+    String value,
+    String profit,
+    String share,
+  ) {
+    return '$name, $qty shares, average cost $cost, value $value, $profit, $share of your portfolio';
+  }
+
+  @override
+  String portfolioFundSemantics(
+    String name,
+    String units,
+    String cost,
+    String value,
+    String profit,
+    String share,
+  ) {
+    return '$name, $units units, average cost $cost, value $value, $profit, $share of your portfolio';
+  }
+
+  @override
+  String profitUp(String amount, String percent) {
+    return 'profit $amount, $percent';
+  }
+
+  @override
+  String profitDown(String amount, String percent) {
+    return 'loss $amount, $percent';
+  }
+
+  @override
+  String get profitNone => 'no profit or loss';
+
+  @override
+  String get profitUnknown => 'profit or loss unknown';
+
+  @override
+  String get moveStockBuy => 'Stock purchase';
+
+  @override
+  String get moveStockSale => 'Stock sale';
+
+  @override
+  String get moveStopSale => 'Stop-loss sale';
+
+  @override
+  String get moveFundBuy => 'Fund purchase';
+
+  @override
+  String get moveFundSale => 'Fund sale';
+
+  @override
+  String get moveDividend => 'Dividend';
+
+  @override
+  String moveShares(String qty) {
+    return '$qty shares';
+  }
+
+  @override
+  String moveUnits(String units) {
+    return '$units units';
+  }
+
+  @override
+  String movePrice(String price) {
+    return 'price $price';
+  }
+
+  @override
+  String moveCashIn(String amount) {
+    return '$amount added to cash';
+  }
+
+  @override
+  String moveCashOut(String amount) {
+    return '$amount taken from cash';
+  }
+
+  @override
+  String get stopPlace => 'Set a stop-loss';
+
+  @override
+  String stopActive(String price, String qty) {
+    return 'Stop-loss $price · $qty shares';
+  }
+
+  @override
+  String stopActiveSemantics(String price, String qty, String name) {
+    return 'Stop-loss $price, $qty shares, $name';
+  }
+
+  @override
+  String stopTitle(String company) {
+    return 'Stop-loss · $company';
+  }
+
+  @override
+  String get stopTrigger => 'Sell when the price falls to';
+
+  @override
+  String get stopTriggerPrice => 'Stop-loss price';
+
+  @override
+  String get stopPriceLess => 'Decrease price';
+
+  @override
+  String get stopPriceMore => 'Increase price';
+
+  @override
+  String stopPriceLessHint(String amount) {
+    return 'decrease by $amount';
+  }
+
+  @override
+  String stopPriceMoreHint(String amount) {
+    return 'increase by $amount';
+  }
+
+  @override
+  String stopPriceFormat(String example) {
+    return 'Enter a price like $example, with at most 2 decimals.';
+  }
+
+  @override
+  String get stopDistance => 'From the current price';
+
+  @override
+  String get stopNotePrice =>
+      'When the price falls to this level or below, the shares are sold at the market price of that moment. The sale price can be lower than this level.';
+
+  @override
+  String get stopNoteClosed =>
+      'It also works while the app is closed: the sale is added to your account the next time you open the app.';
+
+  @override
+  String stopNoteQty(String qty) {
+    return 'The order sells at most $qty shares. Shares you buy later are not added to it.';
+  }
+
+  @override
+  String get stopReplaceNote =>
+      'To change it, cancel this order and set a new one.';
+
+  @override
+  String get stopCancel => 'Cancel stop-loss';
+
+  @override
+  String stopPlaced(String price, String qty) {
+    return 'Stop-loss set: $price, $qty shares.';
+  }
+
+  @override
+  String get stopCancelled => 'The stop-loss was cancelled.';
+
+  @override
+  String get stopFired =>
+      'The stop-loss has fired and the shares were sold. See Recent activity.';
+
+  @override
+  String get tradeCancelsStop =>
+      'Selling all your shares also cancels the stop-loss order on this stock.';
 
   @override
   String get stockNotFound => 'Stock not found';

@@ -7,6 +7,7 @@ library;
 import '../config/game_config.g.dart';
 import '../data/market_snapshot.dart';
 import '../data/schema.dart';
+import 'trade_math.dart';
 
 const int hourMs = 3600000;
 const int dayMs = 86400000;
@@ -125,7 +126,7 @@ class MarketPlayback {
   int? navChangeBp(String fundId, int nowMs) {
     final navs = navsUntil(fundId, nowMs);
     if (navs.length < 2) return null;
-    return _changeBp(navs.last.$2, navs[navs.length - 2].$2);
+    return changeBp(navs.last.$2, navs[navs.length - 2].$2);
   }
 
   /// Time of the first NAV after [ms]: one is due at the start of every market
@@ -184,13 +185,6 @@ class MarketPlayback {
         break;
       }
     }
-    return ref == null ? null : _changeBp(price, ref);
-  }
-
-  static int? _changeBp(int value, int ref) {
-    if (ref == 0) return null;
-    final num = (value - ref) * 10000;
-    final q = (num.abs() * 2 + ref) ~/ (2 * ref);
-    return num < 0 ? -q : q;
+    return ref == null ? null : changeBp(price, ref);
   }
 }

@@ -273,6 +273,10 @@ class AccountState {
   Position? position(String instrumentId) =>
       positions.where((p) => p.instrumentId == instrumentId).firstOrNull;
 
+  /// The active stop-loss on [companyId], null if there is none.
+  StopOrder? activeStop(String companyId) =>
+      activeStops.where((s) => s.instrumentId == companyId).firstOrNull;
+
   /// Micro-units of [fundId] that can still be sold: those held, less those in
   /// pending sales.
   int availableUnits(String fundId) {

@@ -10,7 +10,9 @@ import '../../domain/account.dart';
 import '../../domain/catch_up_result.dart';
 import '../../domain/market_events.dart';
 import '../../domain/market_playback.dart';
+import '../../domain/movement.dart';
 import '../../domain/trade_math.dart';
+import '../../domain/trade_preview.dart';
 import '../market_snapshot.dart';
 import 'ledger_catch_up.dart';
 import 'ledger_database.dart';
@@ -37,6 +39,10 @@ class LedgerStore {
   ///
   /// Throws [StateError] if the ledger has no starting state yet.
   Future<AccountState> load() => _db.transaction(_rows.readAccount);
+
+  /// The last [limit] trades and dividends, newest first.
+  Future<List<Movement>> loadMovements([int limit = 20]) =>
+      _db.transaction(() => _rows.readMovements(limit));
 
   /// Applies the dividends, fund orders and stop-losses that have come due up
   /// to the last published tick at or before [nowMs]. Does nothing if that
@@ -134,20 +140,14 @@ class LedgerStore {
         return order == null ? null : StopPlaced(order);
       },
       place: (tickMs, account) async {
-        final price = _stockPrice(snapshot, companyId, tickMs);
-        if (price == null) return const OrderRejected(TradeError.noPrice);
-        if (qty <= 0 || triggerKurus <= 0) {
-          return const OrderRejected(TradeError.invalidQty);
-        }
-        if (qty > (account.position(companyId)?.qty ?? 0)) {
-          return const OrderRejected(TradeError.insufficientQty);
-        }
-        if (account.activeStops.any((s) => s.instrumentId == companyId)) {
-          return const OrderRejected(TradeError.stopExists);
-        }
-        if (triggerKurus >= price) {
-          return const OrderRejected(TradeError.triggerNotBelowPrice);
-        }
+        final error = stopOrderError(
+          account: account,
+          companyId: companyId,
+          qty: qty,
+          triggerKurus: triggerKurus,
+          priceKurus: _stockPrice(snapshot, companyId, tickMs),
+        );
+        if (error != null) return OrderRejected(error);
         return StopPlaced(await _rows.insertStop(StopOrdersCompanion.insert(
           clientOrderId: clientOrderId,
           instrumentId: companyId,

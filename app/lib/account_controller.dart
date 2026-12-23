@@ -10,6 +10,7 @@ import 'data/market_snapshot.dart';
 import 'domain/account.dart';
 import 'domain/catch_up_result.dart';
 import 'domain/market_events.dart';
+import 'domain/movement.dart';
 import 'domain/ticker.dart';
 import 'market_controller.dart';
 
@@ -85,6 +86,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   LedgerDatabase? _ledger;
   AccountState? _account;
   List<AppliedEvent> _events = const [];
+  List<Movement> _movements = const [];
+
+  /// Whether the ledger may have movements that [_movements] does not.
+  bool _movementsStale = true;
   _Failure? _failure;
   bool _pricesMissing = false;
 
@@ -127,6 +132,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// applied by an order included. It only grows: a screen that remembers how
   /// many it has shown finds the new ones behind them.
   List<AppliedEvent> get appliedEvents => _events;
+
+  /// The last 20 trades and dividends, newest first. The same list as long as
+  /// there is no new one.
+  List<Movement> get movements => _movements;
 
   AccountStatus get status {
     if (_failure != null) return AccountStatus.storageError;
@@ -390,6 +399,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
     final store = LedgerStore(ledger);
     final OrderResult result;
+    _movementsStale = true;
     try {
       result = await place(store, snapshot, nowMs);
     } on Object catch (e, st) {
@@ -399,11 +409,13 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     if (result is OrderRejected) {
       if (result.error == TradeError.storage) {
         _failure = const _Failure(TradeBlock.storage, retryable: true);
+      } else {
+        _movementsStale = false;
       }
       return result;
     }
     try {
-      _account = await store.load();
+      await _load(store);
     } on Object catch (e, st) {
       // The order is in the ledger, whatever this says.
       _fail(e, st);
@@ -454,14 +466,24 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       final result = await store.catchUp(snapshot, nowMs);
       if (result.events.isNotEmpty) {
         _events = List.unmodifiable([..._events, ...result.events]);
+        _movementsStale = true;
       }
       _pricesMissing = result.pending;
-      _account = await store.load();
+      await _load(store);
       _failure = null;
       _lastReport = null;
     } on Object catch (e, st) {
       _fail(e, st);
     }
+  }
+
+  Future<void> _load(LedgerStore store) async {
+    final account = await store.load();
+    if (_movementsStale) {
+      _movements = List.unmodifiable(await store.loadMovements());
+      _movementsStale = false;
+    }
+    _account = account;
   }
 
   /// There is never a second connection: one that was given up may still be

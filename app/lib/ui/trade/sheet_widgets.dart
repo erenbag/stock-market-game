@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../account_controller.dart';
+import '../../app_scope.dart';
 import '../../domain/account.dart';
 import '../../domain/money.dart';
 import '../../l10n/app_localizations.dart';
@@ -17,8 +19,12 @@ const sheetFieldShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(8)));
 
 /// The AL and SAT buttons, on the screens and in the sheets.
-ButtonStyle tradeButtonStyle(TradeSide side) => FilledButton.styleFrom(
-      backgroundColor: side == TradeSide.buy ? AppColors.up : AppColors.down,
+ButtonStyle tradeButtonStyle(TradeSide side) =>
+    orderButtonStyle(side == TradeSide.buy ? AppColors.up : AppColors.down);
+
+/// The button that sends an order.
+ButtonStyle orderButtonStyle(Color background) => FilledButton.styleFrom(
+      backgroundColor: background,
       foregroundColor: AppColors.onWarning,
       disabledBackgroundColor: AppColors.surface2,
       disabledForegroundColor: AppColors.textMuted,
@@ -121,10 +127,14 @@ void showOrderMessage(ScaffoldMessengerState messenger, IconData icon,
 
 /// Label and value; the value goes below the label when both do not fit.
 class AmountRow extends StatelessWidget {
-  const AmountRow(this.label, this.value, {super.key, this.strong = false});
+  const AmountRow(this.label, this.value,
+      {super.key, this.strong = false, this.valueSemantics});
 
   final String label;
   final String value;
+
+  /// Read out instead of [value].
+  final String? valueSemantics;
   final bool strong;
 
   @override
@@ -142,7 +152,9 @@ class AmountRow extends StatelessWidget {
                 style: AppText.body.copyWith(
                     fontWeight: weight,
                     color: strong ? AppColors.text : AppColors.textMuted)),
-            Text(value, style: AppText.body.copyWith(fontWeight: weight)),
+            Text(value,
+                semanticsLabel: valueSemantics,
+                style: AppText.body.copyWith(fontWeight: weight)),
           ],
         ),
       ),
@@ -150,36 +162,79 @@ class AmountRow extends StatelessWidget {
   }
 }
 
-/// Why the button is off, or why the last try was refused.
+/// Why the button is off, or why the last try was refused. When it is that the
+/// ledger cannot be used, [block], there is a button to try again.
 class ReasonBox extends StatelessWidget {
-  const ReasonBox(this.text, {super.key});
+  const ReasonBox(this.text, {super.key, this.block});
 
   final String text;
 
+  /// Why trading is closed, if that is the reason.
+  final TradeBlock? block;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-        liveRegion: true,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.warning,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.warning_amber,
-                  color: AppColors.onWarning, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(text,
-                    style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.onWarning)),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.warning,
+          borderRadius: BorderRadius.circular(8),
         ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber,
+                      color: AppColors.onWarning, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(text,
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.onWarning)),
+                  ),
+                ],
+              ),
+            ),
+            if (block == TradeBlock.storage) const _RetryButton(),
+          ],
+        ),
+      );
+}
+
+/// Opens the ledger again; off while that runs.
+class _RetryButton extends StatefulWidget {
+  const _RetryButton();
+
+  @override
+  State<_RetryButton> createState() => _RetryButtonState();
+}
+
+class _RetryButtonState extends State<_RetryButton> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    setState(() => _busy = true);
+    await AppScope.accountOf(context).retry();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: _busy ? null : _retry,
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.onWarning,
+          disabledForegroundColor: AppColors.onWarning.withValues(alpha: 0.75),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+        ),
+        child: Text(AppLocalizations.of(context)!.offlineRetry,
+            style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                decoration: TextDecoration.underline)),
       );
 }
 

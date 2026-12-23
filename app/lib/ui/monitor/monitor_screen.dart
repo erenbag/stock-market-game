@@ -7,10 +7,11 @@ import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
 import '../theme.dart';
-import 'market_tab.dart';
+import '../widgets/change_label.dart';
 import '../widgets/stale_banner.dart';
+import 'market_tab.dart';
 import 'news_placeholder.dart';
-import 'portfolio_placeholder.dart';
+import 'portfolio_tab.dart';
 
 /// Duration of the office -> monitor transition (NFR-01: <= 0.5 s overall).
 const Duration kMonitorTransition = Duration(milliseconds: 250);
@@ -58,6 +59,9 @@ class _MonitorScreenState extends State<MonitorScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
+        // The keyboard belongs to a sheet above. Making room for it here too
+        // leaves the header and the tabs too little with large text.
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Column(
             children: [
@@ -72,7 +76,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                           style: const TextStyle(color: AppColors.accent)),
                     ),
                     // Wraps under large text instead of overflowing.
-                    const Expanded(child: _Cash()),
+                    Expanded(child: _Summary(ticker: _ticker!)),
                     const SizedBox(width: 8),
                   ],
                 ),
@@ -111,7 +115,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                       onKind: (kind) => setState(() => _marketKind = kind),
                     ),
                     const NewsPlaceholder(),
-                    const PortfolioPlaceholder(),
+                    PortfolioTab(ticker: _ticker!),
                   ],
                 ),
               ),
@@ -123,25 +127,45 @@ class _MonitorScreenState extends State<MonitorScreen> {
   }
 }
 
-/// The balance, cash reserved for fund orders included; a dash until the
-/// account has been read. On its own so that a trade rebuilds only this.
-class _Cash extends StatelessWidget {
-  const _Cash();
+/// The return since the start above the balance, cash reserved for fund orders
+/// included; dashes for what is not known. On its own so that a tick or a trade
+/// rebuilds only this.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.ticker});
+
+  final Listenable ticker;
 
   @override
   Widget build(BuildContext context) {
+    final market = AppScope.of(context);
+    final controller = AppScope.accountOf(context);
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final cash = AppScope.accountOf(context).account?.cashKurus;
-    return Wrap(
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      children: [
-        Text(l10n.monitorCash, style: AppText.caption),
-        Text(cash == null ? '—' : l10n.moneyTl(formatKurus(cash, locale)),
-            style: AppText.cash),
-      ],
+    return ListenableBuilder(
+      listenable: ticker,
+      builder: (context, _) {
+        final cash = controller.account?.cashKurus;
+        final cashText =
+            cash == null ? '—' : l10n.moneyTl(formatKurus(cash, locale));
+        final bp = currentPortfolio(market, controller)?.returnBp;
+        return Semantics(
+          container: true,
+          excludeSemantics: true,
+          label: l10n.monitorSummarySemantics(
+              changeSemantics(l10n, bp, locale), cashText),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(l10n.monitorCaption(changeText(bp, locale)),
+                    style: AppText.caption, textAlign: TextAlign.end),
+                Text(cashText, style: AppText.cash),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

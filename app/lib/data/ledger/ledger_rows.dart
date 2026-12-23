@@ -8,6 +8,7 @@ library;
 import 'package:drift/drift.dart';
 
 import '../../domain/account.dart';
+import '../../domain/movement.dart';
 import '../../domain/trade_math.dart';
 import 'ledger_database.dart';
 
@@ -41,6 +42,29 @@ class LedgerRows {
       cursorMs: await readCursor(),
       startingCashKurus: meta.startingCashKurus,
     );
+  }
+
+  /// The last [limit] trades and paid dividends, newest first; of those at the
+  /// same time the one written later comes first.
+  Future<List<Movement>> readMovements(int limit) async {
+    // Each has exactly one such cash row, and time never goes back from one row
+    // to the next (I-5, I-8, I-9).
+    final query = _db.select(_db.cashLedger).join([
+      leftOuterJoin(
+          _db.trades, _db.trades.id.equalsExp(_db.cashLedger.tradeId)),
+      leftOuterJoin(_db.dividendPayouts,
+          _db.dividendPayouts.id.equalsExp(_db.cashLedger.dividendId)),
+    ])
+      ..where(_db.cashLedger.kind.isIn(['buy', 'sell', 'dividend']))
+      ..orderBy([OrderingTerm.desc(_db.cashLedger.id)])
+      ..limit(limit);
+    return [
+      for (final row in await query.get())
+        if (row.readTableOrNull(_db.trades) case final trade?)
+          _tradeMovement(_tradeRecord(trade))
+        else
+          _dividendMovement(row.readTable(_db.dividendPayouts)),
+    ];
   }
 
   Future<int> readCursor() async =>
@@ -260,6 +284,34 @@ TradeRecord _tradeRecord(TradeRow row) => TradeRecord(
       source: TradeSource.values.firstWhere((v) => v.dbName == row.source),
       stopOrderId: row.stopOrderId,
       fundOrderId: row.fundOrderId,
+    );
+
+Movement _tradeMovement(TradeRecord t) {
+  final isBuy = t.side == TradeSide.buy;
+  return Movement(
+    kind: switch (t.kind) {
+      InstrumentKind.fund =>
+        isBuy ? MovementKind.fundBuy : MovementKind.fundSale,
+      InstrumentKind.stock when isBuy => MovementKind.stockBuy,
+      InstrumentKind.stock => t.source == TradeSource.stopLoss
+          ? MovementKind.stopSale
+          : MovementKind.stockSale,
+    },
+    timeMs: t.timeMs,
+    instrumentId: t.instrumentId,
+    qty: t.qty,
+    price: (t.priceKurus ?? t.navE4)!,
+    cashKurus: (isBuy ? -t.grossKurus : t.grossKurus) - t.commissionKurus,
+  );
+}
+
+Movement _dividendMovement(DividendPayoutRow row) => Movement(
+      kind: MovementKind.dividend,
+      timeMs: row.exMs,
+      instrumentId: row.companyId,
+      qty: row.qtyHeld,
+      price: row.amountPerShareKurus,
+      cashKurus: row.amountKurus,
     );
 
 Position _position(PositionRow row) => Position(

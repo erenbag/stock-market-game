@@ -4,7 +4,6 @@ import '../../account_controller.dart';
 import '../../app_scope.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
-import '../../domain/catch_up_result.dart';
 import '../../domain/chart_series.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/money.dart';
@@ -46,9 +45,6 @@ class _FundScreenState extends State<FundScreen> {
   Ticker? _ticker;
   ChartPeriod _period = ChartPeriod.month;
 
-  /// Orders whose cancellation is running.
-  final _cancelling = <int>{};
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -59,34 +55,6 @@ class _FundScreenState extends State<FundScreen> {
   void dispose() {
     _ticker?.dispose();
     super.dispose();
-  }
-
-  Future<void> _cancel(int orderId) async {
-    if (!_cancelling.add(orderId)) return;
-    setState(() {});
-    // The screen may be gone when the cancellation ends; these are not.
-    final l10n = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
-    final account = AppScope.accountOf(context);
-    final result = await account.cancelFundOrder(orderId);
-    if (mounted) setState(() => _cancelling.remove(orderId));
-    if (result is OrderRejected) {
-      showOrderMessage(messenger, Icons.info_outline, AppColors.text,
-          _notCancelledText(l10n, account, orderId, result.error));
-    } else {
-      showOrderMessage(
-          messenger, Icons.check, AppColors.up, l10n.fundCancelled);
-    }
-  }
-
-  /// A closed order was filled, but for the rare one that was given up.
-  String _notCancelledText(AppLocalizations l10n, AccountController account,
-      int orderId, TradeError error) {
-    final gaveUp = account.appliedEvents
-        .any((e) => e is FundOrderVoided && e.order.id == orderId);
-    return error == TradeError.alreadyClosed && !gaveUp
-        ? l10n.fundAlreadyFilled
-        : tradeErrorText(l10n, error);
   }
 
   @override
@@ -174,16 +142,14 @@ class _FundScreenState extends State<FundScreen> {
                     ),
                     const SizedBox(height: 16),
                     if (pending.isNotEmpty && block != null) ...[
-                      ReasonBox(tradeBlockText(l10n, block)),
+                      ReasonBox(tradeBlockText(l10n, block), block: block),
                       const SizedBox(height: 8),
                     ],
                     for (final order in pending) ...[
                       PendingOrderCard(
+                        key: ValueKey('fund-order-${order.id}'),
                         order: order,
-                        onCancel:
-                            block == null && !_cancelling.contains(order.id)
-                                ? () => _cancel(order.id)
-                                : null,
+                        enabled: block == null,
                       ),
                       const SizedBox(height: 8),
                     ],

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -31,7 +32,11 @@ AccountController idleAccount(MarketController market) {
 
 /// C1 "Bulutkuşu Yazılım" and C2 "Derinsu Petrol" for [hours] from [noon]. C1
 /// is at 42.10 but for the ticks in [c1], C2 at 50.00.
-MarketSnapshot tradingMarket({int hours = 4, Map<int, int> c1 = const {}}) {
+MarketSnapshot tradingMarket({
+  int hours = 4,
+  Map<int, int> c1 = const {},
+  List<DividendRecord> dividends = const [],
+}) {
   final prices = List.filled(hours * 360, 4210);
   c1.forEach((tick, price) => prices[tick] = price);
   const reference = Candle(
@@ -63,15 +68,20 @@ MarketSnapshot tradingMarket({int hours = 4, Map<int, int> c1 = const {}}) {
     funds: const FundNav({
       'F1': [(noon - 54000000, 30000)]
     }),
-    corporate: const Corporate(dividends: []),
+    corporate: Corporate(dividends: dividends),
   );
 }
 
 /// The seven funds from [noon] to midnight of the next day. DNGE has had NAVs of
 /// 1.0228 and 1.0250; [nextDnge] is published at [nav1], 1.0600 a day later.
 /// TKFN has its first NAV, or gets it at [nav1] when it [tkfnIsNew].
-MarketSnapshot fundMarket({int nextDnge = 10250, bool tkfnIsNew = false}) {
-  final base = tradingMarket(hours: 36);
+MarketSnapshot fundMarket({
+  int nextDnge = 10250,
+  bool tkfnIsNew = false,
+  Map<int, int> c1 = const {},
+  List<DividendRecord> dividends = const [],
+}) {
+  final base = tradingMarket(hours: 36, c1: c1, dividends: dividends);
   const nav0 = nav1 - 86400000;
   List<(int, int)> navs(int before, int now) =>
       [(nav0 - 86400000, before), (nav0, now), (nav1, 99999)];
@@ -197,6 +207,34 @@ class TestAccount extends AccountController {
   Future<OrderResult> cancelFundOrder(int id) =>
       _disturb(() => super.cancelFundOrder(id));
 
+  @override
+  Future<OrderResult> placeStop({
+    required String clientOrderId,
+    required String companyId,
+    required int qty,
+    required int triggerKurus,
+  }) {
+    sentIds.add(clientOrderId);
+    return _disturb(() => super.placeStop(
+        clientOrderId: clientOrderId,
+        companyId: companyId,
+        qty: qty,
+        triggerKurus: triggerKurus));
+  }
+
+  @override
+  Future<OrderResult> cancelStop(int id) =>
+      _disturb(() => super.cancelStop(id));
+
+  int retries = 0;
+
+  @override
+  Future<void> retry() async {
+    retries++;
+    await hold?.future;
+    await super.retry();
+  }
+
   Future<OrderResult> _disturb(Future<OrderResult> Function() order) async {
     await hold?.future;
     final refuse = refuseNext;
@@ -209,10 +247,15 @@ class TestAccount extends AccountController {
   }
 }
 
-/// The whole app on an in-memory ledger and a clock that only the test moves.
+/// The whole app on an in-memory ledger, or that in [_file], and a clock that
+/// only the test moves.
 class TradingApp {
-  TradingApp._(this.tester, MarketSnapshot snapshot) {
-    source = FakeSource(cached: snapshot, deviceNowMs: () => now)
+  TradingApp._(this.tester, this._snapshot, this._locale, this._toLocal, this._file);
+
+  void _compose() {
+    final file = _file;
+    _raw = file == null ? sqlite3.openInMemory() : sqlite3.open(file.path);
+    source = FakeSource(cached: _snapshot, deviceNowMs: () => now)
       ..clock.synced = true;
     market = MarketController(source: source);
     account = TestAccount(
@@ -222,18 +265,31 @@ class TradingApp {
   }
 
   final WidgetTester tester;
-  final _raw = sqlite3.openInMemory();
-  late final FakeSource source;
-  late final MarketController market;
-  late final TestAccount account;
+  final MarketSnapshot _snapshot;
+  final Locale _locale;
+  final ToLocal _toLocal;
+  final File? _file;
+  late Database _raw;
+  late FakeSource source;
+  late MarketController market;
+  late TestAccount account;
   int now = noon;
 
-  Future<void> _start(Locale locale, ToLocal toLocal) async {
+  /// Ends the app and starts it again: new controllers and a new connection to
+  /// the same file.
+  Future<void> restart() async {
+    expect(_file, isNotNull, reason: 'needs onFile');
+    await _close();
+    await _start();
+  }
+
+  Future<void> _start() async {
+    _compose();
     await tester.pumpWidget(StockGameApp(
         controller: market,
         account: account,
-        locale: locale,
-        toLocal: toLocal));
+        locale: _locale,
+        toLocal: _toLocal));
     account.start();
     await market.start();
     await account.idle;
@@ -267,6 +323,14 @@ class TradingApp {
   Future<void> openSheet(String button) async {
     await tester.ensureVisible(find.text(button));
     await tester.tap(find.text(button));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the Portfolio tab from the office.
+  Future<void> openPortfolio() async {
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Monit[ö]?o?r$')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Tab).last);
     await tester.pumpAndSettle();
   }
 
@@ -320,11 +384,34 @@ class TradingApp {
     await tester.pump();
   }
 
+  /// Places a stop-loss without the sheet.
+  Future<void> stop(int qty, int triggerKurus, {String companyId = 'C1'}) async {
+    final result = await account.placeStop(
+        clientOrderId: 'direct-stop-$triggerKurus-$now',
+        companyId: companyId,
+        qty: qty,
+        triggerKurus: triggerKurus);
+    expect(result, isA<StopPlaced>());
+    account.sentIds.clear();
+    await tester.pump();
+  }
+
   int get trades => _count('trades');
+  int get stops => _count('stop_orders');
   int get fundOrders => _count('fund_orders');
 
   int _count(String table) =>
       _raw.select('SELECT COUNT(*) AS n FROM $table').single['n'] as int;
+}
+
+/// An empty ledger file, deleted after the test. Creating one looks for old
+/// backups on the disk, which cannot be done on the fake clock of a test.
+Future<File> _createLedger(WidgetTester tester) async {
+  final dir = Directory.systemTemp.createTempSync('trading_app_');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final file = File('${dir.path}/ledger.sqlite');
+  await tester.runAsync(() async => (await LedgerDatabase.open(file)).close());
+  return file;
 }
 
 /// A widget test with a running [TradingApp] on a 360 x [height] dp screen.
@@ -339,6 +426,7 @@ void tradingTest(
   double height = 800,
   double textScale = 1,
   ToLocal toLocal = istanbulTime,
+  bool onFile = false,
 }) {
   testWidgets(name, (tester) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -347,8 +435,9 @@ void tradingTest(
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    final app = TradingApp._(tester, market());
-    await app._start(locale, toLocal);
+    final file = onFile ? await _createLedger(tester) : null;
+    final app = TradingApp._(tester, market(), locale, toLocal, file);
+    await app._start();
     await body(tester, app);
     await app._close();
   });

@@ -15,6 +15,7 @@ import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/account.dart';
+import 'package:stockgame/domain/movement.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
 
@@ -779,6 +780,49 @@ void main() {
       rig.notified = 0;
       expect(await rig.buy(100000), rejectedWith(TradeError.insufficientCash));
       expect(rig.notified, 0);
+    });
+  });
+
+  group('movements', () {
+    List<int> quantities(_Rig rig) =>
+        [for (final m in rig.account.movements) m.qty];
+
+    test('follow orders and events, before listeners are told', () async {
+      final rig = _Rig(market: _market(c1: {30: 3950}));
+      expect(rig.account.movements, isEmpty);
+      await rig.start();
+      expect(rig.account.movements, isEmpty);
+      final seen = <int>[];
+      rig.account.addListener(() => seen.add(rig.account.movements.length));
+      await rig.buy(10);
+      expect(quantities(rig), [10]);
+      await rig.stop(4, 4000);
+      await rig.tickAt(noon + 300000);
+      expect(quantities(rig), [4, 10]);
+      expect(rig.account.movements.first.kind, MovementKind.stopSale);
+      expect(seen, [1, 1, 2]);
+    });
+
+    test('are not read again when only time passes', () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.buy(10);
+      final before = rig.account.movements;
+      await rig.tickAt(noon + 10000);
+      await rig.tickAt(noon + 2 * _minute); // writes the cursor
+      expect(rig.cursor(), noon + 2 * _minute);
+      expect(rig.account.movements, same(before));
+    });
+
+    test('are complete after a read that failed', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.faults.failReadsAfterTrade = true;
+      expect(await rig.buy(10), isA<OrderDone>());
+      expect(rig.account.movements, isEmpty);
+      rig.faults.failReadsAfterTrade = false;
+      await rig.tickAt(noon + 10000);
+      expect(quantities(rig), [10]);
     });
   });
 

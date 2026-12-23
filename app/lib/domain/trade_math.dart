@@ -97,6 +97,38 @@ int removedCostKurus(int costBasis, int sellQty, int qty) {
       BigInt.from(costBasis) * BigInt.from(sellQty), BigInt.from(qty)));
 }
 
+/// Change from [reference] to [value] in basis points, half away from zero, so
+/// that a fall is rounded like a rise. Null when [reference] is not positive or
+/// the result does not fit in int64.
+int? changeBp(int value, int reference) {
+  if (reference <= 0) return null;
+  final change =
+      (BigInt.from(value) - BigInt.from(reference)) * BigInt.from(10000);
+  final bp = _halfUp(change.abs(), BigInt.from(reference));
+  final signed = change.isNegative ? -bp : bp;
+  return signed.isValidInt ? signed.toInt() : null;
+}
+
+/// What a share of a position has cost on average, half up.
+///
+/// Throws [ArgumentError] unless [costBasis] >= 0 and [qty] is positive.
+int averageCostKurus(int costBasis, int qty) {
+  _require(costBasis >= 0, 'costBasis must not be negative');
+  _require(qty > 0, 'qty must be positive');
+  return _toInt(_halfUp(BigInt.from(costBasis), BigInt.from(qty)));
+}
+
+/// What a fund unit has cost on average, in TL x 10^4 like a NAV, half up.
+///
+/// Throws [ArgumentError] unless [costBasis] >= 0 and [units] (micro-units) is
+/// positive, [TradeOverflow] if the result does not fit in int64.
+int averageCostE4(int costBasis, int units) {
+  _require(costBasis >= 0, 'costBasis must not be negative');
+  _require(units > 0, 'units must be positive');
+  return _toInt(
+      _halfUp(BigInt.from(costBasis) * _fundScale, BigInt.from(units)));
+}
+
 /// The largest quantity whose value at [priceKurus] plus commission fits
 /// [availableKurus]; 0 if not even one does.
 ///

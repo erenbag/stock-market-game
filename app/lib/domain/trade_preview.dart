@@ -1,4 +1,4 @@
-/// What a stock order would do right now, for the confirmation sheet.
+/// What a stock order would do right now, for the confirmation sheets.
 library;
 
 import 'account.dart';
@@ -73,4 +73,26 @@ class StockTradePreview {
 
   /// Why the ledger would refuse the order, null if it would not.
   final TradeError? error;
+}
+
+/// Why the ledger refuses a stop-loss on [companyId] at [priceKurus], null if it
+/// does not. The ledger itself uses this. [qty] and [triggerKurus] are null when
+/// none was entered.
+TradeError? stopOrderError({
+  required AccountState account,
+  required String companyId,
+  required int? qty,
+  required int? triggerKurus,
+  required int? priceKurus,
+}) {
+  if (priceKurus == null || priceKurus <= 0) return TradeError.noPrice;
+  if (qty == null || qty <= 0 || triggerKurus == null || triggerKurus <= 0) {
+    return TradeError.invalidQty;
+  }
+  if (qty > (account.position(companyId)?.qty ?? 0)) {
+    return TradeError.insufficientQty;
+  }
+  if (account.activeStop(companyId) != null) return TradeError.stopExists;
+  if (triggerKurus >= priceKurus) return TradeError.triggerNotBelowPrice;
+  return null;
 }

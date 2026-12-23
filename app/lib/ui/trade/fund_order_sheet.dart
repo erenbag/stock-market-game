@@ -267,7 +267,7 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
       notices: [
         if (block == null && preview.roundedToAll && units != null)
           SheetNote(l10n.fundRoundedToAll(formatUnits(units, locale))),
-        if (reason != null) ReasonBox(reason),
+        if (reason != null) ReasonBox(reason, block: block),
       ],
       details: [
         if (block == null) ...[

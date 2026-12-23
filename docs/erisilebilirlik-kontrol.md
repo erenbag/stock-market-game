@@ -23,6 +23,11 @@ Hazırlık: Ayarlar > Erişilebilirlik > TalkBack açık; Ayarlar > Ekran > Yaz�
 | Monitör › Fon | Hisse / Fon seçimi seçili durumu söyler; satır "Fon, risk 7 üzerinden 3, fiyat, yükseliş/düşüş yüzde" diye okunur | | Faz 5, cihazda denenecek |
 | Fon | Odak sırası: geri, ad, kod ve risk, fiyat, değişim, grafik, dönem, bekleyen emir, AL/SAT; "Emri iptal et" hangi emir olduğunu söyler | | Faz 5, cihazda denenecek |
 | Fon emri penceresi | Tutar ya da pay, hızlı tutarlar, "En çok" ve "Tümünü sat" değeriyle okunur; tamamı satılacaksa not kendiliğinden okunur | | Faz 5, cihazda denenecek |
+| Monitör başlığı | "Portföy başlangıçtan beri yükseliş/düşüş yüzde, nakit" tek cümle okunur | | Faz 5, cihazda denenecek |
+| Portföy | Toplam kartı tek öğe; varlık satırı "ad, adet, ortalama maliyet, değer, kâr/zarar, pay" diye okunur ve açılır; zarar kes düğmesi hangi hisse olduğunu söyler | | Faz 5, cihazda denenecek |
+| Portföy | Bekleyen emirde "Emri iptal et" fonu ve emri söyler; hareket satırı tek cümle okunur, nakde giren ve çıkan ayrılır | | Faz 5, cihazda denenecek |
+| Zarar kes penceresi | Odak sırası: başlık, kapat, fiyat ve eldeki adet, fiyat, adet, uzaklık, notlar, düğme; ret nedeni ve sonuç kendiliğinden okunur | | Faz 5, cihazda denenecek |
+| İşlem kapalı bandı | Kayda ulaşılamıyorsa neden ve "Tekrar dene" okunur; deneme sürerken düğme devre dışı | | Faz 5, cihazda denenecek |
 | Eğitim | "Dersler yakında" ve açıklama okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Profil | Seviye, Dil, Veri ve sürüm satırı sırayla okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Bayat bant | "Veri güncel değil · son güncelleme SS:DD" okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |

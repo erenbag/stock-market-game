@@ -285,6 +285,82 @@ void main() {
         h.dispose();
       });
 
+      tradingTest('portfolio, empty', height: 640, textScale: scale,
+          (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.openPortfolio();
+        await check(tester);
+        app.account.closeTrading(TradeBlock.storage);
+        await tester.pumpAndSettle();
+        await check(tester);
+        h.dispose();
+      });
+
+      tradingTest('portfolio, from top to bottom', market: fundMarket,
+          height: 640, textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.holdFund();
+        await app.buy(500);
+        await app.stop(500, 4000);
+        await app.buy(3, companyId: 'C2');
+        await app.orderFund(amountKurus: 10000);
+        await app.openPortfolio();
+        await check(tester);
+        final last = find.byKey(const ValueKey('movement-2'));
+        for (var i = 0; i < 20 && last.hitTestable().evaluate().isEmpty; i++) {
+          await tester.drag(
+              find.byType(CustomScrollView), const Offset(0, -250));
+          await tester.pumpAndSettle();
+          await check(tester);
+        }
+        expect(last.hitTestable(), findsOneWidget);
+        h.dispose();
+      });
+
+      tradingTest('stop-loss, with the keyboard, too high, placed and shown',
+          height: 640, textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.buy(10);
+        await app.openPortfolio();
+        final open = find.byKey(const ValueKey('stop-C1'));
+        Future<void> bringUp(Finder target) async {
+          await tester.scrollUntilVisible(target, 100,
+              scrollable: find
+                  .descendant(
+                      of: find.byType(CustomScrollView),
+                      matching: find.byType(Scrollable))
+                  .first);
+          await tester.pumpAndSettle();
+        }
+
+        await bringUp(open);
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        await check(tester);
+        for (final label in ['Fiyatı azalt', 'Fiyatı artır', 'Adedi azalt']) {
+          expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+        }
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        final price = find.byType(TextField).first;
+        await tester.enterText(price, '99');
+        await tester.pumpAndSettle();
+        await check(tester);
+        final button = find.byKey(const ValueKey('stop-confirm'));
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(340));
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.enterText(price, '40');
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await check(tester);
+        await bringUp(open);
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('stop-cancel')), findsOneWidget);
+        await check(tester);
+        h.dispose();
+      });
+
       tradingTest('monitor with a balance', height: 640, textScale: scale,
           (tester, app) async {
         final h = tester.ensureSemantics();

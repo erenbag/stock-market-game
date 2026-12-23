@@ -85,4 +85,52 @@ void main() {
   test('without an account the amounts are still known', () {
     expect(_preview(null, buy, 10, 4210), (42100, 42, 42142, null, null));
   });
+
+  group('stopOrderError', () {
+    TradeError? error(int? qty, int? trigger, {int? price = 4500, int? stop}) =>
+        stopOrderError(
+          account: AccountState(
+            cashKurus: 0,
+            positions: const [
+              Position(
+                  instrumentId: 'C1',
+                  kind: InstrumentKind.stock,
+                  qty: 10,
+                  costBasisKurus: 42142),
+            ],
+            activeStops: [
+              if (stop != null)
+                StopOrder(
+                    id: stop,
+                    clientOrderId: 's',
+                    instrumentId: 'C1',
+                    qty: 1,
+                    triggerPriceKurus: 1,
+                    status: StopOrderStatus.active,
+                    createdMs: 0),
+            ],
+            pendingFundOrders: const [],
+            cursorMs: 0,
+            startingCashKurus: 1,
+          ),
+          companyId: 'C1',
+          qty: qty,
+          triggerKurus: trigger,
+          priceKurus: price,
+        );
+
+    test('is the refusal of the ledger', () {
+      expect(error(10, 4499), isNull);
+      expect(error(10, 4500), TradeError.triggerNotBelowPrice);
+      expect(error(11, 4000), TradeError.insufficientQty);
+      for (final (qty, trigger) in [
+        (0, 4000), (null, 4000), (10, 0), (10, null), //
+      ]) {
+        expect(error(qty, trigger), TradeError.invalidQty);
+      }
+      expect(error(10, 4000, price: null), TradeError.noPrice);
+      expect(error(10, 4000, price: 0), TradeError.noPrice);
+      expect(error(10, 4000, stop: 1), TradeError.stopExists);
+    });
+  });
 }

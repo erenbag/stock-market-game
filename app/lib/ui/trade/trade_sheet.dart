@@ -56,7 +56,7 @@ class _Quote {
             playback != null &&
             qty != null &&
             preview.error == null
-        ? _shareAfterBuyBp(account, playback, nowMs, company.id, qty)
+        ? _shareAfterBuyBp(account, playback, nowMs, company.id, price!, qty)
         : null;
   }
 
@@ -80,25 +80,10 @@ class _Quote {
           (error) => tradeErrorText(l10n, error));
 
   static int _shareAfterBuyBp(AccountState account, MarketPlayback playback,
-      int nowMs, String companyId, int qty) {
-    final prices = <String, int>{};
-    final navs = <String, int>{};
-    void addPrice(String id) {
-      final price = playback.priceAt(id, nowMs);
-      if (price != null) prices[id] = price;
-    }
-
-    addPrice(companyId);
-    for (final p in account.positions) {
-      switch (p.kind) {
-        case InstrumentKind.stock:
-          addPrice(p.instrumentId);
-        case InstrumentKind.fund:
-          final nav = playback.navAt(p.instrumentId, nowMs);
-          if (nav != null) navs[p.instrumentId] = nav;
-      }
-    }
-    return concentrationBpAfterBuy(account, prices, navs, companyId, qty);
+      int nowMs, String companyId, int priceKurus, int qty) {
+    final (:pricesKurus, :navsE4) = heldQuotes(account, playback, nowMs);
+    return concentrationBpAfterBuy(account,
+        {...pricesKurus, companyId: priceKurus}, navsE4, companyId, qty);
   }
 }
 
@@ -234,7 +219,14 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
         ),
         const SizedBox(height: 12),
       ],
-      notices: [if (reason != null) ReasonBox(reason)],
+      notices: [
+        if (block == null &&
+            !_isBuy &&
+            qty == held &&
+            account?.activeStop(widget.company.id) != null)
+          SheetNote(l10n.tradeCancelsStop),
+        if (reason != null) ReasonBox(reason, block: block),
+      ],
       details: [
         if (block == null) ...[
           AmountRow(l10n.tradeGross, money(preview.grossKurus)),
@@ -375,7 +367,7 @@ class _ConcentrationDialog extends StatelessWidget {
             const SizedBox(height: 16),
           ],
           if (reason != null) ...[
-            ReasonBox(reason),
+            ReasonBox(reason, block: quote.block),
             const SizedBox(height: 16),
           ],
           Row(

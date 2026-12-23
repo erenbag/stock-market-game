@@ -213,4 +213,27 @@ void main() {
       expect(maxFundAmountKurus(available), amount, reason: '$available');
     }
   });
+
+  test('changeBp rounds half away from zero, both ways', () {
+    for (final (value, ref, bp) in [
+      (45000, 42142, 678),
+      (4000, 4500, -1111),
+      (20001, 20000, 1),
+      (19999, 20000, -1),
+      (20000, 20000, 0),
+      (0, 5, -10000),
+      (9223372036854775807, 9223372036854775806, 0),
+    ]) {
+      expect(changeBp(value, ref), bp, reason: '$value / $ref');
+    }
+    expect(changeBp(1, 0), isNull);
+    expect(changeBp(9223372036854775807, 1), isNull);
+  });
+
+  test('average cost per share and per fund unit, half up', () {
+    expect(averageCostKurus(42142, 10), 4214);
+    expect(averageCostKurus(42145, 10), 4215);
+    expect(averageCostE4(10010, 97560975), 10260);
+    expect(averageCostE4(0, 5), 0);
+  });
 }
