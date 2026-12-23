@@ -88,10 +88,18 @@ class _MonitorScreenState extends State<MonitorScreen> {
                   labelColor: AppColors.accent,
                   unselectedLabelColor: AppColors.textMuted,
                   dividerColor: AppColors.surface2,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   tabs: [
-                    Tab(text: l10n.monitorTabMarket),
-                    Tab(text: l10n.monitorTabNews),
-                    Tab(text: l10n.monitorTabPortfolio),
+                    // Large text shrinks instead of being cut.
+                    for (final label in [
+                      l10n.monitorTabMarket,
+                      l10n.monitorTabNews,
+                      l10n.monitorTabPortfolio,
+                    ])
+                      Tab(
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown, child: Text(label)),
+                      ),
                   ],
                 ),
               ),

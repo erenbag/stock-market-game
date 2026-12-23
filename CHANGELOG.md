@@ -47,6 +47,7 @@ Phase 5: trading (stocks, funds, stop-loss, dividends, portfolio; [PR #80](https
 
 ### Changed
 - App version is now `0.3.0+3`.
+- App: with large text the tab names of the monitor shrink instead of being cut.
 - App: the Learn tab says that you can trade while the lessons are being made.
 - App: Android cloud backup and device-to-device transfer of game data are turned off until the Phase 7 account sync.
 - Data model for the on-device database is final (`docs/veri-modeli.md`); fund orders fill at the next daily NAV (ADR-0011).

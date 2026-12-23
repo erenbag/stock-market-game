@@ -28,6 +28,11 @@ mixin OrderSheet<T extends StatefulWidget> on State<T> {
   /// Why the last try was refused, until the next one or another input, or
   /// until a tick at which the reason has passed.
   TradeError? refusal;
+  int _refusals = 0;
+
+  /// For the [ReasonBox]: a new one for every refusal, so that the same reason
+  /// is read out and scrolled into sight again.
+  Key get reasonKey => ValueKey(_refusals);
 
   /// That of the screen below.
   Listenable get ticker;
@@ -111,6 +116,7 @@ mixin OrderSheet<T extends StatefulWidget> on State<T> {
           busy = false;
           _accountBefore = null;
           refusal = result.error;
+          _refusals++;
         });
       }
       if (!isOpen) {

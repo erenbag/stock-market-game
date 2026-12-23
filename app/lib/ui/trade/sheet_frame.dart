@@ -21,7 +21,7 @@ Future<void> showAppSheet(BuildContext context, WidgetBuilder builder) =>
 ///
 /// The [notices] stay in sight above the button, unless the text is so large
 /// that together they would fill the space above the keyboard: then they come
-/// between [input] and [details].
+/// between [input] and [details], and a new [ReasonBox] is scrolled into sight.
 class SheetFrame extends StatelessWidget {
   const SheetFrame({
     super.key,
@@ -71,7 +71,12 @@ class SheetFrame extends StatelessWidget {
                       ...input,
                       if (noticesScroll)
                         for (final notice in notices) ...[
-                          notice,
+                          if (notice is ReasonBox)
+                            _ScrolledIntoSight(
+                                key: ValueKey((notice.key, notice.text)),
+                                child: notice)
+                          else
+                            notice,
                           const SizedBox(height: 8),
                         ],
                       ...details,
@@ -98,4 +103,36 @@ class SheetFrame extends StatelessWidget {
         ),
       );
   }
+}
+
+/// Scrolls just far enough to show [child] whole when it appears. Another key
+/// makes it appear again.
+class _ScrolledIntoSight extends StatefulWidget {
+  const _ScrolledIntoSight({required super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ScrolledIntoSight> createState() => _ScrolledIntoSightState();
+}
+
+class _ScrolledIntoSightState extends State<_ScrolledIntoSight> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // The second changes nothing unless the child is too tall for the space:
+      // then its beginning is what shows.
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: policy);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

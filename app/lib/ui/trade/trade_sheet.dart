@@ -226,7 +226,7 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
             qty == held &&
             account?.activeStop(widget.company.id) != null)
           SheetNote(l10n.tradeCancelsStop),
-        if (reason != null) ReasonBox(reason, block: block),
+        if (reason != null) ReasonBox(reason, key: reasonKey, block: block),
       ],
       details: [
         if (block == null) ...[

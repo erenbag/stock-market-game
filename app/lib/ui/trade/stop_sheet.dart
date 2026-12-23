@@ -274,7 +274,9 @@ class _NewStopSheetState extends State<_NewStopSheet> with OrderSheet {
         ),
         const SizedBox(height: 12),
       ],
-      notices: [if (reason != null) ReasonBox(reason, block: block)],
+      notices: [
+        if (reason != null) ReasonBox(reason, key: reasonKey, block: block),
+      ],
       details: [
         _distance(l10n, locale, trigger, price),
         ..._notes(l10n, locale, qty),
@@ -429,7 +431,9 @@ class _ActiveStopSheetState extends State<_ActiveStopSheet> with OrderSheet {
             style: AppText.caption),
         const SizedBox(height: 12),
       ],
-      notices: [if (reason != null) ReasonBox(reason, block: block)],
+      notices: [
+        if (reason != null) ReasonBox(reason, key: reasonKey, block: block),
+      ],
       details: [
         AmountRow(l10n.stopTriggerPrice,
             l10n.moneyTl(formatKurus(triggerPriceKurus, locale)),
