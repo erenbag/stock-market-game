@@ -13,6 +13,7 @@ import math
 from dataclasses import dataclass
 from itertools import count, pairwise
 
+from market_engine.config import load_config
 from market_engine.corporate import (
     DAY_MS,
     EPOCH_MONDAY_MS,
@@ -47,7 +48,7 @@ from market_engine.model import (
 from market_engine.news import HOUR_MS, NewsEvent, news_for_hour
 from market_engine.news_v2 import Effect, Hour, NewsModel, earnings_effects, events_of_hour
 from market_engine.rng import Rng
-from market_engine.universe import Company, Universe
+from market_engine.universe import Company, Universe, build_universe
 
 WEEK_MS = 7 * DAY_MS
 _EARNINGS_OFFSET_MS = 6 * HOUR_MS
@@ -402,3 +403,10 @@ class Simulator:
                 navs[f.id] = nav
                 out.fund_navs.append(FundNav(f.id, nav_t, nav))
             day += 1
+
+
+def live_simulator(seed: bytes, schedule: tuple[tuple[NewsModel, int], ...]) -> Simulator:
+    """The simulator of every command; the schedule has no default so that none forgets it."""
+    return Simulator(
+        build_universe(), Rng(seed), load_config().signal_accuracy, schedule=schedule
+    )

@@ -86,11 +86,11 @@ _state = st.builds(
 @SETTINGS
 @given(_state, st.text(alphabet="0123456789abcdef", min_size=8, max_size=16))
 def test_state_roundtrip_exact(state, fingerprint):
-    saved = state_from_bytes(state_to_bytes(state, fingerprint))
+    saved = state_from_bytes(state_to_bytes(state, fingerprint, ()))
     assert saved.seed_fingerprint == fingerprint
     assert saved.state == state
     # serialisation itself is canonical
-    assert state_to_bytes(saved.state, fingerprint) == state_to_bytes(state, fingerprint)
+    assert state_to_bytes(saved.state, fingerprint, ()) == state_to_bytes(state, fingerprint, ())
 
 
 START = 1_798_761_600_000

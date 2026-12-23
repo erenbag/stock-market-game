@@ -13,13 +13,20 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from importlib import resources
+from itertools import pairwise
+from typing import TYPE_CHECKING
 
 from market_engine.corporate import DAY_MS, earnings_surprise, earnings_time
-from market_engine.news import GRID_MS, SLOTS_PER_HOUR, NewsEvent
+from market_engine.errors import StateError, UsageError
+from market_engine.news import GRID_MS, HOUR_MS, SLOTS_PER_HOUR, NewsEvent
 from market_engine.rng import Rng
 from market_engine.universe import Company, Universe
+
+if TYPE_CHECKING:
+    from market_engine.state import SavedState  # state imports this module
 
 _MINUTE_MS = 60_000
 _SHAPES = ("linear", "decay")
@@ -142,7 +149,66 @@ class NewsModel:
 
 
 MODELS: dict[int, NewsModel] = {2: NewsModel(2)}
-LIVE_SCHEDULE: tuple[tuple[int, int], ...] = ()  # (version, from_ms), ascending
+# (version, from_ms), ascending; from_ms is the start of a 6-hour window. A new row must lie at
+# least 48 hours after the merge: docs/runbook.md, RUNBOOK_SWITCH.
+LIVE_SCHEDULE: tuple[tuple[int, int], ...] = ()
+RUNBOOK_SWITCH = "Model geçişi ve geri dönüş"
+_WINDOW_MS = 6 * HOUR_MS  # publish.WINDOW_MS; publish imports this module
+
+Schedule = tuple[tuple[NewsModel, int], ...]
+
+
+def _live_schedule() -> Schedule:
+    """LIVE_SCHEDULE with its models; refuses rows the commands cannot follow."""
+    for version, from_ms in LIVE_SCHEDULE:
+        if version not in MODELS:
+            raise StateError(f"LIVE_SCHEDULE names the unknown news model {version}")
+        if from_ms % _WINDOW_MS != 0:
+            raise UsageError(
+                f"LIVE_SCHEDULE: the switch time {from_ms} of news model {version} is not the "
+                "start of a 6-hour window (00/06/12/18 UTC)"
+            )
+    if any(b[0] <= a[0] or b[1] <= a[1] for a, b in pairwise(LIVE_SCHEDULE)):
+        raise UsageError("LIVE_SCHEDULE: versions and switch times must be ascending")
+    return tuple((MODELS[version], from_ms) for version, from_ms in LIVE_SCHEDULE)
+
+
+def _utc(t_ms: int) -> str:
+    t = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=t_ms)
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def schedule_for(saved: SavedState) -> Schedule:
+    """The switches that continue ``saved``: the recorded ones, then those still to come.
+
+    A recorded switch wins over LIVE_SCHEDULE. A state later than a switch it has no record
+    of was produced by the wrong model: continuing it would change published prices.
+    """
+    newest = saved.news_models[-1][0] if saved.news_models else 0
+    coming = tuple(row for row in _live_schedule() if row[0].version > newest)
+    for model, from_ms in coming:
+        if from_ms < saved.state.t_ms:
+            raise StateError(
+                f"the state is at {_utc(saved.state.t_ms)}, after the switch to news model "
+                f"{model.version} at {_utc(from_ms)}, but has no record of it: an old commit was "
+                "run again or the switch time is too early. Nothing was written; see "
+                f'docs/runbook.md, "{RUNBOOK_SWITCH}"'
+            )
+    return tuple((MODELS[version], from_ms) for version, from_ms in saved.news_models) + coming
+
+
+def genesis_schedule(start_ms: int) -> Schedule:
+    """A new market uses the newest scheduled model from the start of its history.
+
+    Not from time 0: rumors before the start would be answered in a market that never
+    published them. Without a schedule the new models are dormant.
+    """
+    return tuple((model, start_ms) for model, _ in _live_schedule()[-1:])
+
+
+def passed_switches(schedule: Schedule, t_ms: int) -> tuple[tuple[int, int], ...]:
+    """What a state at ``t_ms`` records; a switch at its own moment is not passed yet."""
+    return tuple((model.version, from_ms) for model, from_ms in schedule if from_ms < t_ms)
 
 
 @dataclass(frozen=True)

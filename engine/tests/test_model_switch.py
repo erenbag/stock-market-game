@@ -1,0 +1,471 @@
+"""Rehearsal of the switch to the new news model: state, commands, drill and guards.
+
+The switch time is injected by the tests; LIVE_SCHEDULE itself stays as it is in the code.
+"""
+
+import gzip
+import json
+import shutil
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+from test_fetch import KEY, LAUNCH_ISO, SEED, SIGN_KEY, run
+from test_simulator_v2 import M3, START, ScriptedRng, _item, _sim
+
+from market_engine import news_v2
+from market_engine.cli import main
+from market_engine.news_v2 import MODELS, NewsModel, events_of_hour
+from market_engine.publish import (
+    PublicData,
+    PublishError,
+    advance_published,
+    generate_windows,
+    read_previous,
+    write_outputs,
+)
+from market_engine.rng import Rng
+from market_engine.simulator import initial_market_state
+from market_engine.state import encrypt, key_from_text, load_state, state_to_bytes
+from market_engine.universe import build_universe
+
+HOUR = 3_600_000
+DAY = 24 * HOUR
+WINDOW = 6 * HOUR
+LAUNCH = 1_798_761_600_000  # 2027-01-01T00:00Z
+SWITCH = LAUNCH + 24 * HOUR  # 2027-01-02T00:00Z
+LATER = LAUNCH + 42 * HOUR  # ahead of every state and publication below
+STATE_KEY = key_from_text(KEY)
+U = build_universe()
+HEADING = "Model geçişi ve geri dönüş"
+RUNBOOK = Path(__file__).resolve().parents[2] / "docs" / "runbook.md"
+
+
+@pytest.fixture
+def live(monkeypatch):
+    """Sets the schedule the code is released with."""
+
+    def use(*rows):
+        monkeypatch.setattr(news_v2, "LIVE_SCHEDULE", tuple(rows))
+
+    use()
+    return use
+
+
+class Runs:
+    """A market after genesis (k = 0, state at +12 h) and after each advance (+6 h each)."""
+
+    def __init__(self, base, *schedule, advances=4):
+        self.base = base
+        with pytest.MonkeyPatch.context() as m:
+            m.setattr(news_v2, "LIVE_SCHEDULE", ())
+            assert run(base / "run", "genesis") == 0
+            self._keep(0)
+            m.setattr(news_v2, "LIVE_SCHEDULE", schedule)
+            for k in range(1, advances + 1):
+                assert run(base / "run", "advance", "--now", at(k)) == 0
+                self._keep(k)
+
+    def _keep(self, k):
+        shutil.copytree(self.base / "run", self.base / str(k))
+
+    def state(self, k):
+        return self.base / str(k) / "state.bin"
+
+    def out(self, k):
+        return self.base / str(k) / "out"
+
+
+def at(k):
+    """The moment of advance k; it produces up to +12 h + k windows."""
+    return (datetime.fromisoformat(LAUNCH_ISO) + timedelta(hours=6 * k)).isoformat()
+
+
+@pytest.fixture(scope="module")
+def old(tmp_path_factory):
+    """Produced without a switch: today's code, or an old commit started again."""
+    return Runs(tmp_path_factory.mktemp("old"))
+
+
+@pytest.fixture(scope="module")
+def new(tmp_path_factory):
+    """Released before the switch and advanced across it. State times: 12, 18, 24, 30, 36 h."""
+    return Runs(tmp_path_factory.mktemp("new"), (2, SWITCH))
+
+
+@pytest.fixture
+def place(tmp_path):
+    """A working directory with a state and a publication from different moments."""
+
+    def put(state, out):
+        base = tmp_path / "work"
+        shutil.copytree(out, base / "out")
+        shutil.copy(state, base / "state.bin")
+        return base
+
+    return put
+
+
+def snapshot(base):
+    return {p.relative_to(base).as_posix(): p.read_bytes() for p in base.rglob("*") if p.is_file()}
+
+
+def advance(base, k):
+    return run(base, "advance", "--now", at(k))
+
+
+def drill(state, site, head=None):
+    argv = ["drill", "--state", str(state), "--site", str(site)]
+    argv += [] if head is None else ["--head-state", str(head)]
+    return main(argv, env={"MARKET_SEED": SEED, "STATE_KEY": KEY})
+
+
+def models(state):
+    return load_state(state, STATE_KEY).news_models
+
+
+def as_v2(state, target):
+    """The same state as the code before version 3 wrote it, encrypted with the test key."""
+    saved = load_state(state, STATE_KEY)
+    assert saved.news_models == ()
+    doc = json.loads(state_to_bytes(saved.state, saved.seed_fingerprint, ()))
+    del doc["news_models"]
+    doc["version"] = 2
+    raw = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+    target.write_bytes(encrypt(raw, STATE_KEY))
+    return target
+
+
+SECRETS = (SEED, KEY, SIGN_KEY, "confirmed", "denied", "rumor", "effect", "strength", "log_")
+
+
+def refused(capsys, base, call, code):
+    """The command ends with ``code``, changes no file and tells nothing secret."""
+    before = snapshot(base)
+    capsys.readouterr()
+    assert call() == code
+    said = capsys.readouterr()
+    assert snapshot(base) == before
+    assert not [s for s in SECRETS if s in said.out + said.err]
+    return said.err
+
+
+# --- The planned switch ------------------------------------------------------------------
+
+
+def test_the_switch_is_recorded_once_it_is_passed(new):
+    assert [models(new.state(k)) for k in range(5)] == [
+        (), (), (), ((2, SWITCH),), ((2, SWITCH),)
+    ]
+    assert load_state(new.state(2), STATE_KEY).state.t_ms == SWITCH
+
+
+def test_prices_differ_from_the_old_model_only_after_the_switch(new, old):
+    a, b = snapshot(new.out(4) / "ticks"), snapshot(old.out(4) / "ticks")
+    names = [f"{LAUNCH + i * WINDOW}.json.gz" for i in range(6)]
+    assert sorted(a) == sorted(b) == names
+    assert [a[n] == b[n] for n in names] == [True, True, True, True, False, False]
+    first, first_old = (json.loads(gzip.decompress(x[names[4]]))["prices"] for x in (a, b))
+    assert {c: p[0] for c, p in first.items()} == {c: p[0] for c, p in first_old.items()}
+    assert {c: p[1] for c, p in first.items()} != {c: p[1] for c, p in first_old.items()}
+
+
+def test_one_run_across_the_switch_equals_four(new, place, live):
+    live((2, SWITCH))
+    base = place(new.state(0), new.out(0))
+    assert advance(base, 4) == 0
+    assert snapshot(base / "out") == snapshot(new.out(4))
+    assert models(base / "state.bin") == ((2, SWITCH),)
+
+
+@pytest.mark.parametrize("rows", [(), ((2, LATER),), ((2, LAUNCH),)])
+def test_a_recorded_switch_wins_over_the_code(new, place, live, rows):
+    live(*rows)
+    base = place(new.state(3), new.out(3))
+    assert advance(base, 4) == 0
+    assert snapshot(base / "out") == snapshot(new.out(4))
+    assert models(base / "state.bin") == ((2, SWITCH),)
+
+
+def test_no_secret_in_the_files_across_the_switch(new):
+    files = snapshot(new.out(4))
+    opened = b"".join(gzip.decompress(d) if n.endswith(".gz") else d for n, d in files.items())
+    assert not [w for w in (b"effect", b"surprise", b"news_models", b"accuracy") if w in opened]
+    keys = {"id", "time_ms", "kind", "template_id", "company_id", "sector_id", "params"}
+    for row in json.loads(files["news.json"]):
+        assert set(row) - {"follow_up_of"} == keys
+
+
+# --- A restored older state --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("k", [0, 2])
+def test_a_state_from_before_the_switch_restores_the_market(new, place, live, tmp_path, k):
+    live((2, SWITCH))
+    base = place(as_v2(new.state(k), tmp_path / "backup.bin"), new.out(4))
+    assert advance(base, 4) == 0
+    assert snapshot(base / "out") == snapshot(new.out(4))
+    assert models(base / "state.bin") == ((2, SWITCH),)
+
+
+@pytest.mark.parametrize(("k", "head"), [(0, 4), (1, 2), (2, 4), (3, 4)])
+def test_drill_is_green_on_every_side_of_the_switch(new, live, tmp_path, k, head):
+    live((2, SWITCH))
+    state = new.state(k) if k == 3 else as_v2(new.state(k), tmp_path / "backup.bin")
+    assert drill(state, new.out(4), new.state(head)) == 0
+
+
+def test_drill_before_the_first_run_of_this_version(old, live, tmp_path):
+    a = as_v2(old.state(0), tmp_path / "a.bin")
+    b = as_v2(old.state(1), tmp_path / "b.bin")
+    assert drill(a, old.out(1), b) == 0
+
+
+@pytest.mark.parametrize("with_head", [True, False])
+def test_drill_with_a_wrong_switch_time_exits_5(new, live, capsys, with_head):
+    live((2, SWITCH + WINDOW))
+    head = new.state(4) if with_head else None
+    err = refused(capsys, new.base, lambda: drill(new.state(1), new.out(4), head), 5)
+    assert ("HEAD state" in err) == with_head
+
+
+# --- Guards ------------------------------------------------------------------------------
+
+
+def test_state_past_the_switch_without_a_record_exits_3(old, place, live, capsys):
+    # An old commit was started again, or the switch time was set too early.
+    live((2, SWITCH))
+    base = place(old.state(3), old.out(3))
+    err = refused(capsys, base, lambda: advance(base, 4), 3)
+    assert "2027-01-02T06:00:00Z" in err and "2027-01-02T00:00:00Z" in err
+    assert HEADING in err
+    assert HEADING in RUNBOOK.read_text(encoding="utf-8")
+
+
+def test_drill_refuses_states_past_the_switch_without_a_record(old, live, capsys):
+    live((2, SWITCH))
+    site = old.out(4)
+    for state, head in ((3, None), (1, 4)):
+        head = None if head is None else old.state(head)
+        err = refused(capsys, old.base, lambda s=state, h=head: drill(old.state(s), site, h), 3)
+        assert HEADING in err
+
+
+@pytest.mark.parametrize("k", [1, 2])
+def test_publication_of_an_old_commit_past_the_switch_exits_3(old, place, live, capsys, k):
+    # The old commit deployed, but its state was not saved.
+    live((2, SWITCH))
+    base = place(old.state(k), old.out(4))
+    err = refused(capsys, base, lambda: advance(base, 4), 3)
+    assert str(SWITCH) in err and HEADING in err
+
+
+@pytest.mark.parametrize("k", [1, 4])
+def test_a_later_switch_time_recovers_from_an_old_commit(old, place, live, k):
+    live((2, LATER))
+    base = place(old.state(k), old.out(4))
+    published = snapshot(base / "out" / "ticks")
+    assert advance(base, 6) == 0
+    ticks = snapshot(base / "out" / "ticks")
+    assert {n: ticks[n] for n in published} == published
+    assert models(base / "state.bin") == ((2, LATER),)
+    assert drill(old.state(3), base / "out", base / "state.bin") == 0
+
+
+@pytest.mark.parametrize("offset", [HOUR, 10_000, 1])
+def test_switch_inside_a_window_exits_2(new, place, live, capsys, offset):
+    live((2, LATER + offset))
+    base = place(new.state(1), new.out(1))
+    refused(capsys, base, lambda: advance(base, 2), 2)
+    refused(capsys, base, lambda: drill(new.state(0), new.out(1)), 2)
+    fresh = base / "fresh"
+    refused(capsys, base, lambda: run(fresh, "genesis"), 2)
+
+
+def test_unusable_schedules_stop_before_writing(new, place, live, capsys, monkeypatch):
+    monkeypatch.setitem(MODELS, 3, M3)
+    base = place(new.state(1), new.out(1))
+    for rows, code in (
+        (((9, LATER),), 3),
+        (((2, LATER), (2, LATER + WINDOW)), 2),
+        (((2, LATER), (3, LATER)), 2),
+        (((3, LATER), (2, LATER + WINDOW)), 2),
+    ):
+        live(*rows)
+        refused(capsys, base, lambda: advance(base, 2), code)
+
+
+LAST = LAUNCH + 5 * WINDOW  # the published window after the state of advance 3
+
+
+def _edit_tick(out, change):
+    path = out / "ticks" / f"{LAST}.json.gz"
+    doc = json.loads(gzip.decompress(path.read_bytes()))
+    path.write_bytes(change(doc))
+
+
+def test_published_prices_that_would_change_exit_3(new, place, live, capsys):
+    live((2, SWITCH))
+    base = place(new.state(3), new.out(4))
+
+    def raise_one(doc):
+        doc["prices"]["BLKS"][2159] += 1
+        return gzip.compress(json.dumps(doc).encode())
+
+    _edit_tick(base / "out", raise_one)
+    err = refused(capsys, base, lambda: advance(base, 4), 3)
+    assert str(LAST) in err
+
+
+def test_an_unreadable_published_window_exits_3(new, place, live, capsys):
+    live((2, SWITCH))
+    base = place(new.state(3), new.out(4))
+    _edit_tick(base / "out", lambda _: b"no gzip")
+    refused(capsys, base, lambda: advance(base, 4), 3)
+
+
+def test_the_same_prices_in_another_compression_are_accepted(new, place, live):
+    live((2, SWITCH))
+    base = place(new.state(3), new.out(4))
+    _edit_tick(base / "out", lambda doc: gzip.compress(json.dumps(doc, indent=1).encode(), 1))
+    assert advance(base, 4) == 0
+    assert snapshot(base / "out") == snapshot(new.out(4))
+
+
+@pytest.mark.parametrize("edit", ["missing", "added", "changed"])
+def test_published_news_that_would_change_exits_3(new, place, live, capsys, edit):
+    live((2, SWITCH))
+    base = place(new.state(3), new.out(4))
+    path = base / "out" / "news.json"
+    rows = json.loads(path.read_bytes())
+    i = next(i for i, r in enumerate(rows) if r["time_ms"] > LAST)
+    if edit == "missing":
+        del rows[i]
+    elif edit == "added":
+        rows.insert(i + 1, rows[i] | {"id": rows[i]["id"] + "-x"})
+    else:
+        rows[i] = rows[i] | {"template_id": "x"}
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    err = refused(capsys, base, lambda: advance(base, 4), 3)
+    assert "news" in err
+
+
+def test_news_older_than_the_published_list_is_no_difference(tmp_path):
+    # A backup 31 days old: the publication has dropped the news of its first day.
+    sim = _sim(())
+    start = LAUNCH - 31 * DAY
+    data = PublicData()
+    first = initial_market_state(U, start)
+    _, windows = generate_windows(sim, first, LAUNCH, HOUR, data)
+    count = len(data.news)
+    write_outputs(tmp_path, U, data, windows, LAUNCH, 3600)
+    prev = read_previous(tmp_path)
+    assert len(prev.data.news) < count
+    state, _ = advance_published(sim, first, LAUNCH + WINDOW, HOUR, prev, tmp_path)
+    assert state.t_ms == LAUNCH + WINDOW
+
+
+def test_a_shorter_run_keeps_the_later_news(new, place, live):
+    live((2, SWITCH))
+    for k in (0, 4):
+        prev = read_previous(new.out(4))
+        news = list(prev.data.news)
+        state = load_state(new.state(k), STATE_KEY).state
+        sim = _sim(((MODELS[2], SWITCH),), rng=Rng(SEED.encode()))
+        advance_published(sim, state, LAUNCH + 3 * WINDOW, 10_000, prev, new.out(4))
+        assert prev.data.news == news
+
+
+def test_two_follow_ups_with_one_id_are_no_difference(tmp_path):
+    # Two rumors settle at the same moment: both count, one row is published.
+    draws = (
+        _item("DRSU", START, kind_u=0.9, slot=60)
+        | _item("DRSU", START + HOUR, kind_u=0.9, slot=60, strength_u=0.0)
+        | {("n2-resolve|DRSU", START, 0): 0.0, ("n2-resolve|DRSU", START, 1): 0.5}
+        | {("n2-resolve|DRSU", START + HOUR, 0): 0.0,
+           ("n2-resolve|DRSU", START + HOUR, 1): 0.360530}
+    )
+    sim = _sim(((MODELS[2], START),), rng=ScriptedRng(draws))
+    first = initial_market_state(U, START)
+    data = PublicData()
+    _, windows = generate_windows(sim, first, START + WINDOW, 60_000, data)
+    assert [n["kind"] for n in data.news] == ["rumor", "rumor", "rumor_confirmed"]
+    write_outputs(tmp_path, U, data, windows, START, 60)
+    prev = read_previous(tmp_path)
+    advance_published(sim, first, START + WINDOW, 60_000, prev, tmp_path)
+    prev.data.news[-1]["follow_up_of"] = "x"
+    with pytest.raises(PublishError, match="news"):
+        advance_published(sim, first, START + WINDOW, 60_000, prev, tmp_path)
+
+
+# --- A second switch ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def leaky(monkeypatch):
+    """Two versions with a leak before nearly every item, twelve items a day per company."""
+    monkeypatch.setitem(MODELS, 2, NewsModel(2, company_news_per_day=12, leak_probability=1.0))
+    monkeypatch.setitem(MODELS, 3, M3)
+
+
+def test_a_second_switch_needs_a_margin_to_the_published_end(old, place, live, leaky, capsys):
+    live((2, LAUNCH + 2 * WINDOW))
+    base = place(old.state(0), old.out(0))
+    assert advance(base, 1) == 0
+    behind = (base / "state.bin").read_bytes()  # state at 18 h
+    assert advance(base, 2) == 0  # published up to 24 h
+    ahead = (base / "state.bin").read_bytes()
+    (base / "state.bin").write_bytes(behind)
+    # The new switch is six hours after the state, but right at the published end.
+    live((2, LAUNCH + 2 * WINDOW), (3, SWITCH))
+    refused(capsys, base, lambda: advance(base, 3), 3)
+    live((2, LAUNCH + 2 * WINDOW), (3, SWITCH + WINDOW))
+    assert advance(base, 4) == 0
+    assert models(base / "state.bin") == ((2, LAUNCH + 2 * WINDOW), (3, SWITCH + WINDOW))
+    assert ahead != behind
+
+
+# --- Genesis -----------------------------------------------------------------------------
+
+
+def test_genesis_records_the_start_of_the_history(tmp_path, live, new):
+    live((2, SWITCH))
+    start = LAUNCH - 2 * DAY
+    assert run(tmp_path, "genesis") == 0
+    assert models(tmp_path / "state.bin") == ((2, start),)
+    news = json.loads((tmp_path / "out" / "news.json").read_bytes())
+    assert [n for n in news if n["kind"] == "rumor_denied"]
+    # A switch at time 0 would have published answers to rumors nobody could read.
+    orphans = {
+        e.id
+        for h in range(start - DAY - HOUR, start, HOUR)
+        for e in events_of_hour(U, Rng(SEED.encode()), h, MODELS[2], 0).news
+        if e.follow_up_of and start < e.time_ms and int(e.follow_up_of.split("-")[0]) <= start
+    }
+    assert orphans
+    assert not orphans & {n["id"] for n in news}
+    ids = {n["id"] for n in news}
+    assert {n["follow_up_of"] for n in news if "follow_up_of" in n} <= ids
+
+    before = (tmp_path / "state.bin").read_bytes()
+    shutil.copytree(tmp_path / "out", tmp_path / "copy")
+    assert advance(tmp_path, 3) == 0  # across the switch time of the code
+    with_row = snapshot(tmp_path / "out")
+    assert models(tmp_path / "state.bin") == ((2, start),)
+    shutil.rmtree(tmp_path / "out")
+    (tmp_path / "copy").rename(tmp_path / "out")
+    (tmp_path / "state.bin").write_bytes(before)
+    live()
+    assert advance(tmp_path, 3) == 0
+    assert snapshot(tmp_path / "out") == with_row
+
+
+def test_genesis_without_a_schedule_stays_on_the_old_model(old):
+    assert models(old.state(0)) == ()
+
+
+def test_genesis_takes_the_newest_version(tmp_path, live, monkeypatch):
+    monkeypatch.setitem(MODELS, 3, M3)
+    live((2, LAUNCH - DAY), (3, LATER))
+    assert run(tmp_path, "genesis") == 0
+    assert models(tmp_path / "state.bin") == ((3, LAUNCH - 2 * DAY),)
