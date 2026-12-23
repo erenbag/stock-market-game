@@ -85,6 +85,7 @@
   "errorClockBehind": "The clock is being corrected. Try again in a few seconds.",
   "errorTriggerNotBelowPrice": "The stop-loss price must be below the current price. Enter a lower one.",
   "errorStopExists": "This stock already has a stop-loss order. Cancel it first to place a new one.",
+  "windowClose": "Close window",
   "errorAlreadyClosed": "This order is already closed. There is nothing you need to do.",
   "errorOverflow": "This number is too large. Enter a smaller one.",
   "errorStorage": "The trade could not be saved. Free up space on your phone and try again.",

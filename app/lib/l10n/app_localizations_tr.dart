@@ -301,6 +301,9 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu hissede zaten bir zarar kes emri var. Yenisi için önce onu iptal et.';
 
   @override
+  String get windowClose => 'Pencereyi kapat';
+
+  @override
   String get errorAlreadyClosed =>
       'Bu emir zaten kapanmış. Yapman gereken bir şey yok.';
 

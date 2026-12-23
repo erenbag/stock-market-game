@@ -73,6 +73,7 @@ class _StockScreenState extends State<StockScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
+      barrierLabel: l10n.windowClose,
       builder: (_) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),

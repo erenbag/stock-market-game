@@ -150,6 +150,7 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
       confirm: ask
           ? () => showDialog<bool>(
                 context: context,
+                barrierLabel: l10n.windowClose,
                 builder: (_) => _ConcentrationDialog(
                     company: widget.company, qty: qty, ticker: widget.ticker),
               )

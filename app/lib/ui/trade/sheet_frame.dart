@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'sheet_widgets.dart';
 
@@ -10,6 +11,7 @@ Future<void> showAppSheet(BuildContext context, WidgetBuilder builder) =>
       isScrollControlled: true,
       useSafeArea: true, // the top only; the frame keeps clear of the bottom
       backgroundColor: AppColors.surface,
+      barrierLabel: AppLocalizations.of(context)!.windowClose,
       builder: builder,
     );
 

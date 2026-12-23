@@ -304,6 +304,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This stock already has a stop-loss order. Cancel it first to place a new one.';
 
   @override
+  String get windowClose => 'Close window';
+
+  @override
   String get errorAlreadyClosed =>
       'This order is already closed. There is nothing you need to do.';
 

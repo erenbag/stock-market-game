@@ -593,6 +593,12 @@ abstract class AppLocalizations {
   /// **'Bu hissede zaten bir zarar kes emri var. Yenisi için önce onu iptal et.'**
   String get errorStopExists;
 
+  /// No description provided for @windowClose.
+  ///
+  /// In tr, this message translates to:
+  /// **'Pencereyi kapat'**
+  String get windowClose;
+
   /// No description provided for @errorAlreadyClosed.
   ///
   /// In tr, this message translates to:

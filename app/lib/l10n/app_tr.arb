@@ -96,6 +96,7 @@
   "errorClockBehind": "Saat düzeltiliyor. Birkaç saniye sonra tekrar dene.",
   "errorTriggerNotBelowPrice": "Zarar kes fiyatı şimdiki fiyattan düşük olmalı. Daha düşük bir fiyat yaz.",
   "errorStopExists": "Bu hissede zaten bir zarar kes emri var. Yenisi için önce onu iptal et.",
+  "windowClose": "Pencereyi kapat",
   "errorAlreadyClosed": "Bu emir zaten kapanmış. Yapman gereken bir şey yok.",
   "errorOverflow": "Bu sayı çok büyük. Daha küçük bir sayı yaz.",
   "errorStorage": "İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.",

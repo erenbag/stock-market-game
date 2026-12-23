@@ -372,4 +372,52 @@ void main() {
       });
     });
   }
+
+  group('the area behind', () {
+    void barrierTest(String name, Finder window,
+            Future<void> Function(WidgetTester, TradingApp) open) =>
+        tradingTest('$name closes it and says so', market: fundMarket,
+            (tester, app) async {
+          final h = tester.ensureSemantics();
+          await app.buy(10);
+          await open(tester, app);
+          expect(window, findsOneWidget);
+          expect(find.semantics.byLabel('opaklık katmanı'), findsNothing);
+          expect(find.semantics.byLabel('Pencereyi kapat'), findsOne);
+          tester.semantics.tap(find.semantics.byLabel('Pencereyi kapat'));
+          await tester.pumpAndSettle();
+          expect(window, findsNothing);
+          h.dispose();
+        });
+
+    final sheet = find.byType(BottomSheet);
+    barrierTest('the trade sheet', sheet, (tester, app) async {
+      await app.openStock();
+      await app.openSheet('AL');
+    });
+    barrierTest('the fund sheet', sheet, (tester, app) async {
+      await app.openFund();
+      await app.openSheet('AL');
+    });
+    barrierTest('the stop-loss sheet', sheet, (tester, app) async {
+      await app.openPortfolio();
+      final open = find.byKey(const ValueKey('stop-C1'));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+    });
+    barrierTest('the news sheet', sheet, (tester, app) async {
+      await app.openStock();
+      await tester.tap(find.text('Haber'));
+      await tester.pumpAndSettle();
+    });
+    barrierTest('the question', find.byType(AlertDialog), (tester, app) async {
+      await app.openStock();
+      await app.openSheet('AL');
+      await tester.enterText(find.byType(TextField), '1200');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('trade-confirm')));
+      await tester.pumpAndSettle();
+    });
+  });
 }
