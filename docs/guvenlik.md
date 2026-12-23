@@ -12,7 +12,7 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 | Şifreli durum | Tampering: durum bozulur/geri sarılır | Sürüm ve tohum parmak izi denetimi; `--out` durumun gerisindeyse motor durur | 2 |
 | Yayın dosyaları (Pages) | Tampering: dosya değiştirilir | `manifest.json`'un ham baytları üzerinde Ed25519 imzası (`manifest.sig`) ve dosya başına SHA-256 (`manifest.files`); `fetch`, `verify` ve `check` doğrular. Uygulama da aynı kuralları uygular (Faz 4, [#48](https://github.com/erenbag/stock-market-game/issues/48)): imza, dosya özetleri ve yol izin listesi doğrulanmadan veri önbelleğe girmez; doğrulama başarısızsa önceki veriyle devam eder, çökmez | 3, 4 |
 | Yayın dosyaları | Information disclosure: gelecek fiyat okunabilir | Gelecek veri yayınlanan dosyalardadır; istemci sunucu saatiyle düzeltilmiş zamana göre kırpar ([ADR-0006](adr/0006-future-data-in-files-client-clips.md), `plan.md` Kararlar #3). Kabul edilmiş risk: tek oyunculu oyunda yalnızca oyuncunun kendini etkiler; ligler gelince yeni ADR gerekir | 2, 3 |
-| Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; yerel hile yalnızca tek oyunculu oyunu etkiler (kabul edilmiş risk, `mimari.md`'deki gibi); ligler/sıralama eklenirse yeni ADR gerekir | 5, 7 |
+| Uygulama + yerel SQLite | Tampering/Info: cihazdaki ilerleme değiştirilir | Yalnızca oyun ilerlemesi, kişisel veri yok; dosya uygulamanın özel klasöründe ve Android yedeği dışında ([Yedekleme](#yedekleme-faz-5)). Defter yalnız eklenir, tetikleyiciler ve A-1…A-13 denetimleri hatayı yakalar ama kasıtlı değişikliğe karşı koruma değildir; yerel hile yalnızca tek oyunculu oyunu etkiler (kabul edilmiş risk, `mimari.md`'deki gibi); ligler/sıralama eklenirse yeni ADR gerekir | 5, 7 |
 | Uygulama ağı | Man-in-the-middle | Yalnızca HTTPS, sertifika denetimi kapatılmaz | 4 |
 | Supabase (Faz 7) | Elevation/Info: başkasının verisine erişim | RLS her tabloda açık ve testli; uygulamada yalnız `anon` anahtarı | 7 |
 | Tüm bileşenler | Denial of service | Statik dosya sunumu, sürekli açık sunucu yok; Actions zamanlaması bozulursa istemci son geçerli dosyayı kullanır | 3, 4 |
@@ -21,7 +21,16 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
 
 - [x] **Faz 4 (ağ):** yalnızca HTTPS; sertifika/hostname denetimi açık; indirilen dosya şema sürümüyle doğrulanır, bozuksa çökmeden önceki veriye dönülür.
 - [x] **Faz 4 (platform):** gereksiz izin yok; hata/günlük çıktısında gizli bilgi yok; derlemede hata ayıklama kapalı.
-- [ ] **Faz 5 (depolama):** yerel veritabanı kişisel veri tutmaz; yedekleme kuralı yazılı.
+- [ ] **Faz 5 (depolama):** yerel veritabanı kişisel veri tutmaz; yedekleme kuralı yazılı. Ayrıntı:
+  - [x] Defter (`ledger.sqlite`) uygulamanın özel klasöründedir (`main.dart`: `getApplicationSupportDirectory`); dış depolama kullanılmaz.
+  - [x] Kişisel veri yok: `install_id` rastgele UUID v4'tür (`ledger/schema_test.dart::install ids are random version 4 UUIDs`) ve yalnız defterde durur; istekler yalnız `User-Agent: stockgame/<sürüm>` ekler (`market_repository.dart`).
+  - [x] Yedekleme kuralı yazılı ve manifestte uygulanmış (`platform_config_test.dart`; aşağıdaki bölüm).
+  - [ ] Kuralın cihazda denenmesi: yedekten ya da aktarımdan sonra defter gelmemeli.
+  - [ ] Günlükte bakiye, işlem ya da `install_id` yok. `print` yalnız debug derlemesinde indirilen bayt sayısını yazar; ancak beklenmeyen bir SQLite hatası `FlutterError.reportError` ile (`account_controller.dart`) SQL parametreleriyle birlikte cihaz günlüğüne yazılabilir.
+  - [x] SQL parametrelidir; dosyadan gelen kimlikler sorguya metin olarak eklenmez (`ledger_rows.dart`, `ledger_store.dart`, `ledger_catch_up.dart`). Metne eklenen tek değer uygulamanın kendi şema sürümüdür (`PRAGMA user_version`).
+  - [x] Göç yedeği aynı klasöre yazılır ve başarılı açılıştan sonra silinir (`migration_test.dart`, grup `T-16`). Defteri kaybolmuş bir yedek `ledger.sqlite.lost-v<sürüm>` adıyla aynı klasörde kalır.
+  - [x] Yeni izin ve dışa açık bileşen yok (`platform_config_test.dart::only the INTERNET permission is requested`; manifestte yalnız yedekleme öznitelikleri eklendi).
+  - [x] Yeni bağımlılıklar `pubspec.lock`'ta sabit; `sqlite3` paketi indirdiği ikiliyi kendi içindeki SHA-256 listesiyle karşılaştırır (paketin build hook'u).
 - [ ] **Faz 7:** RLS testleri geçer; `service_role` uygulamada yok; Play App Signing; gizlilik politikası, KVKK/GDPR veri silme isteği, yaş 13+.
 
 ## Yedekleme (Faz 5)

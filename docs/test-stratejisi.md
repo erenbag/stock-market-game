@@ -7,7 +7,7 @@ Alttan üste: çok, hızlı ve saf testler; üstte az, yavaş ve geniş testler.
 
 | Katman | Motor (Python, `engine/tests`) | Uygulama (Dart, Faz 4-6) |
 | --- | --- | --- |
-| Birim (en çok) | Model, RNG, haber, bilanço, fon, durum (`test_model.py`, `test_rng.py` ...) | Alan modeli: `Portfolio`, `TradeService` |
+| Birim (en çok) | Model, RNG, haber, bilanço, fon, durum (`test_model.py`, `test_rng.py` ...) | Para hesabı, piyasa olayları, portföy (`trade_math_test.dart`, `market_events_test.dart`, `portfolio_view_test.dart` ...) |
 | Özellik tabanlı | `hypothesis` (`test_properties.py`): mum OHLC sınırları, `merge_candles` birleşme, durum gidiş-dönüş | Sabit tohumlu rastgele emir dizileri (`random_sequences_test.dart`, `random_visits_test.dart`; ortak üretici `test/support/random_market.dart`) |
 | Dayanıklılık | - | Ayrı süreç yazarken öldürülür (`crash_test.dart`); göç ve göç öncesi yedek (`migration_test.dart`) |
 | Deterministiklik | Altın test, bölünmüş çalışma = kesintisiz çalışma, 50 tohum × 1 yıl | Ortak yuvarlama vektörleri (ADR-0005) |

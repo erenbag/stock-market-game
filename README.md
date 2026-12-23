@@ -85,7 +85,7 @@ All in Turkish except this file. Start with the design, then the process.
 | 2b | Process, quality and security docs | ✅ done ([PR #58](https://github.com/erenbag/stock-market-game/pull/58)) |
 | 3 | Publishing pipeline: scheduled GitHub Actions → GitHub Pages | ✅ done ([PR #67](https://github.com/erenbag/stock-market-game/pull/67)) |
 | 4 | Flutter skeleton: office, monitor, market, news, portfolio | ✅ done ([PR #77](https://github.com/erenbag/stock-market-game/pull/77)) |
-| 5 | Trading: buy/sell, commission, stop-loss, funds, dividends | ⏳ in progress |
+| 5 | Trading: buy/sell, commission, stop-loss, funds, dividends | ✅ done ([PR #80](https://github.com/erenbag/stock-market-game/pull/80)) |
 | 6 | News and lessons: levels 1-3, level-ups, changing office | |
 | 7 | Accounts and release: Supabase sign-in, onboarding tour, closed test, Play Store | |
 
