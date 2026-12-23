@@ -37,6 +37,8 @@ MANIFEST_KEEP_MS = 2 * DAY_MS
 CANDLES_1M_KEEP_MS = DAY_MS
 CANDLES_1H_KEEP_MS = 31 * DAY_MS
 EVENTS_KEEP_MS = 30 * DAY_MS
+# A player who returns after a long absence must still be able to collect dividends.
+DIVIDENDS_KEEP_MS = 400 * DAY_MS
 # (name, bucket size, bucket offset): daily candles start at the market day, not at 00:00 UTC.
 _INTERVALS = (
     ("1m", MINUTE_MS, 0),
@@ -153,7 +155,8 @@ class PublicData:
         cut = now_ms - EVENTS_KEEP_MS
         self.news = [n for n in self.news if n["time_ms"] > cut]
         self.earnings = [e for e in self.earnings if e["time_ms"] > cut]
-        self.dividends = [d for d in self.dividends if d["announce_ms"] > cut]
+        dividend_cut = now_ms - DIVIDENDS_KEEP_MS
+        self.dividends = [d for d in self.dividends if d["announce_ms"] > dividend_cut]
 
     @classmethod
     def from_genesis(cls, g: Genesis) -> PublicData:

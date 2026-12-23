@@ -18,6 +18,7 @@ class GameConfig:
     tick_seconds: int
     window_hours: int
     signal_accuracy: float
+    concentration_warn_share: float  # portfolio share in (0, 1] that triggers a warning
     market_day_start_utc_hour: int  # 0-23; 21 == 00:00 Istanbul (UTC+3, no DST)
     data_base_url: str
     data_public_key: str  # base64 of the 32-byte Ed25519 public key
@@ -48,11 +49,14 @@ def load_config(path: Path | None = None) -> GameConfig:
             raise ValueError(f"config key {key} must be {expected.__name__}")
         if expected is float:
             data[key] = float(data[key])
-    _check_publishing(data)
+    _check_values(data)
     return GameConfig(**data)
 
 
-def _check_publishing(data: dict) -> None:
+def _check_values(data: dict) -> None:
+    share = data.get("concentration_warn_share")
+    if isinstance(share, float) and not 0 < share <= 1:
+        raise ValueError("config key concentration_warn_share must be above 0 and at most 1")
     url = data.get("data_base_url")
     if isinstance(url, str) and not (url.startswith("https://") and url.endswith("/")):
         raise ValueError("config key data_base_url must start with https:// and end with /")

@@ -9,8 +9,11 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 ### Changed
 - Engine test suite runs in parallel (`pytest-xdist`, one worker per test file); same tests and coverage gate.
 - Engine: daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.
+- Engine: `corporate.json` keeps dividends for 400 days after the announcement (news and earnings stay at 30 days), so a player returning after a long absence can still collect them.
+- Config: new `concentration_warn_share` in `config/game.json`. The app's generated config now holds integers, `GameConfig.commissionPpm` and `GameConfig.concentrationWarnBp`; `GameConfig.commissionRate` is removed. `sync_config` rejects values with no exact integer form.
 
 ### Fixed
+- Engine: a dividend whose amount rounds to 0 kuruş is no longer emitted (#47).
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
 
 Phase 2b: process, quality and security docs.

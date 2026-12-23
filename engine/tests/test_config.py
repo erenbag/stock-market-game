@@ -18,6 +18,7 @@ VALID = {
     "tick_seconds": 10,
     "window_hours": 12,
     "signal_accuracy": 0.7,
+    "concentration_warn_share": 0.5,
     "market_day_start_utc_hour": 21,
     "data_base_url": "https://erenbag.github.io/stock-market-game/",
     "data_public_key": PLACEHOLDER_KEY,
@@ -39,6 +40,7 @@ def test_load_config_reads_repo_defaults():
     assert cfg.tick_seconds == 10
     assert cfg.window_hours == 12
     assert cfg.signal_accuracy == 0.7
+    assert cfg.concentration_warn_share == 0.5
     assert cfg.market_day_start_utc_hour == 21
 
 
@@ -144,3 +146,15 @@ def test_load_config_rejects_bad_market_day_start_hour(tmp_path, bad):
 def test_load_config_accepts_market_day_start_hour_bounds(tmp_path, ok):
     cfg = load_config(_write(tmp_path, {**VALID, "market_day_start_utc_hour": ok}))
     assert cfg.market_day_start_utc_hour == ok
+
+
+@pytest.mark.parametrize("bad", [0, -0.1, 1.01, float("nan"), True, "0.5", None])
+def test_load_config_rejects_bad_concentration_warn_share(tmp_path, bad):
+    with pytest.raises(ValueError, match="concentration_warn_share"):
+        load_config(_write(tmp_path, {**VALID, "concentration_warn_share": bad}))
+
+
+@pytest.mark.parametrize("ok", [0.0001, 1])
+def test_load_config_accepts_concentration_warn_share_bounds(tmp_path, ok):
+    cfg = load_config(_write(tmp_path, {**VALID, "concentration_warn_share": ok}))
+    assert cfg.concentration_warn_share == ok
