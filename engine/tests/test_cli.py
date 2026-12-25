@@ -57,7 +57,9 @@ def snapshot(out: Path) -> dict[str, bytes]:
 @pytest.fixture(scope="module")
 def gen_base(tmp_path_factory):
     base = tmp_path_factory.mktemp("cli")
-    assert genesis(base) == 0
+    with pytest.MonkeyPatch.context() as m:  # the old model, whatever the code goes live with
+        m.setattr(news_v2, "LIVE_SCHEDULE", ())
+        assert genesis(base) == 0
     return base
 
 
