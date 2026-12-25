@@ -43,6 +43,9 @@ ThemeData buildAppTheme() {
     primary: AppColors.accent,
     onPrimary: AppColors.onWarning,
     secondary: AppColors.accent,
+    // The chosen icon of the bottom bar; black if it is not given.
+    secondaryContainer: AppColors.surface2,
+    onSecondaryContainer: AppColors.text,
     error: AppColors.down,
   );
   return ThemeData(

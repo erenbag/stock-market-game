@@ -93,11 +93,11 @@ void main() {
     expect(find.textContaining('Ortalama ('), findsNothing);
     await _tap(tester, find.text('Göstergeler'));
     _expectAll([
-      'Ortalama (20 mum)', '₺42,00', 'RSI (14 mum)', '66,7', '70', '30', //
+      'Ortalama (20 saat)', '₺42,00', 'RSI (14 saat)', '66,7', '70', '30', //
     ]);
     expect(find.bySemanticsLabel('RSI 100 üzerinden 66,7'), findsOneWidget);
     expect(
-        find.bySemanticsLabel('Fiyat grafiği, 1H, 20 mumluk ortalama ile'),
+        find.bySemanticsLabel('Fiyat grafiği, 1H, 20 saatlik ortalama ile'),
         findsOneWidget);
     expect(
         tester.getSemantics(find.bySemanticsLabel('Göstergeler')),
@@ -112,7 +112,7 @@ void main() {
     h.dispose();
   });
 
-  tradingTest('1A names the periods in hours, Tümü counts days',
+  tradingTest('the line names the periods in hours, in Tümü in days',
       market: chartMarket, (tester, app) async {
     final h = tester.ensureSemantics();
     await app.openStock();
@@ -122,7 +122,9 @@ void main() {
     expect(find.bySemanticsLabel('Fiyat grafiği, 1A, 20 saatlik ortalama ile'),
         findsOneWidget);
     await _tap(tester, find.text('Tümü'));
-    _expectAll(['Ortalama (20 mum)', '₺41,06', 'RSI (14 mum)', '100,0']);
+    _expectAll(['Ortalama (20 gün)', '₺41,06', 'RSI (14 gün)', '100,0']);
+    expect(find.bySemanticsLabel('Fiyat grafiği, Tümü, 20 günlük ortalama ile'),
+        findsOneWidget);
     h.dispose();
   });
 
@@ -135,7 +137,7 @@ void main() {
     expect(find.text(_notDaily), findsOneWidget);
     expect(find.textContaining('Ortalama ('), findsNothing);
     await _tap(tester, find.text('1H'));
-    expect(find.text('Ortalama (20 mum)'), findsOneWidget);
+    expect(find.text('Ortalama (20 saat)'), findsOneWidget);
   });
 
   tradingTest('with merged candles the periods are not called candles',
@@ -144,7 +146,7 @@ void main() {
     await app.openStock();
     await _tap(tester, find.text('1H'));
     await _tap(tester, find.text('Göstergeler'));
-    expect(find.text('Ortalama (20 mum)'), findsOneWidget);
+    expect(find.text('Ortalama (20 saat)'), findsOneWidget);
     await _tap(tester, find.text('Mum'));
     expect(find.textContaining('Bir mum: 5 saat.'), findsOneWidget);
     // Still of the hourly closes.
@@ -158,6 +160,10 @@ void main() {
     // One candle a day: 20 of them are 20 candles.
     await _tap(tester, find.text('Tümü'));
     _expectAll(['Ortalama (20 mum)', 'RSI (14 mum)']);
+    expect(
+        find.bySemanticsLabel(
+            RegExp('^Mum grafiği, Tümü, 20 mumluk ortalama ile. ')),
+        findsOneWidget);
     h.dispose();
   });
 
@@ -198,9 +204,9 @@ void main() {
     await _tap(tester, find.text('1H'));
     await _tap(tester, find.text('Göstergeler'));
     expect(find.text('—'), findsNWidgets(2));
-    expect(find.bySemanticsLabel(RegExp('^Ortalama .20 mum.,? ?\\n?hesaplanamıyor')),
+    expect(find.bySemanticsLabel(RegExp('^Ortalama .20 saat.,? ?\\n?hesaplanamıyor')),
         findsOneWidget);
-    expect(find.bySemanticsLabel('RSI (14 mum), hesaplanamıyor'),
+    expect(find.bySemanticsLabel('RSI (14 saat), hesaplanamıyor'),
         findsOneWidget);
     h.dispose();
   });
@@ -226,7 +232,7 @@ void main() {
     await app.openStock();
     await _tap(tester, find.text('1W'));
     await _tap(tester, find.text('Indicators'));
-    _expectAll(['Average (20 candles)', '₺42.00', 'RSI (14 candles)', '66.7']);
+    _expectAll(['Average (20 hours)', '₺42.00', 'RSI (14 hours)', '66.7']);
     expect(find.bySemanticsLabel('RSI 66.7 out of 100'), findsOneWidget);
     h.dispose();
   });

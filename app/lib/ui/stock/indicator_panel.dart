@@ -24,7 +24,7 @@ class IndicatorPanel extends StatelessWidget {
   /// Null while there are not enough candles.
   final int? averageKurus;
 
-  /// What the average is taken over, "20 mum".
+  /// What the average is taken over, "20 saat".
   final String averageSpan;
 
   /// One value for each point or, [inColumns], for each candle of the chart

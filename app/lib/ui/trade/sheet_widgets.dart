@@ -56,12 +56,17 @@ class DialogButton extends StatelessWidget {
     required this.onPressed,
     this.background = AppColors.surface2,
     this.foreground = AppColors.text,
+    this.padding = 8,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final Color background;
   final Color foreground;
+
+  /// Left and right of the label. Two buttons in a row have little room for it;
+  /// one that is as wide as its label needs more.
+  final double padding;
 
   @override
   Widget build(BuildContext context) => FilledButton(
@@ -72,7 +77,7 @@ class DialogButton extends StatelessWidget {
           disabledBackgroundColor: AppColors.surface2,
           disabledForegroundColor: AppColors.textMuted,
           minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: padding, vertical: 8),
           shape: sheetFieldShape,
         ),
         child: Text(label, textAlign: TextAlign.center),

@@ -165,8 +165,6 @@ class _StockChartState extends State<StockChart> {
   Widget _lineView(BuildContext context, _Series series,
       {required bool indicators}) {
     final l10n = AppLocalizations.of(context)!;
-    // One hour of a month is not a candle that anybody sees.
-    final inTime = _period == ChartPeriod.month;
     final name = l10n.stockChartSemantics(periodLabel(l10n, _period));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -176,11 +174,12 @@ class _StockChartState extends State<StockChart> {
           average: indicators ? series.average : const [],
           color: widget.color,
           semanticsLabel:
-              indicators ? _withAverage(l10n, name, inTime: inTime) : name,
+              indicators ? _withAverage(l10n, name, inTime: true) : name,
         ),
         if (indicators)
+          // Nobody sees a candle here.
           _panel(l10n, series, series.rsiValues,
-              inTime: inTime, inColumns: false),
+              inTime: true, inColumns: false),
       ],
     );
   }

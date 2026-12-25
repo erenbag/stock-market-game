@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/account_controller.dart';
@@ -512,6 +512,41 @@ void main() {
       expect(_inSheet('Açıklama'), findsNWidgets(2));
       expect(_inSheet('Yeni'), findsNothing);
       h.dispose();
+    });
+
+    group('without the debug banner, which covers the dot,', () {
+      setUp(() => WidgetsApp.debugAllowBannerOverride = false);
+      tearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+
+      tradingTest('the whole dot is drawn',
+          market: () => newsMarket([newsAt(-10, 'fundamental', 'recall')]),
+          (tester, app) async {
+        await app.openStock('BLKS');
+        final dot = tester.getRect(find.byKey(_stockDot));
+        final layer = tester.binding.renderViews.single.debugLayer!
+            as OffsetLayer;
+        final (width, bytes) = (await tester.runAsync(() async {
+          final image = await layer.toImage(
+              const Rect.fromLTWH(0, 0, 360, 800), pixelRatio: 4);
+          final data = await image.toByteData();
+          final width = image.width;
+          image.dispose();
+          return (width, data!);
+        }))!;
+        for (final step in const [
+          Offset.zero, Offset(3, 0), Offset(-3, 0), Offset(0, 3), Offset(0, -3),
+          Offset(2, 2), Offset(2, -2), Offset(-2, 2), Offset(-2, -2), //
+        ]) {
+          final at = (dot.center + step) * 4;
+          final pixel = bytes.getUint32(
+              (at.dy.floor() * width + at.dx.floor()) * 4);
+          expect(pixel.toRadixString(16), 'fbbf24ff', reason: '$step');
+        }
+        // Neither the button nor its tap target grows with it.
+        final button = tester.getRect(find.byType(OutlinedButton));
+        expect(button.height, 48);
+        expect(button.expandToInclude(dot), button);
+      });
     });
 
     tradingTest('what the news tab has shown is seen here too',

@@ -258,6 +258,10 @@ void main() {
       await tester.ensureVisible(find.text('Şartları gör'));
       await tester.pumpAndSettle();
       expect(find.text('Şartları gör').hitTestable(), findsOneWidget);
+      final text = tester.getRect(find.text('Şartları gör'));
+      final button = tester.getRect(find.byType(FilledButton));
+      expect(text.left - button.left, greaterThanOrEqualTo(16));
+      expect(button.right - text.right, greaterThanOrEqualTo(16));
     });
 
     test('a lesson and its list', (tester, app) async {

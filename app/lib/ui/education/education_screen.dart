@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../level/level_names.dart';
 import '../level/level_sheet.dart';
 import '../theme.dart';
+import '../widgets/whole_text.dart';
 import 'lesson_screen.dart';
 
 /// "4/5 ders", or "5 ders" while it is unknown how many are done.
@@ -230,7 +231,7 @@ class _LessonRow extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(title, style: AppText.rowTitle),
+                            WholeText(title, style: AppText.rowTitle),
                             if (note != null)
                               Text(note,
                                   style: AppText.caption.copyWith(color: color)),

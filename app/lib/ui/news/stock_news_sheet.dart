@@ -56,6 +56,8 @@ class StockNewsButton extends StatelessWidget {
         final unread = feed.isUnread(progress);
         return OutlinedButton(
           onPressed: () => showStockNews(context, name: name, feed: feed),
+          // The shape of the button would cut the dot.
+          clipBehavior: Clip.none,
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.accent,
             side: const BorderSide(color: AppColors.accent),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,6 +61,33 @@ void main() {
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(find.text('Al-sat'), findsNothing);
+    });
+
+    testWidgets('every icon of the bottom bar stands out from its background',
+        (tester) async {
+      await pumpApp(tester);
+      double contrast(Color a, Color b) {
+        final (x, y) = (a.computeLuminance(), b.computeLuminance());
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+      }
+
+      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      for (final (tab, icon) in [
+        ('Ofis', Icons.home_outlined),
+        ('Eğitim', Icons.school_outlined),
+        ('Profil', Icons.person_outline),
+      ]) {
+        // Each has an icon for both states, one of them invisible.
+        final icons = find.byIcon(icon, skipOffstage: false).evaluate();
+        expect(icons, isNotEmpty);
+        for (final element in icons) {
+          final color = IconTheme.of(element).color!;
+          expect(contrast(color, bar.indicatorColor!), greaterThanOrEqualTo(3),
+              reason: '$tab, selected');
+          expect(contrast(color, bar.backgroundColor!), greaterThanOrEqualTo(3),
+              reason: tab);
+        }
+      }
     });
 
     testWidgets('tapping the monitor opens it; "← Ofis" returns',

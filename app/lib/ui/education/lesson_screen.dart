@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
 import '../widgets/detail_parts.dart';
+import '../widgets/whole_text.dart';
 import 'education_screen.dart' show lessonCount;
 import 'lesson_candles.dart';
 
@@ -107,12 +108,12 @@ class _LessonText extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child:
-              Text(lesson.title, style: AppText.title.copyWith(fontSize: 22)),
+          child: WholeText(lesson.title,
+              style: AppText.title.copyWith(fontSize: 22)),
         ),
         const SizedBox(height: 16),
         for (final paragraph in lesson.body) ...[
-          Text(paragraph, style: _prose),
+          WholeText(paragraph, style: _prose),
           const SizedBox(height: 12),
         ],
         _Card(l10n.lessonExample, [
@@ -120,14 +121,14 @@ class _LessonText extends StatelessWidget {
             LessonCandles(exampleCandles),
             const SizedBox(height: 12),
           ],
-          Text(lesson.exampleText, style: _prose),
+          WholeText(lesson.exampleText, style: _prose),
         ]),
         const SizedBox(height: 16),
         _Heading(l10n.lessonTask),
         _MiniTask(info, lesson.task),
         if (realLife != null) ...[
           const SizedBox(height: 16),
-          _Card(l10n.lessonRealLife, [Text(realLife, style: _prose)]),
+          _Card(l10n.lessonRealLife, [WholeText(realLife, style: _prose)]),
         ],
       ],
     );
@@ -253,7 +254,8 @@ class _MiniTaskState extends State<_MiniTask> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(question, style: _prose.copyWith(fontWeight: FontWeight.w500)),
+        WholeText(question,
+            style: _prose.copyWith(fontWeight: FontWeight.w500)),
         const SizedBox(height: 12),
         for (final (i, option) in options.indexed) ...[
           _Option(
@@ -357,7 +359,7 @@ class _Option extends StatelessWidget {
                     children: [
                       Icon(icon, color: color, size: 20),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(text, style: AppText.body)),
+                      Expanded(child: WholeText(text, style: AppText.body)),
                     ],
                   ),
                 ),
@@ -374,7 +376,7 @@ class _Option extends StatelessWidget {
                       text: isRight ? l10n.lessonRight : l10n.lessonWrong,
                       style:
                           TextStyle(fontWeight: FontWeight.w700, color: color)),
-                  TextSpan(text: ' $why'),
+                  WholeText.span(' $why'),
                 ]), style: AppText.body),
               ),
             ),

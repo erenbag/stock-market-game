@@ -15,6 +15,7 @@ import '../level/lock_note.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/whole_text.dart';
 
 /// Frames 30e and 33: price, P/E and P/B of every stock, sorted by the heading
 /// that was tapped. It says nothing about what is cheap.
@@ -195,7 +196,7 @@ class _HeadingCell extends StatelessWidget {
             // Shrinks when it does not fit above its column.
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
+              child: WholeText(
                 text,
                 style: TextStyle(
                   fontSize: 13,
@@ -253,7 +254,7 @@ class _ValueRowTile extends StatelessWidget {
                     spacing: 16,
                     children: [
                       for (final c in _numberColumns)
-                        Text('${_columnName(l10n, c)} ${text(c) ?? '—'}',
+                        WholeText('${_columnName(l10n, c)} ${text(c) ?? '—'}',
                             style: AppText.body),
                     ],
                   ),
@@ -316,7 +317,7 @@ class _LockedTable extends StatelessWidget {
           Text(l10n.valuationLocked('${requiredLevel(Feature.valuation)}'),
               style: AppText.title, textAlign: TextAlign.center),
           const SizedBox(height: 12),
-          Text(l10n.valuationLockedBody,
+          WholeText(l10n.valuationLockedBody,
               style: AppText.body, textAlign: TextAlign.center),
           const SizedBox(height: 12),
           DialogButton(
@@ -324,6 +325,7 @@ class _LockedTable extends StatelessWidget {
             onPressed: () => showLevelSheet(context),
             background: AppColors.accent,
             foreground: AppColors.onWarning,
+            padding: 24,
           ),
         ],
       ),

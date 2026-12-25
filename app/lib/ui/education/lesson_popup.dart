@@ -9,6 +9,7 @@ import '../../domain/lesson.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
+import '../widgets/whole_text.dart';
 import 'lesson_screen.dart';
 
 /// Offers the lesson of [trigger] if the player has neither completed it nor
@@ -209,11 +210,11 @@ class _LessonDialog extends StatelessWidget {
       backgroundColor: AppColors.surface,
       scrollable: true,
       insetPadding: const EdgeInsets.all(24),
-      title: Text(lesson.title, style: AppText.title),
+      title: WholeText(lesson.title, style: AppText.title),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(lesson.popup, style: AppText.body),
+          WholeText(lesson.popup, style: AppText.body),
           const SizedBox(height: 16),
           if (isLargeText(context)) ...[
             open,
