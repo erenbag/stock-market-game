@@ -36,6 +36,7 @@ class NewsEvent:
     sector_id: str | None
     params: dict[str, str]
     effect: float  # signed log change; internal, never published
+    follow_up_of: str | None = None  # id of the rumor that this item settles
 
 
 @lru_cache(maxsize=1)

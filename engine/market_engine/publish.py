@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,7 @@ from market_engine.funds import FundNav
 from market_engine.history import Candle, Genesis, aggregate, merge_candles, trim
 from market_engine.model import price_kurus
 from market_engine.news import HOUR_MS, NewsEvent
+from market_engine.news_v2 import RUNBOOK_SWITCH
 from market_engine.signing import IntegrityError, parse_public_key, sign, verify
 from market_engine.simulator import MarketState, Simulator
 from market_engine.universe import Universe
@@ -72,7 +74,7 @@ def ceil_window(t_ms: int) -> int:
 
 
 def news_public(e: NewsEvent) -> dict:
-    return {
+    row = {
         "id": e.id,
         "time_ms": e.time_ms,
         "kind": e.kind,
@@ -81,6 +83,9 @@ def news_public(e: NewsEvent) -> dict:
         "sector_id": e.sector_id,
         "params": dict(e.params),
     }
+    if e.follow_up_of is not None:
+        row["follow_up_of"] = e.follow_up_of
+    return row
 
 
 def earnings_public(r: EarningsReport) -> dict:
@@ -259,15 +264,18 @@ def tick_path(start_ms: int) -> str:
     return f"ticks/{start_ms}.json.gz"
 
 
-def tick_bytes(universe: Universe, w: TickWindow) -> bytes:
-    """The exact published bytes of a tick window file."""
-    doc = {
+def tick_doc(universe: Universe, w: TickWindow) -> dict:
+    return {
         "start_ms": w.start_ms,
         "step_ms": w.step_ms,
         "companies": [c.id for c in universe.companies],
         "prices": w.prices,
     }
-    return gzip_bytes(canonical_json(doc))
+
+
+def tick_bytes(universe: Universe, w: TickWindow) -> bytes:
+    """The exact published bytes of a tick window file."""
+    return gzip_bytes(canonical_json(tick_doc(universe, w)))
 
 
 def _tick_files(out_dir: Path) -> dict[int, Path]:
@@ -399,6 +407,68 @@ def read_previous(out_dir: Path) -> Previous:
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise PublishError(f"previous output in {out_dir} is missing or unreadable: {exc}") from exc
     return Previous(data, manifest)  # type: ignore[arg-type]
+
+
+def published_end_ms(manifest: dict) -> int | None:
+    """End of the last published window."""
+    ends = [w.get("end_ms") for w in manifest.get("windows", [])]
+    return max((e for e in ends if isinstance(e, int)), default=None)
+
+
+def advance_published(
+    sim: Simulator,
+    state: MarketState,
+    until_ms: int,
+    step_ms: int,
+    prev: Previous,
+    out_dir: Path,
+) -> tuple[MarketState, list[TickWindow]]:
+    """``generate_windows`` on top of a publication that may be ahead of ``state``.
+
+    What is published never changes: raises PublishError when the prices or news made again
+    differ from it. Writes nothing. Opened JSON is compared, not the compressed bytes, which
+    depend on the zlib version. Candles and the other files follow from the same prices.
+    """
+    start = state.t_ms
+    published = prev.data.news
+    until = max(start, ceil_window(until_ms))
+    # The rest is only made again, so that rows the engine no longer makes are noticed too.
+    prev.data.news = [n for n in published if not start < n["time_ms"] <= until]
+    state, windows = generate_windows(sim, state, until_ms, step_ms, prev.data)
+
+    differing = []
+    for w in windows:
+        path = Path(out_dir) / tick_path(w.start_ms)
+        if path.is_file():
+            try:
+                live = _read_json(path)
+            except (OSError, EOFError, ValueError, zlib.error) as exc:
+                raise PublishError(f"published tick window {w.start_ms} is unreadable") from exc
+            if live != tick_doc(sim.universe, w):
+                differing.append(w.start_ms)
+    if differing:
+        raise PublishError(
+            f"the prices made again for the tick windows {differing} differ from the published "
+            f'ones; nothing was written, see docs/runbook.md, "{RUNBOOK_SWITCH}"'
+        )
+    if windows:
+        generated_at = prev.manifest.get("generated_at_ms")
+        if type(generated_at) is not int:
+            raise PublishError("previous manifest has no generated_at_ms")
+        # The publication keeps its news for a limited time and ends with its last window.
+        after = max(start, generated_at - EVENTS_KEEP_MS)
+        end = min(until, published_end_ms(prev.manifest) or 0)
+
+        def common(rows: list[dict]) -> list[dict]:
+            return [n for n in rows if after < n["time_ms"] <= end]
+
+        # Rows as published: two follow-ups with the same moment and id are one row.
+        if common(prev.data.news) != common(published):
+            raise PublishError(
+                f"the news made again between {after} and {end} differ from the published ones; "
+                f'nothing was written, see docs/runbook.md, "{RUNBOOK_SWITCH}"'
+            )
+    return state, windows
 
 
 _TICK_RE = re.compile(r"ticks/[0-9]+\.json\.gz")

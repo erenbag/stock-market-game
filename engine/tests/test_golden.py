@@ -11,6 +11,7 @@ import json
 import os
 
 from market_engine.history import generate_genesis
+from market_engine.news_v2 import MODELS
 from market_engine.publish import PublicData, generate_windows, tick_path, write_outputs
 from market_engine.rng import Rng
 from market_engine.simulator import Simulator
@@ -20,6 +21,7 @@ GOLDEN_SEED = b"golden-throwaway-seed-0001"  # throwaway, not a real market seed
 LAUNCH = 1_798_761_600_000  # 2027-01-01T00:00Z
 WINDOW = 6 * 3_600_000
 STEP_MS = 10_000
+HISTORY_DAYS = 2
 SIGNAL_ACCURACY = 0.7
 
 GOLDEN_TICK_SHA256 = "7d756659c8299ed2a71cd1711a7133bb722d6310d9b2f7d4b825b64271205180"
@@ -50,26 +52,63 @@ GOLDEN_FILE_SHA256 = {
 }
 
 
-def test_golden_genesis_and_first_window(tmp_path):
+# The same market with model 2 of the news from the start of its history. The constants above
+# keep guarding the old model, which old states still need.
+GOLDEN_V2_TICK_SHA256 = "838574e309016402f240bc4e9bfc923931491c8ecb344e45b288961c142f10c8"
+GOLDEN_V2_BLKS_FIRST_100 = [
+    9007, 9006, 9006, 9008, 9008, 9007, 9009, 9007, 9009, 9012,
+    9007, 9010, 9014, 9016, 9010, 9010, 9010, 9009, 9003, 9001,
+    9003, 8997, 9001, 9001, 9000, 9003, 9002, 9000, 8999, 8998,
+    8998, 8997, 8997, 8993, 8992, 8993, 8992, 8992, 8991, 8996,
+    8996, 8997, 8995, 8992, 8993, 8994, 8995, 8997, 8995, 8998,
+    8999, 9000, 8998, 9000, 9006, 9008, 9009, 9013, 9021, 9024,
+    9025, 9026, 9026, 9026, 9027, 9026, 9024, 9027, 9029, 9034,
+    9034, 9031, 9033, 9033, 9036, 9034, 9031, 9033, 9032, 9030,
+    9031, 9032, 9034, 9027, 9030, 9029, 9027, 9028, 9027, 9032,
+    9035, 9027, 9023, 9022, 9023, 9023, 9025, 9025, 9021, 9016,
+]
+GOLDEN_V2_FILE_SHA256 = {
+    "candles/1d.json.gz": "3ab1db606c82be4477e7048e2f0eaa160cb89e274f666f1e249d1dc816d8faa4",
+    "candles/1h.json.gz": "88482d264205ee4a576114389bcdf9640596ed71e196718226a1246e9db44ca0",
+    "candles/1m.json.gz": "e2ddf8e1d97340692d9a3d3411cf9518092b97d5854c4dc12ac7cbc07be09290",
+    "corporate.json": "04b9939b463a1e4a8154c262cf187b754ca699382034c39f7cb6c554b0e19c6f",
+    "funds.json": "dc203e19f71f869b78eb33713be0db7d8f9a16c3988d0c318c059627db80ec63",
+    "news.json": "6347103063439045a7649ada2b35d8998dec0632798e005b67741db5a5218bf2",
+    "universe.json": "8bde75f3342c3a3a606335ae11781dbce0a403245a89b13ca21a0b0c7acc7150",
+}
+
+
+def _produce(out_dir, schedule):
+    """Hash of the tick file, first BLKS prices and hashes of the other files."""
     u = build_universe()
-    sim = Simulator(u, Rng(GOLDEN_SEED), SIGNAL_ACCURACY)
-    genesis = generate_genesis(sim, LAUNCH, days=2)
+    sim = Simulator(u, Rng(GOLDEN_SEED), SIGNAL_ACCURACY, schedule=schedule)
+    genesis = generate_genesis(sim, LAUNCH, days=HISTORY_DAYS)
     data = PublicData.from_genesis(genesis)
     _, windows = generate_windows(sim, genesis.state, LAUNCH + WINDOW, STEP_MS, data)
-    write_outputs(tmp_path, u, data, windows, LAUNCH, STEP_MS // 1000)
-    raw = (tmp_path / tick_path(LAUNCH)).read_bytes()
+    write_outputs(out_dir, u, data, windows, LAUNCH, STEP_MS // 1000)
+    assert len(windows) == 1
+    raw = (out_dir / tick_path(LAUNCH)).read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
     blks = json.loads(gzip.decompress(raw))["prices"]["BLKS"][:100]
-    if os.environ.get("GOLDEN_PRINT"):
-        print(f"\nGOLDEN_TICK_SHA256 = {sha!r}\nGOLDEN_BLKS_FIRST_100 = {blks!r}")
-    assert len(windows) == 1
-    assert blks == GOLDEN_BLKS_FIRST_100
-    assert sha == GOLDEN_TICK_SHA256
     files = {
-        p.relative_to(tmp_path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in tmp_path.rglob("*")
+        p.relative_to(out_dir).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in out_dir.rglob("*")
         if p.is_file() and p.name != "manifest.json" and p.parent.name != "ticks"
     }
     if os.environ.get("GOLDEN_PRINT"):
-        print(f"\nGOLDEN_FILE_SHA256 = {files!r}")
+        print(f"\nTICK_SHA256 = {sha!r}\nBLKS_FIRST_100 = {blks!r}\nFILE_SHA256 = {files!r}")
+    return sha, blks, files
+
+
+def test_golden_genesis_and_first_window(tmp_path):
+    sha, blks, files = _produce(tmp_path, ())
+    assert blks == GOLDEN_BLKS_FIRST_100
+    assert sha == GOLDEN_TICK_SHA256
     assert files == GOLDEN_FILE_SHA256
+
+
+def test_golden_news_model_2(tmp_path):
+    sha, blks, files = _produce(tmp_path, ((MODELS[2], LAUNCH - HISTORY_DAYS * 86_400_000),))
+    assert blks == GOLDEN_V2_BLKS_FIRST_100
+    assert sha == GOLDEN_V2_TICK_SHA256
+    assert files == GOLDEN_V2_FILE_SHA256

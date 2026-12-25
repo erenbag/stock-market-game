@@ -18,29 +18,32 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from market_engine.config import load_config
+from market_engine.corporate import DAY_MS
 from market_engine.drill import DrillMismatch, run_drill
 from market_engine.errors import UsageError
 from market_engine.fetch import fetch_site
 from market_engine.health import incident_action, manifest_generated_at_ms, parse_issues
 from market_engine.history import generate_genesis
 from market_engine.news import HOUR_MS
+from market_engine.news_v2 import genesis_schedule, passed_switches, schedule_for
 from market_engine.publish import (
     WINDOW_MS,
     PublicData,
     PublishError,
+    advance_published,
     ceil_window,
     clear_ticks,
     generate_windows,
+    published_end_ms,
     read_previous,
     verify_site,
     write_outputs,
 )
-from market_engine.rng import Rng, seed_fingerprint, seed_from_text
+from market_engine.rng import seed_fingerprint, seed_from_text
 from market_engine.signing import IntegrityError
 from market_engine.signing import key_from_text as signing_key_from_text
-from market_engine.simulator import Simulator
+from market_engine.simulator import live_simulator
 from market_engine.state import StateError, key_from_text, load_state, save_state
-from market_engine.universe import build_universe
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -173,15 +176,18 @@ def _genesis(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     if args.state.exists() and not args.force:
         raise UsageError(f"state file {args.state} already exists (use --force to replace it)")
     cfg = load_config()
-    universe = build_universe()
-    sim = Simulator(universe, Rng(seed), cfg.signal_accuracy)
+    schedule = genesis_schedule(launch_ms - args.history_days * DAY_MS)
+    sim = live_simulator(seed, schedule)
     genesis = generate_genesis(sim, launch_ms, days=args.history_days)
     data = PublicData.from_genesis(genesis)
     until = ceil_window(launch_ms + cfg.window_hours * HOUR_MS)
     state, windows = generate_windows(sim, genesis.state, until, cfg.tick_seconds * 1000, data)
     clear_ticks(args.out)  # a forced genesis must not keep windows of another market
-    files = write_outputs(args.out, universe, data, windows, launch_ms, cfg.tick_seconds, signing_key)
-    save_state(args.state, state, key, seed_fingerprint(seed))
+    files = write_outputs(
+        args.out, sim.universe, data, windows, launch_ms, cfg.tick_seconds, signing_key
+    )
+    switches = passed_switches(schedule, state.t_ms)
+    save_state(args.state, state, key, seed_fingerprint(seed), switches)
     _report(files, args.out, started)
     return EXIT_OK
 
@@ -192,8 +198,7 @@ def _check_in_step(manifest: dict, state_t_ms: int, out: Path) -> None:
     Output ahead of the state is fine (the windows are regenerated identically), but
     output behind it would leave a gap the state can no longer fill.
     """
-    ends = [w.get("end_ms") for w in manifest.get("windows", [])]
-    last_end = max((e for e in ends if isinstance(e, int)), default=None)
+    last_end = published_end_ms(manifest)
     if last_end is None or last_end < state_t_ms:
         raise StateError(
             f"--out {out} is behind the state file (output ends at {last_end}, state is at "
@@ -222,16 +227,21 @@ def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     state = saved.state
     if state.t_ms % WINDOW_MS != 0:
         raise StateError("state time is not aligned to a 6-hour window")
+    schedule = schedule_for(saved)
     prev = read_previous(args.out)
     _check_in_step(prev.manifest, state.t_ms, args.out)
-    universe = build_universe()
-    sim = Simulator(universe, Rng(seed), cfg.signal_accuracy)
+    sim = live_simulator(seed, schedule)
     until = ceil_window(now_ms + cfg.window_hours * HOUR_MS)
-    data = prev.data
-    state, windows = generate_windows(sim, state, until, cfg.tick_seconds * 1000, data)
-    files = write_outputs(args.out, universe, data, windows, now_ms, cfg.tick_seconds, signing_key)
+    state, windows = advance_published(
+        sim, state, until, cfg.tick_seconds * 1000, prev, args.out
+    )
+    # Every guard is above this line: nothing has been written yet.
+    files = write_outputs(
+        args.out, sim.universe, prev.data, windows, now_ms, cfg.tick_seconds, signing_key
+    )
     if windows:
-        save_state(args.state, state, key, saved.seed_fingerprint)
+        switches = passed_switches(schedule, state.t_ms)
+        save_state(args.state, state, key, saved.seed_fingerprint, switches)
     _report(files, args.out, started)
     return EXIT_OK
 

@@ -53,7 +53,7 @@ Depo kökünden, Git Bash'te çalıştır. Python için `engine/.venv` kullanıl
   (`--now` verilmezse şu anki UTC saati). Gerçekte `--dev --no-encrypt` yerine `STATE_KEY` (32 baytın base64'ü) verilir.
   `genesis` mevcut durum dosyasının üzerine yazmaz (`--force`); `--history-days N` geçmişi kısaltır (varsayılan 365).
   Çıkış kodları: 0 tamam, 2 eksik/geçersiz ortam değişkeni veya argüman, 3 durum ya da önceki çıktı okunamıyor, `MARKET_SEED` durumun tohumuyla uyuşmuyor, `--out` durumun gerisinde, site erişilemez ya da imza/özet bozuk; 4 yayın bayat (`check`); 5 geri yükleme denemesi tutmadı (`drill`).
-  Durum dosyası sürüm 2'dir (tohum parmak izi taşır); eski yerel durum için `genesis --force` yeniden çalıştırılır.
+  Durum dosyası sürüm 3'tür (tohum parmak izi ve geçilen haber modelleri, `news_models`); sürüm 2 okunur ve sonraki `advance`'te 3 yazılır. Sürüm 1 yerel durum için `genesis --force` yeniden çalıştırılır.
 - Yayın hattı komutları (imza anahtarı yalnız `advance`/`genesis` için; diğerleri açık anahtarı `config/game.json`'dan ya da `--public-key`'den alır, yerel `http://127.0.0.1` için `--dev`):
   - `verify --out DIR`: yayın klasörünün imzası, dosya özetleri ve dosya kümesi.
   - `fetch [--base-url URL] --out DIR`: canlı siteyi indirir, doğrular, boş klasöre yerleştirir.

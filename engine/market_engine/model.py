@@ -34,6 +34,7 @@ class ModelParams:
 
 
 def params_for(company: Company) -> ModelParams:
+    # Frozen while a live model uses it: params_v2 takes drift, reversion and floor from here.
     m = _VOL_MULTIPLIER[company.vol_class]
     reversion = math.log(2) / 2.0
     stationary_std = 0.04 * m
@@ -44,6 +45,21 @@ def params_for(company: Company) -> ModelParams:
         price_vol=stationary_std * math.sqrt(2 * reversion),
         rumor_halflife_days=1.5,
         log_floor=math.log(_FLOOR_FRACTION * company.initial_price_kurus / 100),
+    )
+
+
+def params_v2(company: Company, value_vol: float, noise_std: float) -> ModelParams:
+    """Parameters of the new news model.
+
+    ``value_vol`` is the yearly value volatility and ``noise_std`` the stationary
+    deviation of the price noise, both for volatility class 2.
+    """
+    base = params_for(company)
+    m = _VOL_MULTIPLIER[company.vol_class]
+    return replace(
+        base,
+        value_vol=value_vol * m / math.sqrt(365),
+        price_vol=noise_std * m * math.sqrt(2 * base.reversion),
     )
 
 
@@ -71,6 +87,44 @@ def step(
     noise = p.price_vol * math.sqrt((1 - a * a) / (2 * p.reversion)) * z_price
     log_price = max(p.log_floor, target + (state.log_price - target) * a + noise)
     return CompanyState(log_value=log_value, log_price=log_price, rumor=rumor)
+
+
+def step_v2(
+    state: CompanyState,
+    params: ModelParams,
+    dt_days: float,
+    z_value: float,
+    z_price: float,
+    moved: float = 0.0,
+    price_only: float = 0.0,
+    impact: float = 0.0,
+) -> CompanyState:
+    """One step in which value changes reach the price at once and in full.
+
+    ``moved`` is the log change that running effects add to the value in this
+    step. ``price_only`` is added to the price alone. Only the gap between price
+    and value (noise, fake moves, impact) reverts with the 2 day half-life.
+    """
+    p = params
+    a = math.exp(-p.reversion * dt_days)
+    noise = p.price_vol * math.sqrt((1 - a * a) / (2 * p.reversion)) * z_price
+    gap = (state.log_price - state.log_value - state.rumor - impact) * a + noise + price_only
+    value_noise = p.value_vol * math.sqrt(dt_days) * z_value
+    log_value = max(
+        p.log_floor, state.log_value + p.drift_per_day * dt_days + value_noise + moved
+    )
+    rumor = state.rumor * 0.5 ** (dt_days / p.rumor_halflife_days)
+    log_price = max(p.log_floor, log_value + rumor + impact + gap)
+    return CompanyState(log_value=log_value, log_price=log_price, rumor=rumor)
+
+
+def apply_jump(state: CompanyState, params: ModelParams, log_change: float) -> CompanyState:
+    """Immediate change of value and price by the same log amount; each keeps the floor."""
+    return replace(
+        state,
+        log_value=max(params.log_floor, state.log_value + log_change),
+        log_price=max(params.log_floor, state.log_price + log_change),
+    )
 
 
 def apply_fundamental(state: CompanyState, params: ModelParams, log_change: float) -> CompanyState:

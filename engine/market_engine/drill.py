@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from market_engine.config import load_config
+from market_engine.news_v2 import passed_switches, schedule_for
 from market_engine.publish import (
     MANIFEST,
     WINDOW_MS,
@@ -30,10 +31,9 @@ from market_engine.publish import (
     tick_bytes,
     tick_path,
 )
-from market_engine.rng import Rng, seed_fingerprint
-from market_engine.simulator import Simulator
+from market_engine.rng import seed_fingerprint
+from market_engine.simulator import live_simulator
 from market_engine.state import SavedState, StateError, load_state, state_to_bytes
-from market_engine.universe import build_universe
 
 
 class DrillMismatch(Exception):
@@ -86,6 +86,9 @@ def run_drill(
         )
     if state.t_ms % WINDOW_MS != 0:
         raise StateError("state time is not aligned to a 6-hour window")
+    schedule = schedule_for(saved)
+    if head is not None:
+        schedule_for(head)  # refuses a HEAD that an old commit carried past a switch
     live = _live_starts(site_dir)
     common = [s for s in live if s >= state.t_ms]
     if not common:
@@ -94,15 +97,15 @@ def run_drill(
             f"at {live[0] if live else None}..{live[-1] if live else None}; pick an older state"
         )
     cfg = load_config()
-    universe = build_universe()
-    sim = Simulator(universe, Rng(seed), cfg.signal_accuracy)
+    sim = live_simulator(seed, schedule)
     step_ms = cfg.tick_seconds * 1000
     windows = []
     if head is not None:
         state, part = generate_windows(sim, state, head.state.t_ms, step_ms, PublicData())
         windows += part
-        if state_to_bytes(state, saved.seed_fingerprint) != state_to_bytes(
-            head.state, head.seed_fingerprint
+        switches = passed_switches(schedule, state.t_ms)
+        if state_to_bytes(state, saved.seed_fingerprint, switches) != state_to_bytes(
+            head.state, head.seed_fingerprint, head.news_models
         ):
             raise DrillMismatch(
                 f"the state regenerated up to {head.state.t_ms} differs from the HEAD state"
@@ -117,7 +120,7 @@ def run_drill(
             live_bytes = (site_dir / tick_path(start)).read_bytes()
         except OSError:
             live_bytes = None
-        if start not in regenerated or tick_bytes(universe, regenerated[start]) != live_bytes:
+        if start not in regenerated or tick_bytes(sim.universe, regenerated[start]) != live_bytes:
             differing.append(start)
     if differing:
         raise DrillMismatch(

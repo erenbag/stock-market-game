@@ -163,12 +163,12 @@ def test_head_state_check_from_the_newest_old_state(market, site):
 def test_changed_head_state_exits_5(market, site, tmp_path, capsys):
     key = key_from_text(KEY)
     saved = load_state(market[1][ADVANCES], key)
-    doc = json.loads(state_to_bytes(saved.state, saved.seed_fingerprint))
+    doc = json.loads(state_to_bytes(saved.state, saved.seed_fingerprint, ()))
     first = min(doc["companies"])
     doc["companies"][first]["log_price"] += 1e-9
     changed = state_from_bytes(json.dumps(doc).encode())
     head = tmp_path / "head.bin"
-    save_state(head, changed.state, key, changed.seed_fingerprint)
+    save_state(head, changed.state, key, changed.seed_fingerprint, ())
     assert drill_head(market[1][NEWEST_OLD], head, site) == 5
     assert "head state" in capsys.readouterr().err.lower()
 
@@ -181,7 +181,7 @@ def test_head_with_another_seed_exits_3(market, site, tmp_path):
     key = key_from_text(KEY)
     saved = load_state(market[1][ADVANCES], key)
     head = tmp_path / "head.bin"
-    save_state(head, saved.state, key, "0" * len(saved.seed_fingerprint))
+    save_state(head, saved.state, key, "0" * len(saved.seed_fingerprint), ())
     assert drill_head(market[1][NEWEST_OLD], head, site) == 3
 
 
