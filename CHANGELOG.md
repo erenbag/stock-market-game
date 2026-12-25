@@ -26,7 +26,8 @@ Phase 6a: new news model, to be tagged `engine-v0.4.0`. It is dormant: `LIVE_SCH
 
 ### Changed
 - Engine: state file version 3 records the switches that were passed (`news_models`); version 2 is still read. Older code cannot read version 3.
-- Engine: `advance` makes published windows again and stops with exit code 3, before writing, if prices or news would differ from the publication.
+- Engine: `advance` makes published windows again and stops with exit code 3, before writing, if prices, candles, news, earnings, dividends or fund NAVs would differ from the publication, or if a listed window is missing. A run aimed before the published end continues to that end.
+- Engine: `advance --now` with a time before the last publication stops with exit code 2. Runs without `--now` are not affected.
 
 Phase 2b: process, quality and security docs.
 

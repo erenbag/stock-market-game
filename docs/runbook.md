@@ -37,7 +37,7 @@ Teşhis: çalışmanın logunda hangi adım kırıldığına ve `error:` satır�
 
 | `error:` metni / adım | Anlamı | Git |
 | --- | --- | --- |
-| `fetch` adımı: `download failed`, `HTTP 5xx` | Pages erişilemiyor | 8 |
+| `fetch` adımı: `download failed`, `HTTP 5xx` | Pages erişilemiyor | 11 |
 | `fetch`/`verify`: `signature does not match the data`, `file ... does not match its hash`, `... is missing`, `unlisted files present`, `manifest or its signature is unreadable` | Canlı dosyalar değişmiş ya da anahtar uyuşmuyor | 4 |
 | `advance`: `behind the state file` | Yayın durumun gerisinde | 3.1 |
 | `advance`: `has no record of it` | Durum model geçişini eski modelle aşmış | 15 |
@@ -262,6 +262,7 @@ Haber modeli, `engine/market_engine/news_v2.py` > `LIVE_SCHEDULE` satırındaki 
 **Kurtarma**
 
 1. Durumun zamanını hata mesajından ya da `engine-state`'in son commit mesajından, yayının son anını 3.1, adım 1'deki komutla al.
-2. Son birleştirmelerde dondurulan bir girdi değiştiyse o değişikliği geri al, 4. adıma geç.
-3. Değilse `LIVE_SCHEDULE`'da, durumun `news_models` alanında kayıtlı olmayan geçişin anını (hata mesajındaki an) bu iki zamandan da en az 48 saat ileri al (PR). Yayımlanmış fiyatlar aynı kalır, geçiş yeni anda olur.
-4. `gh workflow run publish.yml --ref main`; yeşil + `check` çıkış 0, ardından drill (`commits_back=1`).
+2. Son birleştirmelerde dondurulan bir girdi değiştiyse o değişikliği geri al, 5. adıma geç.
+3. Değilse ve `LIVE_SCHEDULE`'da durumun `news_models` alanında kayıtlı olmayan bir geçiş varsa, onun anını (`has no record of it` mesajında yazar; `differ` mesajında yazmaz, çizelgeden bak) bu iki zamandan da en az 48 saat ileri al (PR). Yayımlanmış fiyatlar aynı kalır, geçiş yeni anda olur.
+4. Kayıtsız geçiş yoksa: durum dalına dokunma, `genesis --force` çalıştırma. Canlı yayını üreten commit'i `Publish` çalışmasından bul, ondan sonraki motor/Python/bağımlılık farkını PR ile geri al (durum sürüm 3'ü getiren PR hariç; o hiçbir zaman geri alınmaz). Olmazsa issue aç ve kullanıcıya sor.
+5. `gh workflow run publish.yml --ref main`; yeşil + `check` çıkış 0, ardından drill (`commits_back=1`).
