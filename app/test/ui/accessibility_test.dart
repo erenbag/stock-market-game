@@ -11,7 +11,9 @@ import 'package:stockgame/account_controller.dart';
 import '../support/fake_market_source.dart';
 import '../support/fixture_site.dart';
 import '../support/fixture_snapshot.dart';
+import '../support/news_market.dart';
 import '../support/trading_app.dart';
+import '../support/trading_desk.dart' show noon;
 
 const _failed = RefreshResult.failed('offline');
 final _snap = fixtureSnapshot();
@@ -144,6 +146,39 @@ void main() {
         expect(tester.takeException(), isNull);
         await _guidelines(tester);
         if (!large) await expectLater(tester, meetsGuideline(textContrastGuideline));
+        h.dispose();
+      });
+    });
+
+    group('news $tag', () {
+      final scale = large ? 2.0 : 1.0;
+      Future<void> check(WidgetTester tester) async {
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) {
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+      }
+
+      tradingTest('list, dots and window', market: () => newsMarket(longNews),
+          height: 640, textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await _openMonitor(tester);
+        await check(tester); // the dot on the tab
+        await tester.tap(find.byType(Tab).at(1));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.drag(find.byType(ListView), const Offset(0, -3000));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.tap(find.byType(Tab).first);
+        await tester.pumpAndSettle();
+        await app.openStock('SFBT');
+        await app.tickAt(noon + 10000);
+        await check(tester); // the dot on the button
+        await tester.tap(find.text('Haber'));
+        await tester.pumpAndSettle();
+        await check(tester);
         h.dispose();
       });
     });

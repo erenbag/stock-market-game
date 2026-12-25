@@ -4,9 +4,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/domain/account.dart';
 import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
+import '../support/news_market.dart';
 import '../support/trading_app.dart';
 
 /// Text at 200 % and the largest display size of a phone, with the font of
@@ -33,8 +35,9 @@ void main() {
   group('320 dp wide at 200%', () {
     void test(String name,
             Future<void> Function(WidgetTester, TradingApp) body,
-            {bool lessonPopups = false}) =>
-        tradingTest(name, market: fundMarket, textScale: 2,
+            {bool lessonPopups = false,
+            MarketSnapshot Function() market = fundMarket}) =>
+        tradingTest(name, market: market, textScale: 2,
             lessonPopups: lessonPopups,
             (tester, app) async {
           tester.view.physicalSize = const Size(320, 711);
@@ -58,6 +61,33 @@ void main() {
           greaterThanOrEqualTo(48));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       h.dispose();
+    });
+
+    test('the news with its dots', market: () => newsMarket(longNews),
+        (tester, app) async {
+      await tester.tap(find.bySemanticsLabel('Monitör'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('news-tab-dot')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(Tab).at(1));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('7 günden eski').hitTestable(),
+          findsOneWidget);
+    });
+
+    test('the news of a stock', market: () => newsMarket(longNews),
+        (tester, app) async {
+      await app.openStock('SFBT');
+      expect(find.byKey(const ValueKey('stock-news-dot')), findsOneWidget);
+      await tester.tap(find.text('Haber'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CloseButton).hitTestable(), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('7 günden eski').hitTestable(),
+          findsOneWidget);
     });
 
     test('a lesson pop-up', lessonPopups: true, (tester, app) async {

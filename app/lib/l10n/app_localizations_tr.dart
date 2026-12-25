@@ -219,7 +219,286 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get newsComingSoon => 'Haberler yakında';
+  String get newsKindFundamental => 'Açıklama';
+
+  @override
+  String get newsKindMajor => 'Büyük haber';
+
+  @override
+  String get newsKindLongTerm => 'Uzun vadeli';
+
+  @override
+  String get newsKindRumor => 'Söylenti';
+
+  @override
+  String get newsKindRumorConfirmed => 'Doğrulandı';
+
+  @override
+  String get newsKindRumorDenied => 'Yalanlandı';
+
+  @override
+  String get newsKindSector => 'Sektör';
+
+  @override
+  String get newsKindEarnings => 'Bilanço';
+
+  @override
+  String get newsKindDividend => 'Temettü';
+
+  @override
+  String get newsKindUnknown => 'Haber';
+
+  @override
+  String get newsNew => 'Yeni';
+
+  @override
+  String get newsToday => 'Bugün';
+
+  @override
+  String get newsYesterday => 'Dün';
+
+  @override
+  String newsTimeToday(String time) {
+    return 'bugün $time';
+  }
+
+  @override
+  String newsTimeYesterday(String time) {
+    return 'dün $time';
+  }
+
+  @override
+  String newsFirstRumor(String time) {
+    return 'İlk söylenti · $time';
+  }
+
+  @override
+  String get newsLaterConfirmed => 'Sonradan doğrulandı';
+
+  @override
+  String get newsLaterDenied => 'Sonradan yalanlandı';
+
+  @override
+  String get newsListEnd =>
+      '7 günden eski haberler gösterilmez; uzun vadeli haberler 21 gün kalır.';
+
+  @override
+  String get newsEmptyTitle => 'Şu an haber yok';
+
+  @override
+  String get newsEmptyBody =>
+      'Şirket ve sektör haberleri çıkınca burada görünür.';
+
+  @override
+  String newsOfCompany(String company) {
+    return '$company · Haber';
+  }
+
+  @override
+  String get newsUnreadSemantics => 'Haber, okunmamış haber var';
+
+  @override
+  String newsMillionsTl(String amount) {
+    return '$amount milyon TL';
+  }
+
+  @override
+  String newsEarnings(String company, String amount) {
+    return '$company bilançosunu açıkladı: haftalık net kâr $amount.';
+  }
+
+  @override
+  String newsEarningsCompared(String company, String amount, String change) {
+    return '$company bilançosunu açıkladı: haftalık net kâr $amount, geçen haftaya göre $change.';
+  }
+
+  @override
+  String newsEarningsLoss(String company, String amount) {
+    return '$company bilançosunu açıkladı: haftalık net zarar $amount.';
+  }
+
+  @override
+  String newsDividend(String company, String amount, String time) {
+    return '$company hisse başına $amount temettü dağıtacak. Hak kazanmak için hisseyi $time öncesinde almış olmak gerekir.';
+  }
+
+  @override
+  String newsDividendPast(String company, String amount, String time) {
+    return '$company hisse başına $amount temettü dağıttı. $time öncesinde hissesi olanlar hak kazandı.';
+  }
+
+  @override
+  String newsUnknownCompany(String company) {
+    return '$company hakkında yeni bir haber var.';
+  }
+
+  @override
+  String newsUnknownSector(String sector) {
+    return '$sector sektörü hakkında yeni bir haber var.';
+  }
+
+  @override
+  String get newsUnknown => 'Piyasada yeni bir haber var.';
+
+  @override
+  String newsContractWin(String company) {
+    return '$company büyük bir sipariş aldı.';
+  }
+
+  @override
+  String newsNewProduct(String company) {
+    return '$company yeni ürününü tanıttı, ilk günlerde satışlar iyi gidiyor.';
+  }
+
+  @override
+  String newsCostCut(String company) {
+    return '$company giderlerini azalttığını açıkladı.';
+  }
+
+  @override
+  String newsExportDeal(String company) {
+    return '$company yurt dışına yeni bir satış anlaşması imzaladı.';
+  }
+
+  @override
+  String newsFactoryFire(String company) {
+    return '$company fabrikasında yangın çıktı, üretim durdu.';
+  }
+
+  @override
+  String newsLawsuitLost(String company) {
+    return '$company açılan davayı kaybetti ve tazminat ödeyecek.';
+  }
+
+  @override
+  String newsRecall(String company) {
+    return '$company kusurlu ürünleri geri çağırdı.';
+  }
+
+  @override
+  String newsSupplierProblem(String company) {
+    return '$company tedarikçisiyle yaşadığı sorun yüzünden teslimatları geciktirdi.';
+  }
+
+  @override
+  String newsRumorTakeover(String company) {
+    return 'Kulislerde konuşuluyor: büyük bir firma $company şirketini satın almak istiyor.';
+  }
+
+  @override
+  String newsRumorBigOrder(String company) {
+    return 'İddia edildi: $company çok büyük bir sipariş almak üzere.';
+  }
+
+  @override
+  String newsRumorNewInvention(String company) {
+    return 'Duyumlara göre $company önemli bir buluş yaptı.';
+  }
+
+  @override
+  String newsRumorRecordSales(String company) {
+    return 'İddiaya göre $company rekor satış yaptı.';
+  }
+
+  @override
+  String newsRumorCeoLeaving(String company) {
+    return 'Kulislerde konuşuluyor: $company genel müdürü görevden ayrılıyor.';
+  }
+
+  @override
+  String newsRumorDebtTrouble(String company) {
+    return 'İddia edildi: $company borçlarını ödemekte zorlanıyor.';
+  }
+
+  @override
+  String newsRumorFactoryStop(String company) {
+    return 'Duyumlara göre $company bir fabrikasını kapatmayı düşünüyor.';
+  }
+
+  @override
+  String newsRumorLostClient(String company) {
+    return 'İddiaya göre $company en büyük müşterisini kaybetti.';
+  }
+
+  @override
+  String newsSectorBoom(String sector) {
+    return '$sector sektöründe talep arttı, şirketler memnun.';
+  }
+
+  @override
+  String newsSectorSupport(String sector) {
+    return '$sector sektörüne yeni destekler geldi.';
+  }
+
+  @override
+  String newsSectorSlump(String sector) {
+    return '$sector sektöründe satışlar yavaşladı.';
+  }
+
+  @override
+  String newsSectorRule(String sector) {
+    return '$sector sektörü için yeni kurallar geldi, maliyetler artacak.';
+  }
+
+  @override
+  String newsAccountingScandal(String company) {
+    return '$company hesaplarında büyük bir usulsüzlük ortaya çıktı.';
+  }
+
+  @override
+  String newsLicenseRevoked(String company) {
+    return '$company ana ürününün satış iznini kaybetti.';
+  }
+
+  @override
+  String newsMergerOffer(String company) {
+    return '$company için resmi satın alma teklifi geldi.';
+  }
+
+  @override
+  String newsBreakthrough(String company) {
+    return '$company sektörü değiştirecek bir buluşu resmen duyurdu.';
+  }
+
+  @override
+  String newsNewFactory(String company) {
+    return '$company yeni bir fabrika kuruyor, üretim aylar içinde artacak.';
+  }
+
+  @override
+  String newsResearchProgram(String company) {
+    return '$company uzun soluklu bir araştırma programı başlattı.';
+  }
+
+  @override
+  String newsStrongRival(String company) {
+    return '$company karşısında güçlü bir rakip pazara girdi.';
+  }
+
+  @override
+  String newsAgingProducts(String company) {
+    return '$company ürünleri eskiyor, müşteriler yavaş yavaş azalıyor.';
+  }
+
+  @override
+  String newsRumorConfirmedCompany(String company) {
+    return '$company söylentiyi doğruladı.';
+  }
+
+  @override
+  String newsRumorConfirmedDocuments(String company) {
+    return '$company hakkındaki söylenti belgelerle doğrulandı.';
+  }
+
+  @override
+  String newsRumorDeniedCompany(String company) {
+    return '$company söylentiyi yalanladı.';
+  }
+
+  @override
+  String newsRumorDeniedSource(String company) {
+    return '$company hakkındaki söylentinin asılsız olduğu ortaya çıktı.';
+  }
 
   @override
   String get portfolioTotalValue => 'Toplam değer';

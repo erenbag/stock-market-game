@@ -56,6 +56,14 @@ class ProgressState {
   /// The highest level whose window was shown; 1 if there was none.
   final int levelShown;
 
+  /// News up to this time are not unread, in the news tab or in the list of
+  /// [companyId]. For a new player that is a day before the opening.
+  int newsSeenUntilMs({String? companyId}) =>
+      [newsSeenMs, companyNewsSeenMs[companyId]]
+          .nonNulls
+          .fold<int?>(null, (a, b) => a == null ? b : max(a, b)) ??
+      createdMs - 86400000;
+
   ProgressState withNext(LevelCheck? next) => ProgressState(
         level: level,
         lessonsDone: lessonsDone,

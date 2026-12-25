@@ -7,6 +7,7 @@ import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/monitor/monitor_screen.dart';
+import 'package:stockgame/ui/news/news_tab.dart';
 
 import '../support/fake_market_source.dart';
 import '../support/fixture_snapshot.dart';
@@ -90,14 +91,16 @@ void main() {
     testWidgets('monitor tabs show their bodies', (tester) async {
       await pumpApp(tester);
       await openMonitor(tester);
-      await tester.tap(find.text('Haber'));
-      await tester.pumpAndSettle();
-      expect(find.text('Haberler yakında'), findsOneWidget);
-      await tester.tap(find.text('Portföy'));
       // No market data yet: a spinner, which never settles.
+      await tester.tap(find.text('Haber'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Haberler yakında'), findsNothing);
+      expect(find.byType(NewsTab), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.text('Portföy'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(NewsTab), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Toplam değer'), findsNothing);
     });

@@ -201,12 +201,12 @@ void main() {
       expect(find.text(formatKurus(10310, 'en')), findsOneWidget);
     });
 
-    testWidgets('News and Portfolio tabs show the ARB placeholders',
+    testWidgets('News and Portfolio tabs show their bodies',
         (tester) async {
       await pumpMonitor(tester);
       await tester.tap(find.text('Haber'));
       await tester.pumpAndSettle();
-      expect(find.text('Haberler yakında'), findsOneWidget);
+      expect(find.text('Şu an haber yok'), findsOneWidget);
       await tester.tap(find.text('Portföy'));
       await tester.pumpAndSettle();
       expect(find.text('Toplam değer'), findsOneWidget);

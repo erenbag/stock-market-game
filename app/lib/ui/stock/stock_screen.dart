@@ -10,6 +10,9 @@ import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
 import '../education/lesson_popup.dart';
+import '../news/news_feed_notifier.dart';
+import '../news/stock_news_sheet.dart';
+import '../sector_names.dart';
 import '../theme.dart';
 import '../trade/trade_sheet.dart';
 import '../widgets/change_label.dart';
@@ -42,47 +45,23 @@ class StockScreen extends StatefulWidget {
 
 class _StockScreenState extends State<StockScreen> {
   Ticker? _ticker;
+  NewsFeedNotifier? _news;
   ChartPeriod _period = ChartPeriod.day;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticker ??= Ticker(nowMs: AppScope.of(context).nowMs)..start();
+    final market = AppScope.of(context);
+    final ticker = _ticker ??= Ticker(nowMs: market.nowMs)..start();
+    _news ??= NewsFeedNotifier(
+        market: market, ticker: ticker, companyId: widget.companyId);
   }
 
   @override
   void dispose() {
+    _news?.dispose();
     _ticker?.dispose();
     super.dispose();
-  }
-
-  String _sectorName(AppLocalizations l10n, Universe u, String sectorId) {
-    for (final s in u.sectors) {
-      if (s.id != sectorId) continue;
-      return switch (s.nameKey) {
-        'sector_tech' => l10n.sectorTech,
-        'sector_energy' => l10n.sectorEnergy,
-        'sector_food' => l10n.sectorFood,
-        'sector_transport' => l10n.sectorTransport,
-        'sector_health' => l10n.sectorHealth,
-        _ => sectorId,
-      };
-    }
-    return sectorId;
-  }
-
-  void _showNews(AppLocalizations l10n) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      barrierLabel: l10n.windowClose,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(l10n.newsComingSoon, style: AppText.body),
-        ),
-      ),
-    );
   }
 
   @override
@@ -114,15 +93,7 @@ class _StockScreenState extends State<StockScreen> {
             child: Column(
               children: [
                 DetailHeader(
-                  trailing: OutlinedButton(
-                    onPressed: () => _showNews(l10n),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.accent,
-                      side: const BorderSide(color: AppColors.accent),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(l10n.stockNews),
-                  ),
+                  trailing: StockNewsButton(name: company.name, feed: _news!),
                 ),
                 if (c.status == MarketStatus.stale && end != null)
                   StaleBanner(lastUpdateMs: end),
@@ -135,7 +106,7 @@ class _StockScreenState extends State<StockScreen> {
                         Text(company.name, style: AppText.title),
                         const SizedBox(height: 2),
                         Text(
-                          '${company.id} · ${_sectorName(l10n, snapshot.universe, company.sectorId)}',
+                          '${company.id} · ${sectorName(l10n, snapshot.universe, company.sectorId)}',
                           style: const TextStyle(
                               fontSize: 13, color: AppColors.textMuted),
                         ),

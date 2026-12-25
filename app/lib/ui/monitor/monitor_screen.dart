@@ -6,11 +6,12 @@ import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
+import '../news/news_feed_notifier.dart';
+import '../news/news_tab.dart';
 import '../theme.dart';
 import '../widgets/change_label.dart';
 import '../widgets/stale_banner.dart';
 import 'market_tab.dart';
-import 'news_placeholder.dart';
 import 'portfolio_tab.dart';
 
 /// Duration of the office -> monitor transition (NFR-01: <= 0.5 s overall).
@@ -38,17 +39,24 @@ class _MonitorScreenState extends State<MonitorScreen> {
   /// is shown.
   Ticker? _ticker;
 
+  /// For the news tab and the dot on its label.
+  NewsFeedNotifier? _news;
+  static const _newsTab = 1;
+
   /// What the market tab lists; kept while another tab is open.
   InstrumentKind _marketKind = InstrumentKind.stock;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticker ??= Ticker(nowMs: AppScope.of(context).nowMs)..start();
+    final market = AppScope.of(context);
+    final ticker = _ticker ??= Ticker(nowMs: market.nowMs)..start();
+    _news ??= NewsFeedNotifier(market: market, ticker: ticker);
   }
 
   @override
   void dispose() {
+    _news?.dispose();
     _ticker?.dispose();
     super.dispose();
   }
@@ -92,13 +100,13 @@ class _MonitorScreenState extends State<MonitorScreen> {
                   tabs: [
                     // Large text shrinks instead of being cut.
                     for (final label in [
-                      l10n.monitorTabMarket,
-                      l10n.monitorTabNews,
-                      l10n.monitorTabPortfolio,
+                      Text(l10n.monitorTabMarket),
+                      NewsTabLabel(feed: _news!, index: _newsTab),
+                      Text(l10n.monitorTabPortfolio),
                     ])
                       Tab(
-                        child: FittedBox(
-                            fit: BoxFit.scaleDown, child: Text(label)),
+                        child:
+                            FittedBox(fit: BoxFit.scaleDown, child: label),
                       ),
                   ],
                 ),
@@ -122,7 +130,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                       kind: _marketKind,
                       onKind: (kind) => setState(() => _marketKind = kind),
                     ),
-                    const NewsPlaceholder(),
+                    NewsTab(feed: _news!, index: _newsTab),
                     PortfolioTab(ticker: _ticker!),
                   ],
                 ),

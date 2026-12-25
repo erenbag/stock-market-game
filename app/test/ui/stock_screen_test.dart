@@ -146,11 +146,11 @@ void main() {
     expect(env.calls.last.period, ChartPeriod.day);
   });
 
-  testWidgets('News button opens the coming-soon sheet', (tester) async {
+  testWidgets('News button opens the news of the stock', (tester) async {
     await _pump(tester);
     await tester.tap(find.text('Haber'));
     await tester.pumpAndSettle();
-    expect(find.text('Haberler yakında'), findsOneWidget);
+    expect(find.text('Alfa · Haber'), findsOneWidget);
   });
 
   testWidgets('10 s later the price and the last chart point update',

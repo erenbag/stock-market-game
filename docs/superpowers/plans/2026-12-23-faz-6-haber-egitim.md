@@ -191,6 +191,7 @@ Anahtar kuralı: `template_id` → `news` + PascalCase. Türkçe metin `engine/m
 - **Etiket:** Açıklama (`fundamental`), Büyük haber, Uzun vadeli, Söylenti, Doğrulandı, Yalanlandı, Sektör, Bilanço, Temettü; tanınmayan türde "Haber". Yön oku ya da "olumlu/olumsuz" etiketi yoktur; yorum oyuncunundur.
 - **Takip haberi:** altında ilk söylentinin metni ve saati küçük yazıyla durur. Söylentinin kendi satırında, takip haberi görünür olunca "Sonradan doğrulandı" ya da "Sonradan yalanlandı" yazar; öncesinde sonucun beklendiği söylenmez. Eşleşme `follow_up_of` ile yapılır; ilk haber listede yoksa takip haberi tek başına durur.
 - **Ne kadar geriye:** 7 gün; `long_term` 21 gün (Faz 6a Karar 3). Dosyadaki daha eski kayıtlar gösterilmez.
+- **0 kuruşluk temettü:** akışa girmez. Motor artık üretmez, ama eski dosyalarda 400 güne kadar durur ve oyuncuya bir şey ödemez.
 - **Okunmamış:** Haber sekmesinde ve hisse ekranındaki Haber düğmesinde nokta. Görünür bir haberin zamanı o listenin son görülme anından sonraysa yanar. Hisse listesi için `max(news_seen_ms, news_seen_ms:<şirket>)` geçerlidir. Hiç kayıt yoksa sınır `meta.created_ms − 24 saat`tir. Sayı gösterilmez.
 - **Hisse ekranının listesi:** şirketin kendi haberleri ve sektörünün haberleri.
 

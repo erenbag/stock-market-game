@@ -220,7 +220,286 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get newsComingSoon => 'News coming soon';
+  String get newsKindFundamental => 'Announcement';
+
+  @override
+  String get newsKindMajor => 'Big news';
+
+  @override
+  String get newsKindLongTerm => 'Long term';
+
+  @override
+  String get newsKindRumor => 'Rumour';
+
+  @override
+  String get newsKindRumorConfirmed => 'Confirmed';
+
+  @override
+  String get newsKindRumorDenied => 'Denied';
+
+  @override
+  String get newsKindSector => 'Sector';
+
+  @override
+  String get newsKindEarnings => 'Results';
+
+  @override
+  String get newsKindDividend => 'Dividend';
+
+  @override
+  String get newsKindUnknown => 'News';
+
+  @override
+  String get newsNew => 'New';
+
+  @override
+  String get newsToday => 'Today';
+
+  @override
+  String get newsYesterday => 'Yesterday';
+
+  @override
+  String newsTimeToday(String time) {
+    return 'today $time';
+  }
+
+  @override
+  String newsTimeYesterday(String time) {
+    return 'yesterday $time';
+  }
+
+  @override
+  String newsFirstRumor(String time) {
+    return 'First rumour · $time';
+  }
+
+  @override
+  String get newsLaterConfirmed => 'Later confirmed';
+
+  @override
+  String get newsLaterDenied => 'Later denied';
+
+  @override
+  String get newsListEnd =>
+      'News older than 7 days is not shown; long-term news stays for 21 days.';
+
+  @override
+  String get newsEmptyTitle => 'No news right now';
+
+  @override
+  String get newsEmptyBody =>
+      'News of companies and sectors will show up here.';
+
+  @override
+  String newsOfCompany(String company) {
+    return '$company · News';
+  }
+
+  @override
+  String get newsUnreadSemantics => 'News, there is unread news';
+
+  @override
+  String newsMillionsTl(String amount) {
+    return 'TL $amount million';
+  }
+
+  @override
+  String newsEarnings(String company, String amount) {
+    return '$company published its results: weekly net profit $amount.';
+  }
+
+  @override
+  String newsEarningsCompared(String company, String amount, String change) {
+    return '$company published its results: weekly net profit $amount, $change on last week.';
+  }
+
+  @override
+  String newsEarningsLoss(String company, String amount) {
+    return '$company published its results: weekly net loss $amount.';
+  }
+
+  @override
+  String newsDividend(String company, String amount, String time) {
+    return '$company will pay a dividend of $amount per share. Only shares bought before $time are entitled to it.';
+  }
+
+  @override
+  String newsDividendPast(String company, String amount, String time) {
+    return '$company paid a dividend of $amount per share. Those who held shares before $time were entitled to it.';
+  }
+
+  @override
+  String newsUnknownCompany(String company) {
+    return 'There is a new item of news about $company.';
+  }
+
+  @override
+  String newsUnknownSector(String sector) {
+    return 'There is a new item of news about the $sector sector.';
+  }
+
+  @override
+  String get newsUnknown => 'There is a new item of news on the market.';
+
+  @override
+  String newsContractWin(String company) {
+    return '$company won a large order.';
+  }
+
+  @override
+  String newsNewProduct(String company) {
+    return '$company introduced its new product; the first days of sales are going well.';
+  }
+
+  @override
+  String newsCostCut(String company) {
+    return '$company announced that it has cut its costs.';
+  }
+
+  @override
+  String newsExportDeal(String company) {
+    return '$company signed a new sales deal abroad.';
+  }
+
+  @override
+  String newsFactoryFire(String company) {
+    return 'A fire broke out at a $company factory and production stopped.';
+  }
+
+  @override
+  String newsLawsuitLost(String company) {
+    return '$company lost a lawsuit and will pay damages.';
+  }
+
+  @override
+  String newsRecall(String company) {
+    return '$company recalled faulty products.';
+  }
+
+  @override
+  String newsSupplierProblem(String company) {
+    return '$company delayed deliveries because of a problem with its supplier.';
+  }
+
+  @override
+  String newsRumorTakeover(String company) {
+    return 'Word is going around: a large firm wants to buy $company.';
+  }
+
+  @override
+  String newsRumorBigOrder(String company) {
+    return 'It is claimed that $company is about to win a very large order.';
+  }
+
+  @override
+  String newsRumorNewInvention(String company) {
+    return '$company is said to have made an important invention.';
+  }
+
+  @override
+  String newsRumorRecordSales(String company) {
+    return '$company allegedly had record sales.';
+  }
+
+  @override
+  String newsRumorCeoLeaving(String company) {
+    return 'Word is going around: the chief executive of $company is stepping down.';
+  }
+
+  @override
+  String newsRumorDebtTrouble(String company) {
+    return 'It is claimed that $company is struggling to pay its debts.';
+  }
+
+  @override
+  String newsRumorFactoryStop(String company) {
+    return '$company is said to be thinking of closing one of its factories.';
+  }
+
+  @override
+  String newsRumorLostClient(String company) {
+    return '$company allegedly lost its largest customer.';
+  }
+
+  @override
+  String newsSectorBoom(String sector) {
+    return 'Demand rose in the $sector sector and companies are pleased.';
+  }
+
+  @override
+  String newsSectorSupport(String sector) {
+    return 'New support has arrived for the $sector sector.';
+  }
+
+  @override
+  String newsSectorSlump(String sector) {
+    return 'Sales slowed down in the $sector sector.';
+  }
+
+  @override
+  String newsSectorRule(String sector) {
+    return 'There are new rules for the $sector sector; costs will rise.';
+  }
+
+  @override
+  String newsAccountingScandal(String company) {
+    return 'Major irregularities came to light in the accounts of $company.';
+  }
+
+  @override
+  String newsLicenseRevoked(String company) {
+    return '$company lost the licence to sell its main product.';
+  }
+
+  @override
+  String newsMergerOffer(String company) {
+    return 'An official takeover offer was made for $company.';
+  }
+
+  @override
+  String newsBreakthrough(String company) {
+    return '$company officially announced an invention that will change its sector.';
+  }
+
+  @override
+  String newsNewFactory(String company) {
+    return '$company is building a new factory; production will rise over the coming months.';
+  }
+
+  @override
+  String newsResearchProgram(String company) {
+    return '$company started a long-running research programme.';
+  }
+
+  @override
+  String newsStrongRival(String company) {
+    return 'A strong rival to $company entered the market.';
+  }
+
+  @override
+  String newsAgingProducts(String company) {
+    return 'The products of $company are getting old and customers are slowly leaving.';
+  }
+
+  @override
+  String newsRumorConfirmedCompany(String company) {
+    return '$company confirmed the rumour.';
+  }
+
+  @override
+  String newsRumorConfirmedDocuments(String company) {
+    return 'Documents confirmed the rumour about $company.';
+  }
+
+  @override
+  String newsRumorDeniedCompany(String company) {
+    return '$company denied the rumour.';
+  }
+
+  @override
+  String newsRumorDeniedSource(String company) {
+    return 'The rumour about $company turned out to be unfounded.';
+  }
 
   @override
   String get portfolioTotalValue => 'Total value';

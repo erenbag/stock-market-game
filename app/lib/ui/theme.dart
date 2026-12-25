@@ -7,6 +7,8 @@ abstract final class AppColors {
   static const bg = Color(0xFF0F172A);
   static const surface = Color(0xFF1E293B);
   static const surface2 = Color(0xFF334155);
+  /// Outlines of labels and quotes.
+  static const outline = Color(0xFF64748B);
   static const text = Color(0xFFF1F5F9);
   static const textMuted = Color(0xFF94A3B8);
   static const up = Color(0xFF4ADE80);

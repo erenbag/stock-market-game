@@ -437,11 +437,389 @@ abstract class AppLocalizations {
   /// **'⚠ Veri güncel değil · son güncelleme {time}'**
   String staleBanner(String time);
 
-  /// No description provided for @newsComingSoon.
+  /// No description provided for @newsKindFundamental.
   ///
   /// In tr, this message translates to:
-  /// **'Haberler yakında'**
-  String get newsComingSoon;
+  /// **'Açıklama'**
+  String get newsKindFundamental;
+
+  /// No description provided for @newsKindMajor.
+  ///
+  /// In tr, this message translates to:
+  /// **'Büyük haber'**
+  String get newsKindMajor;
+
+  /// No description provided for @newsKindLongTerm.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uzun vadeli'**
+  String get newsKindLongTerm;
+
+  /// No description provided for @newsKindRumor.
+  ///
+  /// In tr, this message translates to:
+  /// **'Söylenti'**
+  String get newsKindRumor;
+
+  /// No description provided for @newsKindRumorConfirmed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulandı'**
+  String get newsKindRumorConfirmed;
+
+  /// No description provided for @newsKindRumorDenied.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yalanlandı'**
+  String get newsKindRumorDenied;
+
+  /// No description provided for @newsKindSector.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör'**
+  String get newsKindSector;
+
+  /// No description provided for @newsKindEarnings.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bilanço'**
+  String get newsKindEarnings;
+
+  /// No description provided for @newsKindDividend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Temettü'**
+  String get newsKindDividend;
+
+  /// No description provided for @newsKindUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haber'**
+  String get newsKindUnknown;
+
+  /// No description provided for @newsNew.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni'**
+  String get newsNew;
+
+  /// No description provided for @newsToday.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bugün'**
+  String get newsToday;
+
+  /// No description provided for @newsYesterday.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dün'**
+  String get newsYesterday;
+
+  /// No description provided for @newsTimeToday.
+  ///
+  /// In tr, this message translates to:
+  /// **'bugün {time}'**
+  String newsTimeToday(String time);
+
+  /// No description provided for @newsTimeYesterday.
+  ///
+  /// In tr, this message translates to:
+  /// **'dün {time}'**
+  String newsTimeYesterday(String time);
+
+  /// No description provided for @newsFirstRumor.
+  ///
+  /// In tr, this message translates to:
+  /// **'İlk söylenti · {time}'**
+  String newsFirstRumor(String time);
+
+  /// No description provided for @newsLaterConfirmed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonradan doğrulandı'**
+  String get newsLaterConfirmed;
+
+  /// No description provided for @newsLaterDenied.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonradan yalanlandı'**
+  String get newsLaterDenied;
+
+  /// No description provided for @newsListEnd.
+  ///
+  /// In tr, this message translates to:
+  /// **'7 günden eski haberler gösterilmez; uzun vadeli haberler 21 gün kalır.'**
+  String get newsListEnd;
+
+  /// No description provided for @newsEmptyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şu an haber yok'**
+  String get newsEmptyTitle;
+
+  /// No description provided for @newsEmptyBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şirket ve sektör haberleri çıkınca burada görünür.'**
+  String get newsEmptyBody;
+
+  /// No description provided for @newsOfCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} · Haber'**
+  String newsOfCompany(String company);
+
+  /// No description provided for @newsUnreadSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haber, okunmamış haber var'**
+  String get newsUnreadSemantics;
+
+  /// No description provided for @newsMillionsTl.
+  ///
+  /// In tr, this message translates to:
+  /// **'{amount} milyon TL'**
+  String newsMillionsTl(String amount);
+
+  /// No description provided for @newsEarnings.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} bilançosunu açıkladı: haftalık net kâr {amount}.'**
+  String newsEarnings(String company, String amount);
+
+  /// No description provided for @newsEarningsCompared.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} bilançosunu açıkladı: haftalık net kâr {amount}, geçen haftaya göre {change}.'**
+  String newsEarningsCompared(String company, String amount, String change);
+
+  /// No description provided for @newsEarningsLoss.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} bilançosunu açıkladı: haftalık net zarar {amount}.'**
+  String newsEarningsLoss(String company, String amount);
+
+  /// No description provided for @newsDividend.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hisse başına {amount} temettü dağıtacak. Hak kazanmak için hisseyi {time} öncesinde almış olmak gerekir.'**
+  String newsDividend(String company, String amount, String time);
+
+  /// No description provided for @newsDividendPast.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hisse başına {amount} temettü dağıttı. {time} öncesinde hissesi olanlar hak kazandı.'**
+  String newsDividendPast(String company, String amount, String time);
+
+  /// No description provided for @newsUnknownCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hakkında yeni bir haber var.'**
+  String newsUnknownCompany(String company);
+
+  /// No description provided for @newsUnknownSector.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektörü hakkında yeni bir haber var.'**
+  String newsUnknownSector(String sector);
+
+  /// No description provided for @newsUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasada yeni bir haber var.'**
+  String get newsUnknown;
+
+  /// No description provided for @newsContractWin.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} büyük bir sipariş aldı.'**
+  String newsContractWin(String company);
+
+  /// No description provided for @newsNewProduct.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} yeni ürününü tanıttı, ilk günlerde satışlar iyi gidiyor.'**
+  String newsNewProduct(String company);
+
+  /// No description provided for @newsCostCut.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} giderlerini azalttığını açıkladı.'**
+  String newsCostCut(String company);
+
+  /// No description provided for @newsExportDeal.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} yurt dışına yeni bir satış anlaşması imzaladı.'**
+  String newsExportDeal(String company);
+
+  /// No description provided for @newsFactoryFire.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} fabrikasında yangın çıktı, üretim durdu.'**
+  String newsFactoryFire(String company);
+
+  /// No description provided for @newsLawsuitLost.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} açılan davayı kaybetti ve tazminat ödeyecek.'**
+  String newsLawsuitLost(String company);
+
+  /// No description provided for @newsRecall.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} kusurlu ürünleri geri çağırdı.'**
+  String newsRecall(String company);
+
+  /// No description provided for @newsSupplierProblem.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} tedarikçisiyle yaşadığı sorun yüzünden teslimatları geciktirdi.'**
+  String newsSupplierProblem(String company);
+
+  /// No description provided for @newsRumorTakeover.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kulislerde konuşuluyor: büyük bir firma {company} şirketini satın almak istiyor.'**
+  String newsRumorTakeover(String company);
+
+  /// No description provided for @newsRumorBigOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddia edildi: {company} çok büyük bir sipariş almak üzere.'**
+  String newsRumorBigOrder(String company);
+
+  /// No description provided for @newsRumorNewInvention.
+  ///
+  /// In tr, this message translates to:
+  /// **'Duyumlara göre {company} önemli bir buluş yaptı.'**
+  String newsRumorNewInvention(String company);
+
+  /// No description provided for @newsRumorRecordSales.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddiaya göre {company} rekor satış yaptı.'**
+  String newsRumorRecordSales(String company);
+
+  /// No description provided for @newsRumorCeoLeaving.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kulislerde konuşuluyor: {company} genel müdürü görevden ayrılıyor.'**
+  String newsRumorCeoLeaving(String company);
+
+  /// No description provided for @newsRumorDebtTrouble.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddia edildi: {company} borçlarını ödemekte zorlanıyor.'**
+  String newsRumorDebtTrouble(String company);
+
+  /// No description provided for @newsRumorFactoryStop.
+  ///
+  /// In tr, this message translates to:
+  /// **'Duyumlara göre {company} bir fabrikasını kapatmayı düşünüyor.'**
+  String newsRumorFactoryStop(String company);
+
+  /// No description provided for @newsRumorLostClient.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddiaya göre {company} en büyük müşterisini kaybetti.'**
+  String newsRumorLostClient(String company);
+
+  /// No description provided for @newsSectorBoom.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektöründe talep arttı, şirketler memnun.'**
+  String newsSectorBoom(String sector);
+
+  /// No description provided for @newsSectorSupport.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektörüne yeni destekler geldi.'**
+  String newsSectorSupport(String sector);
+
+  /// No description provided for @newsSectorSlump.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektöründe satışlar yavaşladı.'**
+  String newsSectorSlump(String sector);
+
+  /// No description provided for @newsSectorRule.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektörü için yeni kurallar geldi, maliyetler artacak.'**
+  String newsSectorRule(String sector);
+
+  /// No description provided for @newsAccountingScandal.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hesaplarında büyük bir usulsüzlük ortaya çıktı.'**
+  String newsAccountingScandal(String company);
+
+  /// No description provided for @newsLicenseRevoked.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} ana ürününün satış iznini kaybetti.'**
+  String newsLicenseRevoked(String company);
+
+  /// No description provided for @newsMergerOffer.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} için resmi satın alma teklifi geldi.'**
+  String newsMergerOffer(String company);
+
+  /// No description provided for @newsBreakthrough.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} sektörü değiştirecek bir buluşu resmen duyurdu.'**
+  String newsBreakthrough(String company);
+
+  /// No description provided for @newsNewFactory.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} yeni bir fabrika kuruyor, üretim aylar içinde artacak.'**
+  String newsNewFactory(String company);
+
+  /// No description provided for @newsResearchProgram.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} uzun soluklu bir araştırma programı başlattı.'**
+  String newsResearchProgram(String company);
+
+  /// No description provided for @newsStrongRival.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} karşısında güçlü bir rakip pazara girdi.'**
+  String newsStrongRival(String company);
+
+  /// No description provided for @newsAgingProducts.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} ürünleri eskiyor, müşteriler yavaş yavaş azalıyor.'**
+  String newsAgingProducts(String company);
+
+  /// No description provided for @newsRumorConfirmedCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} söylentiyi doğruladı.'**
+  String newsRumorConfirmedCompany(String company);
+
+  /// No description provided for @newsRumorConfirmedDocuments.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hakkındaki söylenti belgelerle doğrulandı.'**
+  String newsRumorConfirmedDocuments(String company);
+
+  /// No description provided for @newsRumorDeniedCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} söylentiyi yalanladı.'**
+  String newsRumorDeniedCompany(String company);
+
+  /// No description provided for @newsRumorDeniedSource.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hakkındaki söylentinin asılsız olduğu ortaya çıktı.'**
+  String newsRumorDeniedSource(String company);
 
   /// No description provided for @portfolioTotalValue.
   ///
