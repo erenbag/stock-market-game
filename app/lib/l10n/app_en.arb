@@ -281,7 +281,7 @@
   "startOverBody": "You start again with {cash} TL. The old account is kept on your phone, but the game will not open it.",
   "@startOverBody": {"placeholders": {"cash": {"type": "String"}}},
   "startOverCancel": "Cancel",
-  "startOverFailed": "Starting over did not work. Your old account is still in place; try again in a moment.",
+  "startOverFailed": "Starting over did not work. Your old account is still in place. If your phone is low on space, free some up, then try again.",
   "startOverKept": "Your saved account is fine. You can go on where you left off.",
   "blockMarketReset": "The market has started again. Trading opens when you start in the new one.",
   "marketResetTitle": "New market",

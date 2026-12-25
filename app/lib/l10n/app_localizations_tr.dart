@@ -858,7 +858,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get startOverFailed =>
-      'Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
+      'Yeniden başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.';
 
   @override
   String get startOverKept =>

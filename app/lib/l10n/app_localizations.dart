@@ -1400,7 +1400,7 @@ abstract class AppLocalizations {
   /// No description provided for @startOverFailed.
   ///
   /// In tr, this message translates to:
-  /// **'Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
+  /// **'Yeniden başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.'**
   String get startOverFailed;
 
   /// No description provided for @startOverKept.

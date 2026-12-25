@@ -57,6 +57,8 @@ void main() {
         carry.file.writeAsStringSync(text);
         await expectLater(carry.read(), throwsFormatException, reason: text);
       }
+      carry.file.writeAsBytesSync([0x7b, 0xff, 0xfe, 0x80]); // not UTF-8
+      await expectLater(carry.read(), throwsFormatException);
     });
   });
 

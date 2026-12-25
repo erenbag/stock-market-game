@@ -305,7 +305,7 @@
   "startOverBody": "{cash} TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.",
   "@startOverBody": {"placeholders": {"cash": {"type": "String"}}},
   "startOverCancel": "Vazgeç",
-  "startOverFailed": "Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.",
+  "startOverFailed": "Yeniden başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.",
   "startOverKept": "Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.",
   "blockMarketReset": "Piyasa yeniden başladı. Yeni piyasada başlayınca işlem açılır.",
   "marketResetTitle": "Yeni piyasa",

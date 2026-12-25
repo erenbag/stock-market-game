@@ -53,7 +53,8 @@ class ProgressCarry {
   /// a [FileSystemException] if it cannot be read.
   Future<CarriedProgress?> read() async {
     if (!await file.exists()) return null;
-    if (jsonDecode(await file.readAsString())
+    // Not readAsString, for which bytes that are no text are a file error.
+    if (jsonDecode(utf8.decode(await file.readAsBytes()))
         case {
           'level': final int level,
           'lessons': final List<Object?> lessons,

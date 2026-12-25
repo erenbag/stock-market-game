@@ -237,6 +237,10 @@ Model geçişinden (15) önceki yedek de kullanılabilir (sürüm 2 durumlar dah
 
 İlk günlük mumlar yayımlandıktan sonra hiç değişmemeli ve kırpılmamalıdır (`test_first_daily_candle_is_never_trimmed`); değişirse uygulama bunu sıfırlama sanar.
 
+**Yeni piyasada, eskisinin izindeki üç şirketten en az birinin kimliği kalmalıdır** (bugünkü evrende kimliği alfabe sırasında en küçük üç şirket). Üçü birden kalkarsa uygulama sıfırlamayı fark etmez ve eski portföyü yeni piyasaya uygular.
+
+Bilinen dar durum: sıfırlamadan hemen sonra telefondaki piyasa önbelleği bozulur ve CDN o an hâlâ eski yayını verirse, uygulama eski piyasayı geri gelmiş sanabilir; yeni yayın inince düzelir, ama yeni piyasada başlamış oyuncuya pencere yeniden çıkabilir.
+
 ## 14. İlk canlıya alma (go-live)
 
 Sıra: secret'lar (6) -> config PR'ı `main`'e merge -> aşağıdaki adımlar.

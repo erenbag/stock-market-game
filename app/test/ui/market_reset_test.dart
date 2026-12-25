@@ -215,6 +215,15 @@ class _HookedCarry extends ProgressCarry {
 
   final _Phone phone;
 
+  /// How many reads fail from now on.
+  int readErrors = 0;
+
+  @override
+  Future<CarriedProgress?> read() async {
+    if (readErrors-- > 0) throw const FileSystemException('no read');
+    return super.read();
+  }
+
   @override
   Future<void> write(CarriedProgress progress) async {
     phone.onStep?.call('before the file');
@@ -578,6 +587,48 @@ void main() {
       phone.expectOldLedger(phone.archived);
     });
 
+    test('nor does a file that is not text', () async {
+      final phone = await _player();
+      await phone.download(_other());
+      phone.onStep = (step) {
+        if (step != 'moved') return;
+        phone.carry.file.writeAsBytesSync([0x7b, 0xff, 0xfe, 0x80]);
+      };
+      expect(await phone.account.startInNewMarket(), isTrue);
+      expect(phone.account.canTrade(noon), isTrue);
+      expect(phone.reported, [isA<FormatException>()]);
+      phone.reported.clear();
+    });
+
+    test('a file that cannot be read for a moment is read later', () async {
+      final phone = await _player();
+      await phone.download(_other());
+      phone.carry.readErrors = 3;
+      expect(await phone.account.startInNewMarket(), isTrue);
+      expect(phone.account.tradeBlock(noon), TradeBlock.storage);
+      for (var i = 0; i < 3; i++) {
+        phone.account.tick();
+        await phone.account.idle;
+      }
+      await phone.expectNewAccount();
+    });
+
+    test('one that never can be read does not lock the player out', () async {
+      final phone = await _player();
+      await phone.download(_other());
+      phone.carry.readErrors = 1000;
+      expect(await phone.account.startInNewMarket(), isTrue);
+      for (var i = 0; i < 3; i++) {
+        phone.account.tick();
+        await phone.account.idle;
+      }
+      expect(phone.account.canTrade(noon), isTrue);
+      expect(phone.account.progress!.level, 1);
+      expect(phone.reported, [isA<FileSystemException>()]);
+      phone.reported.clear();
+      phone.expectOldLedger(phone.archived);
+    });
+
     test('starting over later does not bring the titles again', () async {
       final phone = await _player();
       await phone.download(_other());
@@ -715,6 +766,22 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(app.trades, 1);
       expect(app.account.account!.cashKurus, 9957858);
+    });
+
+    tradingTest('a sound ledger of the old market is not said to go on',
+        market: resetMarket, (tester, app) async {
+      await app.buy(10);
+      await app.openPortfolio();
+      await app.damageLedger();
+      app.sql('ALTER TABLE gone RENAME TO market_cursor');
+      app.sql('PRAGMA user_version = 2');
+      await _reset(app); // not looked at while the ledger counts as damaged
+      await _tap(tester, find.widgetWithText(TextButton, 'Yeniden başla'));
+      await _tap(tester, find.widgetWithText(FilledButton, 'Yeniden başla'));
+      expect(find.textContaining('kaldığın yerden'), findsNothing);
+      expect(find.text(_text), findsOneWidget);
+      expect(app.trades, 1);
+      await _tap(tester, _start);
     });
 
     tradingTest('large text', market: resetMarket, textScale: 2, height: 640,

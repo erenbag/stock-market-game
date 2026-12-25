@@ -862,7 +862,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get startOverFailed =>
-      'Starting over did not work. Your old account is still in place; try again in a moment.';
+      'Starting over did not work. Your old account is still in place. If your phone is low on space, free some up, then try again.';
 
   @override
   String get startOverKept =>

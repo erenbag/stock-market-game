@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show FileSystemException;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -120,6 +121,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Null only in tests that never start in a new market.
   final ProgressCarry? _carry;
+
+  /// How often a failure to read [_carry] is still tried again.
+  int _carryReadsLeft = 3;
 
   /// An open that takes longer is given up as a storage failure, so that it
   /// cannot hold the queue for ever.
@@ -282,8 +286,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// and at level 1. Fails unless [tradeBlock] is [TradeBlock.ledgerDamaged].
   ///
   /// The error may have been a single false one, so the ledger is opened and
-  /// checked first; if nothing is wrong with it, it is kept. A check that
-  /// cannot be done proves nothing: the ledger is put aside then.
+  /// checked first; if nothing is wrong with it, it is kept. If the device
+  /// cannot read or write the file at the moment, that says nothing about the
+  /// ledger: this fails and nothing is moved.
   ///
   /// After [StartOver.failed] the old ledger is still in its place and this can
   /// be called again. If the new one cannot be opened, [tradeBlock] says why
@@ -323,7 +328,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       });
 
   /// Opens the ledger and uses it again if it is sound. If not, it may be left
-  /// open. Throws only [_OpenTimeout]: the file is still in use then.
+  /// open. Throws what does not say anything about the ledger: [_OpenTimeout],
+  /// when the file is still in use, and a storage failure.
   Future<bool> _reopenIfSound() async {
     try {
       final ledger = _ledger = await _open();
@@ -334,9 +340,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _evaluatedAt = null;
       _movementsStale = true;
       await _load(LedgerStore(ledger));
-    } on _OpenTimeout {
-      rethrow;
-    } on Object {
+    } on Object catch (e) {
+      if (e is _OpenTimeout || isLedgerStorageFailure(e)) rethrow;
       return false; // the damage itself has been reported
     }
     _failure = null;
@@ -986,6 +991,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       return await _carry?.read();
     } on FormatException catch (e, st) {
       // The player must be able to go on; the old ledger still has it.
+      _report(e, st);
+      return null;
+    } on FileSystemException catch (e, st) {
+      // It may be readable at the next tick, but not for ever.
+      if (_carryReadsLeft-- > 0) rethrow;
       _report(e, st);
       return null;
     }
