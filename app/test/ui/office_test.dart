@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/ui/office/office_picture.dart';
 
+import '../support/level_market.dart';
 import '../support/trading_app.dart';
 
 /// The app bundle with a small office, which looks like the home desk.
@@ -63,6 +64,19 @@ void main() {
     await _loadPictures(tester);
     expect(_drawn(tester), ['home_desk.png']);
     expect(tester.takeException(), isNull);
+  });
+
+  tradingTest('the new level window shows the new office', startLevel: 1,
+      levelUp: true, market: levelMarket, bundle: _WithSmallOffice(),
+      (tester, app) async {
+    await almostLevelTwo(app);
+    await app.account.completeLesson('fon-ve-risk');
+    await tester.pumpAndSettle();
+    await _loadPictures(tester);
+    final window = tester.widget<Image>(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(Image)));
+    expect((window.image as AssetImage).assetName,
+        'assets/office/small_office.png');
   });
 
   tradingTest('claims no level while the account is not there', offline: true,

@@ -167,6 +167,20 @@ void main() {
       expect(await _titles(desk.db), [(2, _close3), (3, _close10)]);
     });
 
+    test('level 3 waits for the last lesson of level 2', () async {
+      final market = _market(List.filled(10, _good3));
+      final (desk, progress) = await _player(market,
+          lessons: [..._level1, ..._level2.sublist(0, 7)]);
+      await desk.catchUp(_after(10));
+      final state = await progress.evaluate(market);
+      expect(state.level, 2);
+      expect([for (final c in state.next!.conditions) (c.metMs, c.heldDays)],
+          [(1799614790000, 7), (null, 0)]);
+      await progress.completeLesson('temettu');
+      expect((await progress.evaluate(market)).level, 3);
+      expect(await _titles(desk.db), [(2, _close3), (3, 1799614800000)]);
+    });
+
     test('one visit after a long absence can give both levels', () async {
       final market = _market(List.filled(40, _good3));
       final (desk, progress) =
