@@ -230,6 +230,8 @@ void main() {
       expect(path.computeMetrics().map((m) => m.length),
           everyElement(closeTo(6, 0.001)));
       expect(path.computeMetrics().length, 5);
+      // Equal prices are at half the height, and so is their average.
+      expect((path.getBounds().top, path.getBounds().bottom), (100, 100));
 
       final flat = _candle(100, 100, 100, 100);
       final candles = _draw(
@@ -237,8 +239,8 @@ void main() {
           const Size(100, 200));
       // From the middle of one candle to that of the other, at 75, where there
       // is a gap.
-      expect(candles.paths.single.$1.getBounds().left, 25);
-      expect(candles.paths.single.$1.getBounds().right, 71);
+      expect(candles.paths.single.$1.getBounds(),
+          const Rect.fromLTRB(25, 100, 71, 100));
     });
 
     test('dashes go on around a corner', () {

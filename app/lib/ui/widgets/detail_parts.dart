@@ -133,22 +133,25 @@ class SegmentRow extends StatelessWidget {
                                 size: 16, color: AppColors.textMuted),
                             const SizedBox(width: 4),
                           ],
+                          // Large text shrinks instead of breaking a word.
                           Flexible(
-                            child: Text(
-                              label,
-                              semanticsLabel: switch (locks[i]) {
-                                final lock? => '$label, $lock',
-                                null => null,
-                              },
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: i == selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: i == selected
-                                    ? AppColors.text
-                                    : AppColors.textMuted,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                semanticsLabel: switch (locks[i]) {
+                                  final lock? => '$label, $lock',
+                                  null => null,
+                                },
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: i == selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  color: i == selected
+                                      ? AppColors.text
+                                      : AppColors.textMuted,
+                                ),
                               ),
                             ),
                           ),

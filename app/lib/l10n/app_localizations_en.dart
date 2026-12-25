@@ -1482,11 +1482,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get valuationNote =>
-      '— : one of the last 4 reports is missing, or together they are not a profit.';
+      '— : cannot be calculated. The price or a report is missing, the last 4 reports together are not a profit, or there is no book value.';
 
   @override
   String get valuationNoteSemantics =>
-      'Where a ratio cannot be calculated, one of the last 4 reports is missing, or together they are not a profit.';
+      'Where there is a dash, the ratio cannot be calculated: The price or a report is missing, the last 4 reports together are not a profit, or there is no book value.';
 
   @override
   String get valuationName => 'Name';

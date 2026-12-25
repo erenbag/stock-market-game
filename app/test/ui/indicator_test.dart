@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:stockgame/ui/stock/candle_painter.dart';
 import 'package:stockgame/ui/stock/indicator_panel.dart';
 
 import '../support/chart_market.dart';
@@ -158,6 +159,36 @@ void main() {
     await _tap(tester, find.text('Tümü'));
     _expectAll(['Ortalama (20 mum)', 'RSI (14 mum)']);
     h.dispose();
+  });
+
+  tradingTest('merged candles have the values of their last hour',
+      market: peakMarket, (tester, app) async {
+    await app.openStock();
+    await _tap(tester, find.text('1H'));
+    await _tap(tester, find.text('Göstergeler'));
+    await _tap(tester, find.text('Mum'));
+    T painter<T extends CustomPainter>() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<T>()
+        .single;
+    final average = painter<CandleChartPainter>().average;
+    final rsi = painter<RsiPainter>().values;
+    // 5 hours each; the first ends with the 5th close, the last with the 169th.
+    expect(average, hasLength(34));
+    expect(rsi, hasLength(34));
+    // Before the 20th and the 15th close there is nothing.
+    expect((average[2], average[3]), (null, 3985));
+    expect((rsi[1], rsi[2]), (null, 100));
+    // 4 hours after the top: closes from 48.00 up to 48.90 and down to 48.50.
+    // 100 x (13/14)^4.
+    expect(average[20], 4825);
+    expect(rsi[20], closeTo(74.3466, 0.0001));
+    // 29 hours after it. 100 x (13/14)^29.
+    expect(average[25], 4695);
+    expect(rsi[25], closeTo(11.6585, 0.0001));
+    expect(average[33], 4305);
+    expect(rsi[33], closeTo(0.6478, 0.0001));
   });
 
   tradingTest('too few candles give a dash', market: () => chartMarket(hours: 5),

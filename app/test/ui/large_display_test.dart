@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/domain/account.dart';
+import 'package:stockgame/ui/stock/indicator_panel.dart';
 import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
 import '../support/chart_market.dart';
@@ -189,6 +190,49 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.textContaining('Bir mum: 20 saat.'), findsOneWidget);
+    });
+
+    test('the choices are on one line', (tester, app) async {
+      Future<void> check(List<String> labels) async {
+        for (final label in labels) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                  of: find.text(label), matching: find.byType(RichText)));
+          expect(paragraph.size.width,
+              greaterThanOrEqualTo(
+                  paragraph.getMaxIntrinsicWidth(double.infinity)),
+              reason: label);
+        }
+      }
+
+      await app.openStock();
+      await check(['Çizgi', 'Mum', '1G', '1H', '1A', 'Tümü']);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      final h = tester.ensureSemantics();
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Monitör'));
+      await tester.pumpAndSettle();
+      await check(['Hisse', 'Fon', 'Değer']);
+      h.dispose();
+    });
+
+    test('the RSI is drawn beside its labels',
+        market: () => chartMarket(hours: 720), (tester, app) async {
+      await app.openStock();
+      for (final text in ['1A', 'Göstergeler']) {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+      final plot = tester.getRect(find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is RsiPainter));
+      for (final label in ['70', '30']) {
+        expect(tester.getRect(find.text(label)).right,
+            lessThanOrEqualTo(plot.left), reason: label);
+      }
+      expect(plot.right, 304);
     });
 
     test('the value table', market: valuationMarket, (tester, app) async {

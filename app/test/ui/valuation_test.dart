@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/chart_market.dart';
 import '../support/trading_app.dart';
+import '../support/trading_desk.dart' show noon;
 
 Future<void> _open(WidgetTester tester,
     {String monitor = 'Monitör', String section = 'Değer'}) async {
@@ -45,7 +46,14 @@ void main() {
       expect(_inRow('CYBH', text), findsOneWidget, reason: text);
     }
     expect(_inRow('DRSU', '—'), findsNWidgets(3));
-    expect(find.text('— : son 4 bilanço eksik ya da toplamı kâr değil.'),
+    expect(
+        find.text('— : hesaplanamıyor. Fiyat ya da bilanço eksik, son 4 '
+            'bilançonun toplamı kâr değil ya da defter değeri yok.'),
+        findsOneWidget);
+    expect(
+        find.bySemanticsLabel('Çizgi olan yerde oran hesaplanamıyor: Fiyat ya '
+            'da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter '
+            'değeri yok.'),
         findsOneWidget);
     expect(
         find.bySemanticsLabel(
@@ -88,8 +96,20 @@ void main() {
     h.dispose();
   });
 
+  tradingTest('a new tick brings a new price and new ratios',
+      market: () => valuationMarket(nextFndk: 4400), (tester, app) async {
+    await _open(tester);
+    expect(_inRow('FNDK', '40,00'), findsOneWidget);
+    await app.tickAt(noon + 10000);
+    // 44.00 x 1000000 / 3120000.00 and 44.00 / 24.00.
+    for (final text in ['44,00', '14,10', '1,83']) {
+      expect(_inRow('FNDK', text), findsOneWidget, reason: text);
+    }
+  });
+
+  // High enough for the note, which is twice as long in the test font.
   tradingTest('large text puts the numbers below the name',
-      market: valuationMarket, textScale: 2, (tester, app) async {
+      market: valuationMarket, textScale: 2, height: 1200, (tester, app) async {
     await _open(tester);
     expect(_inRow('AKMH', 'Fiyat 11,45'), findsOneWidget);
     expect(_inRow('AKMH', 'F/K 9,16'), findsOneWidget);
@@ -137,6 +157,16 @@ void main() {
     final h = tester.ensureSemantics();
     await _open(tester, monitor: 'Monitor', section: 'Value');
     expect(find.text('P/E'), findsOneWidget);
+    expect(
+        find.text('— : cannot be calculated. The price or a report is missing, '
+            'the last 4 reports together are not a profit, or there is no book '
+            'value.'),
+        findsOneWidget);
+    expect(
+        find.bySemanticsLabel('Where there is a dash, the ratio cannot be '
+            'calculated: The price or a report is missing, the last 4 reports '
+            'together are not a profit, or there is no book value.'),
+        findsOneWidget);
     expect(
         find.bySemanticsLabel(
             'Fındıkvadi Gıda, price 40.00, P/E 12.82, P/B 1.67'),

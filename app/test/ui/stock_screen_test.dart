@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:stockgame/app_scope.dart';
+import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/chart_series.dart';
@@ -60,7 +61,8 @@ class Call {
 }
 
 class Env {
-  Env(this.calls, this.setNow, this.controller);
+  Env(this.calls, this.setNow, this.controller, this.source);
+  final FakeSource source;
   final MarketController controller;
   final List<Call> calls;
   final void Function(int) setNow;
@@ -103,7 +105,7 @@ Future<Env> _pump(
     ),
   ));
   await tester.pump();
-  return Env(calls, (v) => now = v, controller);
+  return Env(calls, (v) => now = v, controller, source);
 }
 
 void main() {
@@ -190,6 +192,18 @@ void main() {
     await tester.tap(find.text('Göstergeler'));
     await tester.pump();
     expect(env.calls, hasLength(3));
+  });
+
+  testWidgets('new data within the same tick builds the series again',
+      (tester) async {
+    final env = await _pump(tester);
+    expect(env.calls, hasLength(1));
+    env.source
+      ..cached = _snapshot()
+      ..results.add(RefreshResult.updated);
+    await env.controller.refreshNow();
+    await tester.pump();
+    expect(env.calls, hasLength(2));
   });
 
   testWidgets('chart colour follows the sign of today change', (tester) async {

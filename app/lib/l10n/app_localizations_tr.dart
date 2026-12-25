@@ -1450,11 +1450,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get valuationNote =>
-      '— : son 4 bilanço eksik ya da toplamı kâr değil.';
+      '— : hesaplanamıyor. Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.';
 
   @override
   String get valuationNoteSemantics =>
-      'Hesaplanamayan oranlarda son 4 bilanço eksik ya da toplamı kâr değil.';
+      'Çizgi olan yerde oran hesaplanamıyor: Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.';
 
   @override
   String get valuationName => 'Ad';

@@ -10,8 +10,8 @@ import 'valuation_list.dart';
 /// What the market tab can list, in the order of its choices.
 enum MarketSection { stocks, funds, valuation }
 
-/// The market tab: stocks, funds or the value table. [section] belongs to the monitor, because the
-/// tab itself is gone while another one is open.
+/// The market tab: stocks, funds or the value table. [section] belongs to the
+/// monitor, because the tab itself is gone while another one is open.
 class MarketTab extends StatelessWidget {
   const MarketTab({
     super.key,
