@@ -26,6 +26,9 @@ Kural ve RED kanıtı (mutasyon dahil): [`surec.md`](surec.md).
 - Kapsama: motor satır kapsaması her CI çalışmasında ölçülür; `--cov-fail-under=96` altına düşen PR kırmızı olur (ölçüm %98; eşik ölçümün 2 puan altı, hedef >= %90 sağlanıyor). Eşik yalnızca yukarı taşınır. Uygulamada yalnız para kodu için eşik vardır: `scripts/check_dart_coverage.py`, `flutter test --coverage` raporundan `lib/domain/` (>= %96) ve `lib/data/ledger/` (>= %95) satır kapsamasını ayrı ayrı denetler; üretilen `*.g.dart` sayılmaz. Raporun, bir klasörün verisinin ya da hiçbir testin yüklemediği bir dosyanın eksik olması hatadır.
 - Kapsama tek başına kalite değildir: kritik kurallar (komisyon, zarar kes, temettü) için mutasyon denemesi her fazın incelemesinde elle yapılır.
 
+## Ölçüm derlemesi
+Açılış süresi ve APK boyutu gibi ölçümler sürüm derlemesiyle yapılır. Yükleme anahtarı gerekmez; debug anahtarı açıkça istenir (`app/` içinde): `/c/dev/flutter/bin/flutter build apk --release -PdebugSigning=true`. Bayrak yoksa derleme yükleme anahtarını arar ([`guvenlik.md`](guvenlik.md) > Yükleme anahtarı). `flutter run --release` için de aynı bayrak verilir. CI sürüm derlemesi yapmaz.
+
 ## Kararsız (flaky) test politikası
 Aralıklı kırılan test yeniden çalıştırılarak geçirilmez. Aynı gün `flaky` etiketli issue açılır; test ya düzeltilir (çoğu zaman gizli zaman, sıra ya da rastgelelik kaynağıdır) ya da kök neden bulunana dek `skip` + issue bağlantısıyla durdurulur. Özellik testi bir karşı örnek bulursa bu gerçek hata sayılır; örnek sabit bir test olarak eklenir.
 

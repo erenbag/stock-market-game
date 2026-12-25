@@ -3,6 +3,8 @@
 "Yayın durdu, ne yaparım?" sorusunun cevabı. Her olay: belirti, teşhis, düzeltme, doğrulama.
 Bu sayfa var olan davranışı anlatır; kaynak: `.github/workflows/`, `scripts/incident.sh`, `engine/market_engine/` (`cli.py`, `fetch.py`, `health.py`, `drill.py`). Hattın tasarımı: [plan.md](plan.md) > Faz 3, [ADR-0003](adr/0003-encrypted-state-in-repo.md), [guvenlik.md](guvenlik.md).
 
+Sorun piyasa verisinde değil de mağazadaki uygulamadaysa: 16.
+
 İlk kez canlıya alıyorsan doğrudan 14. bölüme (İlk canlıya alma) git.
 
 Komutlar depo kökünden, Git Bash'te çalışır; Python için `engine/.venv/Scripts/python` kullanılır. Gizli değerleri (`MARKET_SEED`, `STATE_KEY`, `SIGNING_KEY`) sohbete, loga ya da issue'ya yapıştırma; yalnız kendi terminalinde, parola yöneticisinden ver.
@@ -281,3 +283,14 @@ Haber modeli, `engine/market_engine/news_v2.py` > `LIVE_SCHEDULE` satırındaki 
 3. Değilse ve `LIVE_SCHEDULE`'da durumun `news_models` alanında kayıtlı olmayan bir geçiş varsa, onun anını (`has no record of it` mesajında yazar; `differ` mesajında yazmaz, çizelgeden bak) bu iki zamandan da en az 48 saat ileri al (PR). Yayımlanmış fiyatlar aynı kalır, geçiş yeni anda olur.
 4. Kayıtsız geçiş yoksa: durum dalına dokunma, `genesis --force` çalıştırma. Canlı yayını üreten commit'i `Publish` çalışmasından bul, ondan sonraki motor/Python/bağımlılık farkını PR ile geri al (durum sürüm 3'ü getiren PR hariç; o hiçbir zaman geri alınmaz). Olmazsa issue aç ve kullanıcıya sor.
 5. `gh workflow run publish.yml --ref main`; yeşil + `check` çıkış 0, ardından drill (`commits_back=1`).
+
+## 16. Mağazadaki uygulama sürümü bozuk
+
+Belirti: uygulama açılmıyor, çöküyor, para yanlış ya da ilerleme kayboluyor. Kaynak: Play Console > Android vitals, oyuncu e-postası, yorumlar.
+
+1. **Önce ayır.** "Veri güncel değil" bandı ya da eski fiyat varsa ve `check` yeşil değilse sorun yayın hattındadır: 3. `check` yeşilse sorun uygulamadadır.
+2. **Durdur** (kullanıcı, Play Console): Releases > Manage rollout > Halt rollout. İlk sürüm durdurulamaz; o durumda ne yapılacağı [yayin.md](yayin.md) 9'daki tablodadır.
+3. **Düzelt:** Play kimseyi eski sürüme döndürmez. Düzeltme daha yüksek `versionCode` ile çıkar. Defter şeması geri gidemez (`LedgerTooNew`).
+4. **Doğrula:** düzeltilmiş sürümde aynı hata listede yeniden görünmez; dağıtım %10'dan başlar ve yayin.md 8'deki şartlarla ilerler. Bozuk olan ilk sürümse ya da oyuncular oynayamıyorsa düzeltme doğrudan %100 çıkar (yayin.md 9).
+
+Piyasa yayınını uygulama hatası için durdurma: kurulu bütün sürümler aynı dosyaları okur.

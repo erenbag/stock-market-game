@@ -74,6 +74,7 @@ All in Turkish except this file. Start with the design, then the process.
 | [`docs/guvenlik.md`](docs/guvenlik.md), [`SECURITY.md`](SECURITY.md) | Threats, controls, how to report |
 | [`docs/surec.md`](docs/surec.md) | How do we work? (Ready/Done) |
 | [`docs/runbook.md`](docs/runbook.md) | The publish pipeline broke: what do I do? |
+| [`docs/yayin.md`](docs/yayin.md) | How does the app get into Google Play, and how is a bad release stopped? |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed per release? |
 
 ## Roadmap

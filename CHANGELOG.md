@@ -6,7 +6,13 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ## [Unreleased]
 
+### Added
+- `scripts/check_release.py` inspects a release bundle before an upload: signature, permissions, debuggable, API levels, version, 16 KB page alignment, traces of secrets, legacy Supabase keys included (#71).
+- `docs/yayin.md`: store texts, answers to the Play forms, upload key, internal and closed test, staged rollout and stopping a bad release; a test checks the texts (#56).
+
 ### Changed
+- App: release builds are signed with an upload key kept outside the repository (`STOCKGAME_KEY_PROPERTIES`) and stop without it; `-PdebugSigning=true` signs a build for measurements with the debug key (#71).
+- App: `minSdk` is fixed at 24 instead of following Flutter (NFR-12).
 - Engine test suite runs in parallel (`pytest-xdist`, one worker per test file); same tests and coverage gate.
 - Engine: daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.
 - Engine: `corporate.json` keeps dividends for 400 days after the announcement (news and earnings stay at 30 days), so a player returning after a long absence can still collect them.
