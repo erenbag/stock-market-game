@@ -7,7 +7,7 @@
 İlk modelde haber anında fiyat kımıldamıyor, etkinin yarısı 2 günde geliyordu. Haberi okuyup alan, 30 dakika gecikse bile ayda ortanca %30 dolayında kazanıyordu; bu, oyuncuya yanlış ders verir. Piyasa canlıdır: yayımlanmış fiyat değişemez, piyasa sıfırlanmaz (`genesis --force` yok), durum dosyasından devam ve drill bozulmaz (ADR-0003, 0004).
 
 ## Karar
-- **Etki haber anında.** Etkinin yaklaşık %90'ı haberin ilk tick'indedir. Sonraki 60 dakikanın dalgalanması küçük ortalamalı ve belirsizdir. Söylenti etkisinin %70'i hemen gelir; 10 dakika - 24 saat sonra doğrulanır (10'da 7) ya da yalanlanıp geri alınır, beklenen değeri sıfırdır. Yalnız `long_term` haber 21 gün sürer. Haberlerin dörtte biri önceden hafifçe sızar, aynı boyda sahte hareketler de vardır.
+- **Etki haber anında.** Etkinin yaklaşık %90'ı haberin ilk tick'indedir. Sonraki 60 dakikanın dalgalanması küçük ortalamalı ve belirsizdir. Söylenti etkisinin %70'i hemen gelir; 10 dakika - 24 saat sonra doğrulanır (10'da 7) ya da yalanlanıp geri alınır, beklenen değeri sıfırdır. Yalnız `long_term` haber 21 gün sürer. Temelli, büyük ve uzun vadeli şirket haberlerinin dörtte biri önceden hafifçe sızar, aynı boyda sahte hareketler de vardır.
 - **Geriye bakış.** Haberler ve süren etkiler tohum ile zamanın saf fonksiyonudur. Motor her çalışmada 21 gün geriye ve 2 saat (saat yuvarlamasıyla 3) ileriye bakıp onları yeniden hesaplar; bekleyen etki durum dosyasına yazılmaz.
 - **Geçiş anı.** Modeller sürümlüdür (`news_v2.py` > `MODELS`), `LIVE_SCHEDULE` hangi sürümün ne zaman başladığını söyler. O ana kadarki fiyatlar bayt bayt aynı kalır. Aşılan geçiş durum dosyasına (sürüm 3, `news_models`) yazılır.
 

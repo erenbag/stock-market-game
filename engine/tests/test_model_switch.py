@@ -317,6 +317,25 @@ def test_published_prices_that_would_change_exit_3(new, place, live, capsys):
     assert str(LAST) in err
 
 
+def test_a_time_before_the_last_publication_exits_2(new, place, live, capsys):
+    # It would keep candles the publication has dropped, and a later restore would stop falsely.
+    live((2, SWITCH))
+    base = place(new.state(3), new.out(4))
+    err = refused(capsys, base, lambda: advance(base, 3), 2)
+    assert "--now" in err
+    assert "2027-01-01T18:00:00Z" in err and "2027-01-02T00:00:00Z" in err
+
+
+def test_the_clock_may_be_before_the_launch(old, place, live, monkeypatch):
+    # Genesis dates its publication to a launch that may still be hours away (runbook 14); the
+    # first scheduled runs come before it.
+    base = place(old.state(0), old.out(0))
+    monkeypatch.setattr("market_engine.cli.time.time_ns", lambda: (LAUNCH - 3 * HOUR) * 10**6)
+    assert run(base, "advance") == 0
+    manifest = json.loads((base / "out" / "manifest.json").read_bytes())
+    assert manifest["generated_at_ms"] == LAUNCH - 3 * HOUR
+
+
 def test_an_unreadable_published_window_exits_3(new, place, live, capsys):
     live((2, SWITCH))
     base = place(new.state(3), new.out(4))
@@ -396,6 +415,188 @@ def test_two_follow_ups_with_one_id_are_no_difference(tmp_path):
     prev.data.news[-1]["follow_up_of"] = "x"
     with pytest.raises(PublishError, match="news"):
         advance_published(sim, first, START + WINDOW, 60_000, prev, tmp_path)
+
+
+# --- Every published file ----------------------------------------------------------------
+
+BACKUP = START + DAY  # Tuesday 00:00, three hours into a market day
+END = START + 5 * DAY
+
+
+@pytest.fixture(scope="module")
+def week(tmp_path_factory):
+    """An old state and a publication four days ahead of it, in hourly steps.
+
+    In between: earnings, dividends and fund NAVs; windows and 1m candles that left the site.
+    """
+    sim = _sim(())
+    data = PublicData()
+    first = initial_market_state(U, START)
+    backup, early = generate_windows(sim, first, BACKUP, HOUR, data)
+    _, late = generate_windows(sim, backup, END, HOUR, data)
+    out = tmp_path_factory.mktemp("week") / "out"
+    write_outputs(out, U, data, early + late, END - 12 * HOUR, 3600)
+    return backup, out
+
+
+@pytest.fixture
+def again(week, tmp_path):
+    """Makes the days after the backup again, on top of an edited copy of the publication."""
+    out = tmp_path / "out"
+    shutil.copytree(week[1], out)
+
+    def call(name=None, edit=None, until=END + WINDOW):
+        if name is not None:
+            path = out / name
+            raw = path.read_bytes()
+            zipped = name.endswith(".gz")
+            doc = json.loads(gzip.decompress(raw) if zipped else raw)
+            edit(doc)
+            raw = json.dumps(doc).encode()
+            path.write_bytes(gzip.compress(raw) if zipped else raw)
+        prev = read_previous(out)
+        before = snapshot(out)
+        try:
+            state, windows = advance_published(_sim(()), week[0], until, HOUR, prev, out)
+        finally:
+            assert snapshot(out) == before
+        return prev, state, windows
+
+    call.out = out
+    return call
+
+
+def _after_backup(rows, key):
+    return next(r for r in rows if r[key] > BACKUP)
+
+
+def _change(rows, key, field):
+    _after_backup(rows, key)[field] += 1
+
+
+def _drop(rows, key):
+    rows.remove(_after_backup(rows, key))
+
+
+def _add(rows, key):
+    rows.append(rows[-1] | {key: rows[-1][key] + 1})
+
+
+@pytest.mark.parametrize(("name", "word", "edit"), [
+    ("corporate.json", "earnings",
+     lambda d: _change(d["earnings"], "time_ms", "net_income_kurus")),
+    ("corporate.json", "earnings", lambda d: _drop(d["earnings"], "time_ms")),
+    ("corporate.json", "earnings", lambda d: _add(d["earnings"], "time_ms")),
+    ("corporate.json", "dividends",
+     lambda d: _change(d["dividends"], "announce_ms", "amount_per_share_kurus")),
+    ("corporate.json", "dividends", lambda d: _drop(d["dividends"], "announce_ms")),
+    ("corporate.json", "dividends", lambda d: _add(d["dividends"], "ex_ms")),
+    ("funds.json", "funds", lambda d: _change(next(iter(d.values())), 0, 1)),
+    ("funds.json", "funds", lambda d: _drop(next(iter(d.values())), 0)),
+    ("candles/1m.json.gz", "1m candles", lambda d: _change(d["BLKS"], 0, 2)),
+    ("candles/1h.json.gz", "1h candles", lambda d: _change(d["BLKS"], 0, 2)),
+    ("candles/1h.json.gz", "1h candles", lambda d: _drop(d["BLKS"], 0)),
+    ("candles/1d.json.gz", "1d candles", lambda d: _change(d["BLKS"], 0, 1)),
+    ("candles/1d.json.gz", "1d candles", lambda d: _change(d["BLKS"], 0, 4)),
+])
+def test_published_rows_that_would_change_are_refused(again, name, word, edit):
+    with pytest.raises(PublishError, match=f"the {word} made again") as error:
+        again(name, edit)
+    assert HEADING in str(error.value)
+
+
+@pytest.mark.parametrize("field", [2, 3, 4])
+def test_the_day_of_the_backup_is_checked_as_far_as_it_is_made_again(again, field):
+    # Its open came before the backup; its high, low and close must fit the hours after it.
+    def edit(doc):
+        rows = [r for r in doc["BLKS"] if r[0] == BACKUP - 3 * HOUR]
+        rows[0][field] = 1 if field == 2 else 10**9
+
+    with pytest.raises(PublishError, match="1d candles"):
+        again("candles/1d.json.gz", edit)
+
+
+def test_the_unchanged_publication_is_no_difference(again):
+    prev, state, windows = again()
+    files = snapshot(again.out)
+    manifest = json.loads(files["manifest.json"])
+    # The cases that could give a false alarm are really there.
+    assert manifest["windows"][0]["start_ms"] > BACKUP  # windows that left the site
+    minutes = json.loads(gzip.decompress(files["candles/1m.json.gz"]))["BLKS"]
+    assert minutes[0][0] > BACKUP  # trimmed candles
+    assert prev.data.candles_1d["BLKS"][-1].t_ms + DAY > END  # a day still open at the end
+    assert state.t_ms == END + WINDOW
+    assert [w.start_ms for w in windows] == list(range(BACKUP, END + WINDOW, WINDOW))
+    # ... and the result is that of a run from the newest state.
+    whole = PublicData()
+    generate_windows(_sim(()), initial_market_state(U, START), END + WINDOW, HOUR, whole)
+    whole.trim(END)
+    prev.data.trim(END)
+    assert prev.data == whole
+
+
+def test_a_repeated_run_changes_nothing(again):
+    published = read_previous(again.out).data
+    prev, state, _ = again(until=END)
+    assert prev.data == published
+    assert state.t_ms == END
+
+
+def test_a_shorter_run_goes_on_to_the_published_end(again):
+    # Stopping earlier would give the open daily candle an older close.
+    published = read_previous(again.out).data
+    prev, state, _ = again(until=BACKUP + WINDOW)
+    assert prev.data == published
+    assert state.t_ms == END
+
+
+def test_a_run_aimed_before_the_state_makes_nothing(again):
+    # The publication is ahead of the state here, but the run asks for less than the state has.
+    published = read_previous(again.out).data
+    prev, state, windows = again(until=BACKUP)
+    assert (state.t_ms, windows) == (BACKUP, [])
+    assert prev.data == published
+
+
+def test_dividends_older_than_400_days_are_no_difference(week):
+    backup, out = week
+    prev = read_previous(out)
+    announced = sorted({d["announce_ms"] for d in prev.data.dividends if d["ex_ms"] > BACKUP})
+    assert len(announced) > 1
+    # The publication is just old enough to have dropped the first of them.
+    generated_at = announced[0] + 400 * DAY
+    prev.data.trim(generated_at)
+    assert announced[0] not in {d["announce_ms"] for d in prev.data.dividends}
+    prev.manifest["generated_at_ms"] = generated_at
+    state, _ = advance_published(_sim(()), backup, END, HOUR, prev, out)
+    assert state.t_ms == END
+
+
+def test_a_changed_name_is_no_difference(again):
+    again("universe.json", lambda d: d["companies"][0].update(name="Yeni Ad"))
+
+
+def test_an_old_dividend_of_zero_is_no_difference(again):
+    # Published by the code before #47, which today's code does not make again.
+    again("corporate.json", lambda d: d["dividends"].append(
+        d["dividends"][-1] | {"company_id": "BLKS", "amount_per_share_kurus": 0}))
+
+
+@pytest.mark.parametrize("start", [END - WINDOW, END - 7 * WINDOW])
+def test_a_listed_window_that_is_missing_is_refused(again, start):
+    (again.out / "ticks" / f"{start}.json.gz").unlink()
+    with pytest.raises(PublishError, match=str(start)):
+        again()
+
+
+def test_a_missing_window_exits_3(new, place, live, capsys):
+    live((2, SWITCH))
+    for k in (3, 4):  # ahead of the state, and behind it
+        shutil.rmtree(tmp := place(new.state(k), new.out(4)) / "out" / "ticks")
+        tmp.mkdir()
+        base = tmp.parents[1]
+        refused(capsys, base, lambda b=base: advance(b, 4), 3)
+        shutil.rmtree(base)
 
 
 # --- A second switch ---------------------------------------------------------------------

@@ -54,6 +54,14 @@ def snapshot(out: Path) -> dict[str, bytes]:
     return {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()}
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _old_model():
+    """These tests pin the old news model, whatever schedule the code goes live with."""
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(news_v2, "LIVE_SCHEDULE", ())
+        yield
+
+
 @pytest.fixture(scope="module")
 def gen_base(tmp_path_factory):
     base = tmp_path_factory.mktemp("cli")
@@ -338,10 +346,8 @@ OLD_CODE_ADVANCE = "7c9a290cf44fe5ceb5055eeef9e6a8b4e662d6a3fdb3c0d23415f5a5fdf1
 PLAIN = ("--dev", "--no-encrypt")
 
 
-def test_a_state_of_the_old_code_continues_with_the_same_bytes(tmp_path, gen_base, monkeypatch):
+def test_a_state_of_the_old_code_continues_with_the_same_bytes(tmp_path, gen_base):
     import shutil
-
-    monkeypatch.setattr(news_v2, "LIVE_SCHEDULE", ())
 
     def manifest_hash():
         return hashlib.sha256((tmp_path / "out" / "manifest.json").read_bytes()).hexdigest()

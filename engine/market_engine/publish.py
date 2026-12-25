@@ -13,6 +13,7 @@ import re
 import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from itertools import repeat
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -415,6 +416,82 @@ def published_end_ms(manifest: dict) -> int | None:
     return max((e for e in ends if isinstance(e, int)), default=None)
 
 
+def _check_ticks(universe: Universe, windows: list[TickWindow], out_dir: Path) -> None:
+    differing = []
+    for w in windows:
+        path = Path(out_dir) / tick_path(w.start_ms)
+        if not path.is_file():
+            continue  # it left the site before
+        try:
+            live = _read_json(path)
+        except (OSError, EOFError, ValueError, zlib.error) as exc:
+            raise PublishError(f"published tick window {w.start_ms} is unreadable") from exc
+        if live != tick_doc(universe, w):
+            differing.append(w.start_ms)
+    if differing:
+        raise PublishError(
+            f"the prices made again for the tick windows {differing} differ from the published "
+            f'ones; nothing was written, see docs/runbook.md, "{RUNBOOK_SWITCH}"'
+        )
+
+
+def _same_candle(live: Candle, again: Candle, start_ms: int) -> bool:
+    """``again`` holds only the prices from ``start_ms`` on; both end at the same moment."""
+    if live.t_ms >= start_ms:
+        return live == again
+    return (
+        live.t_ms == again.t_ms and live.h >= again.h and live.l <= again.l and live.c == again.c
+    )
+
+
+def _differences(live: PublicData, again: PublicData, start_ms: int, generated_at: int) -> list[str]:
+    """What in ``again``, made from ``start_ms`` to the published end, is not in ``live``.
+
+    ``live`` was trimmed at ``generated_at``. universe.json holds names, not market data.
+    """
+    after = max(start_ms, generated_at - EVENTS_KEEP_MS)
+    announced = generated_at - DIVIDENDS_KEEP_MS
+
+    def events(rows: list[dict]) -> list[dict]:
+        return [r for r in rows if r["time_ms"] > after]
+
+    def dividends(rows: list[dict]) -> list[dict]:
+        # Before #47 the engine also published dividends of zero, which pay nothing.
+        return [
+            d for d in rows
+            if d["ex_ms"] > start_ms
+            and d["announce_ms"] > announced
+            and d["amount_per_share_kurus"] > 0
+        ]
+
+    def navs(funds: dict[str, list[list[int]]]) -> dict[str, list[list[int]]]:
+        late = {fid: [n for n in rows if n[0] > start_ms] for fid, rows in funds.items()}
+        return {fid: rows for fid, rows in late.items() if rows}
+
+    found = []
+    # Rows as published: two follow-ups with the same moment and id are one row.
+    if events(live.news) != events(again.news):
+        found.append("news")
+    if events(live.earnings) != events(again.earnings):
+        found.append("earnings")
+    if dividends(live.dividends) != dividends(again.dividends):
+        found.append("dividends")
+    if navs(live.funds) != navs(again.funds):
+        found.append("funds")
+    keep = {"1m": CANDLES_1M_KEEP_MS, "1h": CANDLES_1H_KEEP_MS}
+    for name, interval, _ in _INTERVALS:
+        first = start_ms - interval + 1
+        if name in keep:
+            first = max(first, generated_at - keep[name])
+        a, b = live.candles(name), again.candles(name)
+        for cid in sorted(a.keys() | b.keys()):
+            x, y = trim(a.get(cid, []), first), trim(b.get(cid, []), first)
+            if len(x) != len(y) or not all(map(_same_candle, x, y, repeat(start_ms))):
+                found.append(f"{name} candles")
+                break
+    return found
+
+
 def advance_published(
     sim: Simulator,
     state: MarketState,
@@ -425,50 +502,33 @@ def advance_published(
 ) -> tuple[MarketState, list[TickWindow]]:
     """``generate_windows`` on top of a publication that may be ahead of ``state``.
 
-    What is published never changes: raises PublishError when the prices or news made again
-    differ from it. Writes nothing. Opened JSON is compared, not the compressed bytes, which
-    depend on the zlib version. Candles and the other files follow from the same prices.
+    Published market data never changes. What lies between the state and the published end is
+    made again and only compared; raises PublishError when ticks, candles, news, earnings,
+    dividends or fund NAVs differ. New data starts at the published end. Writes nothing.
+    Opened JSON is compared, not the compressed bytes, which depend on the zlib version.
     """
+    for w in prev.manifest.get("windows", []):
+        if not (Path(out_dir) / tick_path(w["start_ms"])).is_file():
+            raise PublishError(f"published tick window {w['start_ms']} is missing in {out_dir}")
     start = state.t_ms
-    published = prev.data.news
-    until = max(start, ceil_window(until_ms))
-    # The rest is only made again, so that rows the engine no longer makes are noticed too.
-    prev.data.news = [n for n in published if not start < n["time_ms"] <= until]
-    state, windows = generate_windows(sim, state, until_ms, step_ms, prev.data)
+    end = published_end_ms(prev.manifest) or 0
+    if not start < min(end, until_ms):
+        return generate_windows(sim, state, until_ms, step_ms, prev.data)
+    generated_at = prev.manifest.get("generated_at_ms")
+    if type(generated_at) is not int:
+        raise PublishError("previous manifest has no generated_at_ms")
 
-    differing = []
-    for w in windows:
-        path = Path(out_dir) / tick_path(w.start_ms)
-        if path.is_file():
-            try:
-                live = _read_json(path)
-            except (OSError, EOFError, ValueError, zlib.error) as exc:
-                raise PublishError(f"published tick window {w.start_ms} is unreadable") from exc
-            if live != tick_doc(sim.universe, w):
-                differing.append(w.start_ms)
-    if differing:
+    again = PublicData()
+    state, windows = generate_windows(sim, state, end, step_ms, again)
+    _check_ticks(sim.universe, windows, out_dir)
+    differences = _differences(prev.data, again, start, generated_at)
+    if differences:
         raise PublishError(
-            f"the prices made again for the tick windows {differing} differ from the published "
-            f'ones; nothing was written, see docs/runbook.md, "{RUNBOOK_SWITCH}"'
+            f"the {', '.join(differences)} made again between {start} and {end} differ from the "
+            f'published ones; nothing was written, see docs/runbook.md, "{RUNBOOK_SWITCH}"'
         )
-    if windows:
-        generated_at = prev.manifest.get("generated_at_ms")
-        if type(generated_at) is not int:
-            raise PublishError("previous manifest has no generated_at_ms")
-        # The publication keeps its news for a limited time and ends with its last window.
-        after = max(start, generated_at - EVENTS_KEEP_MS)
-        end = min(until, published_end_ms(prev.manifest) or 0)
-
-        def common(rows: list[dict]) -> list[dict]:
-            return [n for n in rows if after < n["time_ms"] <= end]
-
-        # Rows as published: two follow-ups with the same moment and id are one row.
-        if common(prev.data.news) != common(published):
-            raise PublishError(
-                f"the news made again between {after} and {end} differ from the published ones; "
-                f'nothing was written, see docs/runbook.md, "{RUNBOOK_SWITCH}"'
-            )
-    return state, windows
+    state, new = generate_windows(sim, state, until_ms, step_ms, prev.data)
+    return state, windows + new
 
 
 _TICK_RE = re.compile(r"ticks/[0-9]+\.json\.gz")

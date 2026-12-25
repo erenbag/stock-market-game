@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import pytest
 from test_fetch import ENV, KEY, LAUNCH_ISO, SEED, run
 
+from market_engine import news_v2
 from market_engine.cli import _key, main
 from market_engine.state import (
     key_from_text,
@@ -24,6 +25,14 @@ DRILL_ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY}  # no SIGNING_KEY: the drill
 LAUNCH = datetime.fromisoformat(LAUNCH_ISO)
 ADVANCES = 4
 NEWEST_OLD = ADVANCES - 1  # regenerates only the last live window: fast
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _old_model():
+    """These tests pin the old news model, whatever schedule the code goes live with."""
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(news_v2, "LIVE_SCHEDULE", ())
+        yield
 
 
 @pytest.fixture(scope="module")

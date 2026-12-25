@@ -18,8 +18,9 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
-from market_engine import cli
+from market_engine import cli, news_v2
 from market_engine.signing import _SMALL_ORDER, key_from_text
 from market_engine.signing import public_key_text as engine_public_key_text
 
@@ -61,7 +62,9 @@ def generate(out: Path) -> None:
             ["advance", *common, "--now", NOW],
         ]
         for argv in steps:
-            code = cli.main(argv, env)
+            # The committed files come from the old news model, whatever the code goes live with.
+            with mock.patch.object(news_v2, "LIVE_SCHEDULE", ()):
+                code = cli.main(argv, env)
             if code != 0:
                 raise SystemExit(f"engine {argv[0]} failed with exit code {code}")
     fixture = {

@@ -173,7 +173,7 @@ def _live_schedule() -> Schedule:
     return tuple((MODELS[version], from_ms) for version, from_ms in LIVE_SCHEDULE)
 
 
-def _utc(t_ms: int) -> str:
+def utc_text(t_ms: int) -> str:
     t = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=t_ms)
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -189,8 +189,8 @@ def schedule_for(saved: SavedState) -> Schedule:
     for model, from_ms in coming:
         if from_ms < saved.state.t_ms:
             raise StateError(
-                f"the state is at {_utc(saved.state.t_ms)}, after the switch to news model "
-                f"{model.version} at {_utc(from_ms)}, but has no record of it: an old commit was "
+                f"the state is at {utc_text(saved.state.t_ms)}, after the switch to news model "
+                f"{model.version} at {utc_text(from_ms)}, but has no record of it: an old commit was "
                 "run again or the switch time is too early. Nothing was written; see "
                 f'docs/runbook.md, "{RUNBOOK_SWITCH}"'
             )

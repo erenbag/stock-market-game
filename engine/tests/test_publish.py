@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from market_engine import news_v2
 from market_engine.history import Candle
 from market_engine.news import NewsEvent, load_templates
 from market_engine.publish import (
@@ -37,16 +38,18 @@ ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}
 def run_genesis(out: Path, state: Path) -> None:
     from market_engine.cli import main
 
-    rc = main(
-        [
-            "genesis",
-            "--out", str(out),
-            "--state", str(state),
-            "--launch", LAUNCH_ISO,
-            "--history-days", "2",
-        ],
-        env=ENV,
-    )
+    with pytest.MonkeyPatch.context() as m:  # the old model, whatever the code goes live with
+        m.setattr(news_v2, "LIVE_SCHEDULE", ())
+        rc = main(
+            [
+                "genesis",
+                "--out", str(out),
+                "--state", str(state),
+                "--launch", LAUNCH_ISO,
+                "--history-days", "2",
+            ],
+            env=ENV,
+        )
     assert rc == 0
 
 
@@ -264,7 +267,7 @@ def test_read_previous_roundtrip(genesis_dir):
 
 
 def test_window_constant():
-    assert WINDOW_MS == 6 * HOUR
+    assert WINDOW_MS == news_v2._WINDOW_MS == 6 * HOUR
 
 
 def test_window_seam_matches_uninterrupted_run(genesis_dir):
