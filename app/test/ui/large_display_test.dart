@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/domain/account.dart';
+import 'package:stockgame/ui/stock/candle_painter.dart';
 import 'package:stockgame/ui/stock/indicator_panel.dart';
 import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
@@ -217,22 +218,20 @@ void main() {
       h.dispose();
     });
 
-    test('the RSI is drawn beside its labels',
+    test('the RSI lies exactly below the price chart',
         market: () => chartMarket(hours: 720), (tester, app) async {
       await app.openStock();
-      for (final text in ['1A', 'Göstergeler']) {
+      for (final text in ['1A', 'Mum', 'Göstergeler']) {
         await tester.ensureVisible(find.text(text));
         await tester.pumpAndSettle();
         await tester.tap(find.text(text));
         await tester.pumpAndSettle();
       }
-      final plot = tester.getRect(find.byWidgetPredicate(
-          (w) => w is CustomPaint && w.painter is RsiPainter));
-      for (final label in ['70', '30']) {
-        expect(tester.getRect(find.text(label)).right,
-            lessThanOrEqualTo(plot.left), reason: label);
-      }
-      expect(plot.right, 304);
+      Rect plot(bool Function(CustomPainter?) isIt) => tester.getRect(
+          find.byWidgetPredicate((w) => w is CustomPaint && isIt(w.painter)));
+      final rsi = plot((p) => p is RsiPainter);
+      final price = plot((p) => p is CandleChartPainter);
+      expect((rsi.left, rsi.right), (price.left, price.right));
     });
 
     test('the value table', market: valuationMarket, (tester, app) async {

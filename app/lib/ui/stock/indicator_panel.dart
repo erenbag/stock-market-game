@@ -152,36 +152,30 @@ class _RsiChart extends StatelessWidget {
   static const double _height = 88;
 
   @override
-  Widget build(BuildContext context) {
-    // Beside the two digits of the labels, so that the line does not cross them.
-    final left = MediaQuery.textScalerOf(context).scale(18);
-    return SizedBox(
-      height: _height,
-      child: LayoutBuilder(
-        builder: (context, constraints) => Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              left: left,
-              child: CustomPaint(
-                painter: RsiPainter(
-                    downsample(values,
-                        maxPoints:
-                            max(2, (constraints.maxWidth - left).floor())),
-                    inColumns: inColumns),
+  Widget build(BuildContext context) => SizedBox(
+        height: _height,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: RsiPainter(
+                      downsample(values,
+                          maxPoints: max(2, constraints.maxWidth.floor())),
+                      inColumns: inColumns),
+                ),
               ),
-            ),
-            for (final level in RsiPainter.levels)
-              Positioned(
-                left: 0,
-                bottom: _height * level / 100,
-                child: Text('$level', style: AppText.caption),
-              ),
-          ],
+              for (final level in RsiPainter.levels)
+                Positioned(
+                  left: 0,
+                  bottom: _height * level / 100,
+                  child: Text('$level', style: AppText.caption),
+                ),
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// The RSI from 0 at the bottom to 100 at the top.
