@@ -7,13 +7,15 @@ from pathlib import Path
 
 import pytest
 
+from market_engine import news_v2
 from market_engine.history import Candle
-from market_engine.news import load_templates
+from market_engine.news import NewsEvent, load_templates
 from market_engine.publish import (
     WINDOW_MS,
     PublicData,
     canonical_json,
     gzip_bytes,
+    news_public,
     read_previous,
     tick_path,
     verify_site,
@@ -36,16 +38,18 @@ ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY, "SIGNING_KEY": SIGN_KEY}
 def run_genesis(out: Path, state: Path) -> None:
     from market_engine.cli import main
 
-    rc = main(
-        [
-            "genesis",
-            "--out", str(out),
-            "--state", str(state),
-            "--launch", LAUNCH_ISO,
-            "--history-days", "2",
-        ],
-        env=ENV,
-    )
+    with pytest.MonkeyPatch.context() as m:  # the old model, whatever the code goes live with
+        m.setattr(news_v2, "LIVE_SCHEDULE", ())
+        rc = main(
+            [
+                "genesis",
+                "--out", str(out),
+                "--state", str(state),
+                "--launch", LAUNCH_ISO,
+                "--history-days", "2",
+            ],
+            env=ENV,
+        )
     assert rc == 0
 
 
@@ -171,6 +175,52 @@ def test_universe_file(genesis_dir):
     assert set(u["sectors"][0]) == {"id", "name_key", "risk"}
 
 
+def _news_event(**changes):
+    fields = {
+        "id": "1798774910000-SFBT-rumor_new_invention",
+        "time_ms": 1_798_774_910_000,
+        "kind": "rumor",
+        "template_id": "rumor_new_invention",
+        "company_id": "SFBT",
+        "sector_id": None,
+        "params": {"company": "SFBT"},
+        "effect": 0.033803,
+    }
+    return NewsEvent(**(fields | changes))
+
+
+def test_news_public_row_of_a_first_item():
+    assert news_public(_news_event()) == {
+        "id": "1798774910000-SFBT-rumor_new_invention",
+        "time_ms": 1_798_774_910_000,
+        "kind": "rumor",
+        "template_id": "rumor_new_invention",
+        "company_id": "SFBT",
+        "sector_id": None,
+        "params": {"company": "SFBT"},
+    }
+
+
+def test_news_public_row_of_a_follow_up():
+    event = _news_event(
+        id="1798780730000-SFBT-rumor_confirmed_documents",
+        time_ms=1_798_780_730_000,
+        kind="rumor_confirmed",
+        template_id="rumor_confirmed_documents",
+        follow_up_of="1798774910000-SFBT-rumor_new_invention",
+    )
+    assert news_public(event) == {
+        "id": "1798780730000-SFBT-rumor_confirmed_documents",
+        "time_ms": 1_798_780_730_000,
+        "kind": "rumor_confirmed",
+        "template_id": "rumor_confirmed_documents",
+        "company_id": "SFBT",
+        "sector_id": None,
+        "params": {"company": "SFBT"},
+        "follow_up_of": "1798774910000-SFBT-rumor_new_invention",
+    }
+
+
 def test_news_has_template_ids_only(genesis_dir):
     ids = {t.id for t in load_templates()}
     news = read_any(genesis_dir / "news.json")
@@ -217,7 +267,7 @@ def test_read_previous_roundtrip(genesis_dir):
 
 
 def test_window_constant():
-    assert WINDOW_MS == 6 * HOUR
+    assert WINDOW_MS == news_v2._WINDOW_MS == 6 * HOUR
 
 
 def test_window_seam_matches_uninterrupted_run(genesis_dir):

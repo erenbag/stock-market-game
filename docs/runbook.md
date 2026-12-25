@@ -37,14 +37,20 @@ Teşhis: çalışmanın logunda hangi adım kırıldığına ve `error:` satır�
 
 | `error:` metni / adım | Anlamı | Git |
 | --- | --- | --- |
-| `fetch` adımı: `download failed`, `HTTP 5xx` | Pages erişilemiyor | 8 |
+| `fetch` adımı: `download failed`, `HTTP 5xx` | Pages erişilemiyor | 11 |
 | `fetch`/`verify`: `signature does not match the data`, `file ... does not match its hash`, `... is missing`, `unlisted files present`, `manifest or its signature is unreadable` | Canlı dosyalar değişmiş ya da anahtar uyuşmuyor | 4 |
 | `advance`: `behind the state file` | Yayın durumun gerisinde | 3.1 |
+| `advance`: `has no record of it` | Durum model geçişini eski modelle aşmış | 15 |
+| `advance`: `the ... made again ... differ` (fiyat, mum, haber, bilanço, temettü ya da fon) | Yeniden üretilen veri yayımlanandan farklı | 15 |
+| `advance`: `published tick window ... is missing` ya da `... is unreadable` | Yayının bir fiyat dosyası eksik ya da bozuk | 4 |
+| `advance`/`drill`: `LIVE_SCHEDULE ...` (çıkış 2 ya da 3) | Geçiş çizelgesi hatalı: an pencere başında değil, sıra yanlış ya da model yok | 15 |
 | `advance`: `MARKET_SEED does not match` | Tohum yanlış/kayıp | 5 |
 | `advance`: durum çözülemiyor (GCM) | `STATE_KEY` yanlış/kayıp ya da durum bozuk | 5, 9 |
 | `... environment variable ... missing or empty` (çıkış 2) | Secret tanımlı değil | 6 (secret'ı ekle), sonra yeniden çalıştır |
 | Çalışma iptal (zaman aşımı) | Ağ/yarış | Yeniden çalıştır (3.2) |
 | `deployment-retry` adımı: `No artifacts named "github-pages" were found` | Pages dağıtımı yüklenen paketi iki denemede de göremedi (actions/deploy-pages#451); durum commit'lenmedi, veri kaybı yok | Yeniden çalıştır; tekrarlarsa githubstatus.com |
+
+"Yeniden çalıştır" her zaman `gh workflow run publish.yml --ref main` demektir; GitHub'ın "Re-run" düğmesini kullanma (15).
 
 Her düzeltmeden sonra doğrulama: `gh workflow run publish.yml --ref main`, çalışmanın yeşil bittiğini izle, sonra
 `engine/.venv/Scripts/python -m market_engine check` (çıkış 0, `ok: fresh`).
@@ -134,6 +140,7 @@ Yedek, `engine-state` dalının commit geçmişidir. `restore-drill.yml` ayda bi
 - `HEAD~N` geçmişte bir `genesis --force` yeniden tohumlamasını aşıyorsa mesaj yanıltıcı (seed mismatch, çıkış 3) olur; daha küçük `commits_back` dene.
 - Her drill çalışması `github-pages` ortamında bir dağıtım kaydı bırakır; beklenen davranıştır.
 - Elle deneme: `gh workflow run restore-drill.yml --ref main -f commits_back=4`. İlk canlıya almadan hemen sonra geçmiş kısadır: `commits_back=1` kullan (14, adım 4).
+- Model geçişi (15) drill'i bozmaz: geçişten önceki bir durum, geçiş anında kendiliğinden yeni modele geçer. Geçişten sonra çıkış 5 görürsen önce koddaki geçiş anının durumda yazılı anla aynı olduğuna bak.
 
 ## 8. `SIGNING_KEY` sızdı ya da döndürülecek
 
@@ -205,6 +212,8 @@ Belirti: `advance` durumu çözemiyor (GCM doğrulaması, çıkış 3) ya da dos
 5. `gh workflow run publish.yml --ref main`; yeşil + `check` çıkış 0.
 6. Hiçbir commit sağlam değilse 9 (`genesis --force`).
 
+Model geçişinden (15) önceki yedek de kullanılabilir (sürüm 2 durumlar dahil): `advance` pencereleri yeniden üretir ve geçişi aynı anda yapar.
+
 `engine-state` dalı silindiyse ya da yoksa: `genesis.yml` dalı kendisi oluşturur ama yeni bir piyasa başlatır (`force` yoksa mevcut dosyayı ezmez); eski durum yerel bir kopyada ya da bir klonda varsa 4. adımdaki gibi dosyayı o klondan geri koy.
 
 ## 13. Düzenli kontrol listesi
@@ -228,3 +237,32 @@ Sıra: secret'lar (6) -> config PR'ı `main`'e merge -> aşağıdaki adımlar.
 5. **`engine-state` dalını koru:** force push ve silme kapalı olsun (repo ayarı; ayarı kullanıcı yapar). Normal commit'le geri yükleme (3.1, 12) bundan etkilenmez.
 6. **Bilinen:** Pages `Cache-Control: max-age=600` gönderir, önbellek kırıcı yoktur; bir dağıtımdan sonraki ~10 dakika içinde `fetch` özet (hash) uyuşmazlığı görebilir. Yeniden çalıştır.
 7. İlk indirme boyutunu (NFR-04) bu aşamada ölç ve `docs/gereksinimler.md`'ye yaz (2026-12-17: 815 KiB).
+
+## 15. Model geçişi ve geri dönüş
+
+Haber modeli, `engine/market_engine/news_v2.py` > `LIVE_SCHEDULE` satırındaki anda (`(sürüm, from_ms)`) değişir. Liste boşsa eski model sürer. Durum bir geçişi aşınca onu `news_models` alanına yazar; bundan sonra koddaki an değil, yazılı an geçerlidir.
+
+**Kurallar**
+
+- Yeni an, 6 saatlik pencere başında (00/06/12/18 UTC) ve birleştirmeden **en az 48 saat** sonra olur. Bu pay yayımlanmış geleceği korur; ikinci ve sonraki geçişler kendilerinden önceki 2 saatin fiyatını da değiştirebilir ve motor bunu her durumda yakalayamaz.
+- **"Re-run" kullanma.** GitHub o çalışmanın eski commit'ini çalıştırır; geçişten sonrası eski modelle üretilir. Her zaman `gh workflow run publish.yml --ref main`.
+- **Dondurulan girdiler.** Yayındaki bir modelin sabitleri, şablonlarının kimliği, yönü, sayısı ve sırası, söylentinin doğruluk oranı, bilanço takvimi ve sürpriz formülü, şirketler, `vol_class` ve sektör üyeliği değişmez (`text_tr` değişebilir). Ayar değişikliği yeni model sürümü ve yeni geçiş satırıdır; eski sürüm ve satırı kodda kalır.
+
+**Geri dönüş**
+
+- Geçişten önce: satırı ileri al ya da sil (PR). Yayımlanmış veri değişmemiştir.
+- Geçişten sonra: eski modele dönülmez; düzeltme yeni sürüm ve yeni geçiş anıyla yapılır.
+- Durum sürüm 3'ü getiren PR geri alınmaz (`git revert`): eski kod bu durumu okuyamaz, yayın durur.
+
+**Çıkış 3'ün iki nedeni** (ikisinde de hiçbir dosya yazılmamıştır)
+
+- `the state is at ..., after the switch ..., but has no record of it`: durum geçişi eski modelle aşmış (eski commit yeniden çalıştırılmış) ya da an geçmişte seçilmiş.
+- `the ... made again ... differ` (fiyat, mum, haber, bilanço, temettü ya da fon): yayın durumun önünde ve motor aynı veriyi üretmiyor. Eski commit dağıtım yapmış ama durumu kaydedilmemiştir, yeni geçiş yayımlanmış geleceğe denk gelmiştir ya da dondurulan bir girdi (bilanço, temettü ya da fon formülü dahil) değişmiştir.
+
+**Kurtarma**
+
+1. Durumun zamanını hata mesajından ya da `engine-state`'in son commit mesajından, yayının son anını 3.1, adım 1'deki komutla al.
+2. Son birleştirmelerde dondurulan bir girdi değiştiyse o değişikliği geri al, 5. adıma geç.
+3. Değilse ve `LIVE_SCHEDULE`'da durumun `news_models` alanında kayıtlı olmayan bir geçiş varsa, onun anını (`has no record of it` mesajında yazar; `differ` mesajında yazmaz, çizelgeden bak) bu iki zamandan da en az 48 saat ileri al (PR). Yayımlanmış fiyatlar aynı kalır, geçiş yeni anda olur.
+4. Kayıtsız geçiş yoksa: durum dalına dokunma, `genesis --force` çalıştırma. Canlı yayını üreten commit'i `Publish` çalışmasından bul, ondan sonraki motor/Python/bağımlılık farkını PR ile geri al (durum sürüm 3'ü getiren PR hariç; o hiçbir zaman geri alınmaz). Olmazsa issue aç ve kullanıcıya sor.
+5. `gh workflow run publish.yml --ref main`; yeşil + `check` çıkış 0, ardından drill (`commits_back=1`).

@@ -16,6 +16,19 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 - Engine: a dividend whose amount rounds to 0 kuruş is no longer emitted (#47).
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
 
+Phase 6a: new news model, to be tagged `engine-v0.4.0`. It is dormant: `LIVE_SCHEDULE` is empty, so published prices do not change yet (ADR-0012).
+
+### Added
+- Engine: news model 2. About 90 % of the effect of an item is in its first tick; the hour after it is uncertain. New kinds `major` and `long_term` (effect runs 21 days); every rumour is confirmed (7 in 10) or denied after 10 minutes to 24 hours (`rumor_confirmed`, `rumor_denied`). Some news leaks a little beforehand, and moves of the same size happen without news.
+- Engine: `news.json` rows of follow-ups carry an optional `follow_up_of`; `schema_version` stays 1.
+- Engine: versioned models with switch times. Prices up to a switch stay byte for byte the same, and the market is not reset (runbook 15).
+- Tests: statistical checks that no simple trading rule leaves a certain profit (`test_news_edge.py`).
+
+### Changed
+- Engine: state file version 3 records the switches that were passed (`news_models`); version 2 is still read. Older code cannot read version 3.
+- Engine: `advance` makes published windows again and stops with exit code 3, before writing, if prices, candles, news, earnings, dividends or fund NAVs would differ from the publication, or if a listed window is missing. A run aimed before the published end continues to that end.
+- Engine: `advance --now` with a time before the last publication stops with exit code 2. Runs without `--now` are not affected.
+
 Phase 2b: process, quality and security docs.
 
 ### Added

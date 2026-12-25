@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import pytest
 from test_fetch import ENV, KEY, LAUNCH_ISO, SEED, run
 
+from market_engine import news_v2
 from market_engine.cli import _key, main
 from market_engine.state import (
     key_from_text,
@@ -24,6 +25,14 @@ DRILL_ENV = {"MARKET_SEED": SEED, "STATE_KEY": KEY}  # no SIGNING_KEY: the drill
 LAUNCH = datetime.fromisoformat(LAUNCH_ISO)
 ADVANCES = 4
 NEWEST_OLD = ADVANCES - 1  # regenerates only the last live window: fast
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _old_model():
+    """These tests pin the old news model, whatever schedule the code goes live with."""
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(news_v2, "LIVE_SCHEDULE", ())
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -163,12 +172,12 @@ def test_head_state_check_from_the_newest_old_state(market, site):
 def test_changed_head_state_exits_5(market, site, tmp_path, capsys):
     key = key_from_text(KEY)
     saved = load_state(market[1][ADVANCES], key)
-    doc = json.loads(state_to_bytes(saved.state, saved.seed_fingerprint))
+    doc = json.loads(state_to_bytes(saved.state, saved.seed_fingerprint, ()))
     first = min(doc["companies"])
     doc["companies"][first]["log_price"] += 1e-9
     changed = state_from_bytes(json.dumps(doc).encode())
     head = tmp_path / "head.bin"
-    save_state(head, changed.state, key, changed.seed_fingerprint)
+    save_state(head, changed.state, key, changed.seed_fingerprint, ())
     assert drill_head(market[1][NEWEST_OLD], head, site) == 5
     assert "head state" in capsys.readouterr().err.lower()
 
@@ -181,7 +190,7 @@ def test_head_with_another_seed_exits_3(market, site, tmp_path):
     key = key_from_text(KEY)
     saved = load_state(market[1][ADVANCES], key)
     head = tmp_path / "head.bin"
-    save_state(head, saved.state, key, "0" * len(saved.seed_fingerprint))
+    save_state(head, saved.state, key, "0" * len(saved.seed_fingerprint), ())
     assert drill_head(market[1][NEWEST_OLD], head, site) == 3
 
 

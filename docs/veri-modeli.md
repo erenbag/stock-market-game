@@ -20,7 +20,7 @@ Motor fiyatı zaten kuruş tamsayı yayımlar; uygulamada ondalıktan dönüşü
 | --- | --- | --- |
 | Hisse fiyatı | `ticks/<start_ms>.json.gz`: `prices[id][i]`, an = `start_ms + i·step_ms`; işlem tick'i `i = floor((now − start_ms) / step_ms)` | kuruş |
 | Fon NAV | `funds.json`: `{fund_id: [[day_ms, nav_e4]]}`; `day_ms ≤ now` olan en son NAV | TL × 10⁴ |
-| Temettü | `corporate.json` > `dividends`: `company_id`, `ex_ms`, `amount_per_share_kurus`; `announce_ms` 30 gün tutulur, ex = duyuru + 2 gün → ex'ten sonra ≈ 28 gün | kuruş/hisse |
+| Temettü | `corporate.json` > `dividends`: `company_id`, `ex_ms`, `amount_per_share_kurus`; `announce_ms` 400 gün tutulur, ex = duyuru + 2 gün → ex'ten sonra ≈ 398 gün | kuruş/hisse |
 | Başlangıç parası | `config/game.json` > `starting_cash` (TL) × 100 | kuruş |
 
 Hesaplar; yuvarlama yönü (`half_up`, `floor`) ADR-0005'teki kuraldır, burada yalnızca nerede uygulandığı yazılır. 2⁶³'ü aşabilecek ara çarpımlar `BigInt` ile yapılır; sonuç `int`'e sığmazsa işlem reddedilir.
@@ -409,7 +409,7 @@ Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A
 
 Taslakta seçildi; Faz 5 planı onayında kesinleşir.
 
-1. **Uzun kapalılıkta zarar kes (gereksinimler açık soru 9):** tick dosyaları yalnızca son 2 günü kapsar. Öneri: tick yoksa en ince mevcut mum (1 dk → 1 sa → 1 gün); tetik = `low ≤ tetik` olan ilk kova; fiyat = kova açılışı tetiğin altındaysa açılış, değilse tetik fiyatı. Temettü kayıtları ex'ten sonra ≈ 28 gün dosyada durur; daha uzun kapalılıkta kaçan temettü bulunamaz.
+1. **Uzun kapalılıkta zarar kes (gereksinimler açık soru 9):** tick dosyaları yalnızca son 2 günü kapsar. Öneri: tick yoksa en ince mevcut mum (1 dk → 1 sa → 1 gün); tetik = `low ≤ tetik` olan ilk kova; fiyat = kova açılışı tetiğin altındaysa açılış, değilse tetik fiyatı. Temettü kayıtları ex'ten sonra ≈ 398 gün dosyada durur; daha uzun kapalılıkta kaçan temettü bulunamaz.
 2. **Veri penceresinin dışında işlem:** `now`'ı kapsayan tick yoksa AL/SAT kapalıdır (`no_price`); FR-17'deki "işlem çalışır" yalnızca indirilmiş pencere içinde geçerlidir.
 3. **Eşitleme çakışması:** sürüm uyuşmazlığında "bu cihaz / bulut" seçimi kullanıcıya sorulur (planda "son yazan kazanır" yazıyordu); kullanıcı onayı gerekir.
 4. **Maliyet yöntemi:** ortalama maliyet, alış komisyonu maliyete dahil; satışta orantılı düşülür.

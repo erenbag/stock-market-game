@@ -7,7 +7,7 @@
 Motor kesintisiz devam etmeli (FR-18): her çalışma bir öncekinin durumundan sürer. Actions çalışmaları arasında dosya sistemi korunmaz. Durum, gelecek fiyatları üretebilecek iç değerleri taşır; açık kalırsa piyasa önceden okunur.
 
 ## Karar
-Durum dosyası AES-GCM ile şifrelenir (biçim `SMG1`, durum sürümü 2, tohum yerine parmak izi taşır) ve repoya commit edilir. Anahtar `STATE_KEY` olarak GitHub Secrets'ta durur, repoya girmez. Kayıt `plan.md` Kararlar #2. `main` korumalı olduğundan (PR + zorunlu kontroller) yayın iş akışı durumu orada değil, korumasız ayrı `engine-state` dalına commit'ler; Pages içeriği ayrıca dağıtılır.
+Durum dosyası AES-GCM ile şifrelenir (biçim `SMG1`, durum sürümü 3, tohum yerine parmak izi ve geçilen haber modellerini taşır; sürüm 2 de okunur, [ADR-0012](0012-news-effect-at-once.md)) ve repoya commit edilir. Anahtar `STATE_KEY` olarak GitHub Secrets'ta durur, repoya girmez. Kayıt `plan.md` Kararlar #2. `main` korumalı olduğundan (PR + zorunlu kontroller) yayın iş akışı durumu orada değil, korumasız ayrı `engine-state` dalına commit'ler; Pages içeriği ayrıca dağıtılır.
 
 ## Sonuçlar
 - Ek depolama hizmeti yok; durum git geçmişiyle sürümlenir ve geri alınabilir.

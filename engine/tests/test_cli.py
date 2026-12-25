@@ -1,5 +1,6 @@
 import base64
 import gzip
+import hashlib
 import json
 import subprocess
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from market_engine import news_v2
 from market_engine.cli import main
 from market_engine.state import key_from_text, load_state
 
@@ -50,6 +52,14 @@ def advance(base: Path, now_iso: str, env=ENV, *extra: str) -> int:
 
 def snapshot(out: Path) -> dict[str, bytes]:
     return {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _old_model():
+    """These tests pin the old news model, whatever schedule the code goes live with."""
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(news_v2, "LIVE_SCHEDULE", ())
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -323,6 +333,52 @@ def test_seed_trailing_newline_is_the_same_seed(tmp_path, gen_base):
     assert advance(a, "2027-01-01T13:00:00Z", env) == 0
     assert advance(b, "2027-01-01T13:00:00Z") == 0
     assert snapshot(a / "out") == snapshot(b / "out")
+
+
+# --- a state written before version 3 ---------------------------------------------------
+
+# Written by the code of commit 44bcd5f (state version 2) with SEED, SIGN_KEY and the arguments of
+# genesis() below plus --dev --no-encrypt; then advanced by it to 13:00. The hash of the manifest
+# covers every published file.
+DATA = Path(__file__).parent / "data"
+OLD_CODE_GENESIS = "6a98fc047d5c035cd86393cbb43d0cb03a2a0005014f7cfd782331e3da2f4c16"
+OLD_CODE_ADVANCE = "7c9a290cf44fe5ceb5055eeef9e6a8b4e662d6a3fdb3c0d23415f5a5fdf1fd47"
+PLAIN = ("--dev", "--no-encrypt")
+
+
+def test_a_state_of_the_old_code_continues_with_the_same_bytes(tmp_path, gen_base):
+    import shutil
+
+    def manifest_hash():
+        return hashlib.sha256((tmp_path / "out" / "manifest.json").read_bytes()).hexdigest()
+
+    shutil.copytree(gen_base / "out", tmp_path / "out")
+    assert manifest_hash() == OLD_CODE_GENESIS
+    shutil.copy(DATA / "state_v2.json", tmp_path / "state.bin")
+    assert json.loads((tmp_path / "state.bin").read_bytes())["version"] == 2
+    assert advance(tmp_path, "2027-01-01T13:00:00Z", ENV, *PLAIN) == 0
+    assert manifest_hash() == OLD_CODE_ADVANCE
+
+    written = json.loads((tmp_path / "state.bin").read_bytes())
+    old = json.loads((DATA / "state_v2_advanced.json").read_bytes())
+    assert (written.pop("version"), written.pop("news_models")) == (3, [])
+    assert old.pop("version") == 2
+    companies, old_companies = written.pop("companies"), old.pop("companies")
+    assert written == old
+    assert companies.keys() == old_companies.keys()
+    for cid, c in companies.items():  # the last bit may depend on the platform
+        assert c == pytest.approx(old_companies[cid], abs=1e-9)
+
+    def drill(old_state, *extra):
+        argv = ["drill", "--state", str(old_state), "--site", str(tmp_path / "out"), *extra, *PLAIN]
+        return main(argv, env={"MARKET_SEED": SEED})
+
+    # The backup before this version against the first state written by it.
+    assert drill(DATA / "state_v2.json", "--head-state", str(tmp_path / "state.bin")) == 0
+    first = tmp_path / "first.json"
+    shutil.copy(tmp_path / "state.bin", first)
+    assert advance(tmp_path, "2027-01-01T19:00:00Z", ENV, *PLAIN) == 0
+    assert drill(first, "--head-state", str(tmp_path / "state.bin")) == 0
 
 
 # --- signing (Task 2) -----------------------------------------------------------------
