@@ -105,7 +105,7 @@ Kaynak: Ekranlar ve akış. Faz 4.
 
 ### FR-17 İnternetsiz devam
 Kaynak: Geliştirme fazları (Faz 4). Faz 4.
-- Verilen: son indirilmiş veri. Olduğunda: bağlantı yok. O zaman: uygulama son veriyle açılır, bayat veri uyarısı gösterir, ders çalışır. İşlem yalnız indirilmiş fiyat penceresi içinde (en çok yaklaşık 12 saat) çalışır; pencere bitince kapalıdır.
+- Verilen: son indirilmiş veri. Olduğunda: bağlantı yok. O zaman: uygulama son veriyle açılır, bayat veri uyarısı gösterir, ders çalışır. İşlem yalnız indirilmiş fiyat penceresi içinde (en çok 18 saat) çalışır; pencere bitince kapalıdır.
 
 ### FR-18 Motorun kesintisiz devamı
 Kaynak: Teknik yapı (sürekli çalışma). Faz 2.

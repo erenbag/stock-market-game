@@ -40,7 +40,7 @@
 
 1. **Oyuncu haftalarca yoktur.** Kapalı geçen günler yeniden kurulur, seviye bir kez ve doğru günle yazılır; listenin kapsamı dışında kalan haberler için hata değil açıklama çıkar. → Görev 3, 6, 12.
 2. **Faz 5 defteri olan telefon güncellenir.** Para, emir ve hareketler aynen kalır; etkin zarar kes çalışmaya devam eder. → Görev 1, 6.
-3. **Cihaz saati ileri alınır.** Gelecek haber gösterilmez; seviye en çok yayımlanmış veri kadar (yaklaşık 12 saat) ilerleyebilir. → Görev 2, 6.
+3. **Cihaz saati ileri alınır.** Gelecek haber gösterilmez; seviye en çok yayımlanmış veri kadar (12-18 saat) ilerleyebilir. → Görev 2, 6.
 4. **Dosyada tanınmayan haber şablonu, şirket ya da tür vardır.** Genel metin çıkar, liste çökmez. → Görev 2, 12.
 5. **Pop-up işlemin önüne geçer ya da üst üste çıkar.** Açık pencerenin üstüne pop-up gelmez; ekran başına en çok bir tane çıkar; "Şimdi değil" kalıcıdır. → Görev 11.
 
@@ -50,7 +50,7 @@
 
 ### Haber verisi (koddan okundu)
 
-`news.json` satırı: `id, time_ms, kind, template_id, company_id, sector_id, params`. `kind` = `fundamental | major | long_term | rumor | rumor_confirmed | rumor_denied | sector`; takip haberinde ayrıca isteğe bağlı `follow_up_of` (ilk haberin `id`'si) vardır (Faz 6a). `params` yalnız `{"company": id}` ya da `{"sector": id}` taşır; ad `universe.json`'dan (şirket) ya da ARB'den (sektör) gelir. Dosyada son 30 gün ve yaklaşık 12 saatlik gelecek vardır. Uygulama bunu zaten ayrıştırır (`NewsItem`, `MarketSnapshot.news`), göstermez.
+`news.json` satırı: `id, time_ms, kind, template_id, company_id, sector_id, params`. `kind` = `fundamental | major | long_term | rumor | rumor_confirmed | rumor_denied | sector`; takip haberinde ayrıca isteğe bağlı `follow_up_of` (ilk haberin `id`'si) vardır (Faz 6a). `params` yalnız `{"company": id}` ya da `{"sector": id}` taşır; ad `universe.json`'dan (şirket) ya da ARB'den (sektör) gelir. Dosyada son 30 gün ve 12-18 saatlik gelecek vardır. Uygulama bunu zaten ayrıştırır (`NewsItem`, `MarketSnapshot.news`), göstermez.
 
 Bilanço ve temettü duyurusu `news.json`'da **yoktur**, `corporate.json`'dadır. Uygulama şimdilik yalnız `dividends` alanından `company_id`, `ex_ms`, `amount_per_share_kurus` okur; `earnings` ve `announce_ms` okunmaz. Haber akışı üç kaynağı birleştirir (Görev 2).
 

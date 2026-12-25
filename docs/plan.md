@@ -103,7 +103,7 @@ Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar
 
 Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı); günlük mum istisnadır: piyasa gününe hizalanır ve 21:00 UTC'de (Türkiye 00:00) başlar (`config/game.json` > `market_day_start_utc_hour`). Fon NAV anı da aynı sınırdır.
 
-**Uygulama için sözleşme (gelecek veri dosyada durur):** dosyalar "şimdi"den ~12 saat ilerisini içerir. `news.json`, `corporate.json` ve `funds.json` yayınlanan pencerelerin içindeki ileri tarihli kayıtları da taşır; mum dosyaları da pencerelerin sonuna kadar üretilmiş mumları içerir. Bu yüzden uygulama:
+**Uygulama için sözleşme (gelecek veri dosyada durur):** dosyalar "şimdi"den 12-18 saat ilerisini içerir. `news.json`, `corporate.json` ve `funds.json` yayınlanan pencerelerin içindeki ileri tarihli kayıtları da taşır; mum dosyaları da pencerelerin sonuna kadar üretilmiş mumları içerir. Bu yüzden uygulama:
 
 - her şeyi (tick, mum, haber, bilanço, temettü, fon fiyatı) sunucu saatiyle düzeltilmiş cihaz saatine göre kırpar; `time_ms` / `announce_ms` / `day_ms` / mum `t_ms` "şimdi"den sonra olan kayıt gösterilmez,
 - "şimdi"yi içeren (ona taşan) mum kovasını dosyadan almaz; o kovayı tick'lerden, kovanın başından "şimdi"ye kadar yeniden kurar (aksi hâlde mumun `h`/`l`/`c` değeri geleceği gösterir).
@@ -271,7 +271,7 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinl
 
 - telefonda ölçüm ve deneme (NFR-01, NFR-02, TalkBack, Faz 5 sürümünün üstüne kurulum), fazın son incelemesi, PR (önce Faz 5, PR #80, birleşir);
 - küçük ve büyük ofis görselleri: dosyaları gelene kadar 2. ve 3. seviyede ev masası görünür (`office_picture.dart`);
-- yayın şartı: `haber` ve `tuzak-soylenti` dersleri yeni haber modelini anlatır; uygulama, model geçişi canlıya alınmadan yayımlanmaz.
+- yayın şartı: `haber` ve `tuzak-soylenti` dersleri yeni haber modelini anlatır. Bu dersleri taşıyan sürüm oyunculara en erken model geçişinden **7 gün sonra** verilir: eski modelin söylentileri 7 gün listede kalır ve sonuçları hiç gelmez.
 
 **Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
 **Test yaklaşımı:** seviye kuralları için saf birim testleri (`LevelRules.evaluate(portfolioHistory) -> Level`), ders içeriği için içerik doğrulama testi (her dersin anlatım/örnek/mini görevi var, "Unutma: gerçek hayatta" notu gereken derslerde var), widget testleri.

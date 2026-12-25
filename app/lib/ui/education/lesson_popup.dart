@@ -52,8 +52,8 @@ class LessonOffers extends NavigatorObserver {
   /// Screens that were covered when something happened on them.
   final _waiting = <Route<Object?>, (BuildContext, Set<LessonTrigger>)>{};
 
-  /// Events whose screen had already had its pop-up or was closed. The next screen that is
-  /// opened offers one if it has none of its own.
+  /// Events whose screen had already had its pop-up or was closed. The next
+  /// screen that is opened offers one if it has none of its own.
   final _missed = <LessonTrigger>{};
 
   /// Lessons offered since the app started, whether or not that was stored, and

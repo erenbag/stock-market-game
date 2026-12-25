@@ -248,6 +248,10 @@ Haber modeli, `engine/market_engine/news_v2.py` > `LIVE_SCHEDULE` satırındaki 
 - **"Re-run" kullanma.** GitHub o çalışmanın eski commit'ini çalıştırır; geçişten sonrası eski modelle üretilir. Her zaman `gh workflow run publish.yml --ref main`.
 - **Dondurulan girdiler.** Yayındaki bir modelin sabitleri, şablonlarının kimliği, yönü, sayısı ve sırası, söylentinin doğruluk oranı, bilanço takvimi ve sürpriz formülü, şirketler, `vol_class` ve sektör üyeliği değişmez (`text_tr` değişebilir). Ayar değişikliği yeni model sürümü ve yeni geçiş satırıdır; eski sürüm ve satırı kodda kalır.
 
+**Geçişten sonra**
+
+- `haber` ve `tuzak-soylenti` derslerini taşıyan uygulama sürümü oyunculara en erken geçiş anından **7 gün sonra** verilir. Eski modelin söylentileri 7 gün listede kalır ve sonuçları hiç gelmez; ders ise sonucun en geç bir günde geldiğini söyler. Geçiş ileri alınırsa bu tarih de kayar.
+
 **Geri dönüş**
 
 - Geçişten önce: satırı ileri al ya da sil (PR). Yayımlanmış veri değişmemiştir.
