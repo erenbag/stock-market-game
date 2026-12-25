@@ -151,7 +151,7 @@ class NewsModel:
 MODELS: dict[int, NewsModel] = {2: NewsModel(2)}
 # (version, from_ms), ascending; from_ms is the start of a 6-hour window. A new row must lie at
 # least 48 hours after the merge: docs/runbook.md, RUNBOOK_SWITCH.
-LIVE_SCHEDULE: tuple[tuple[int, int], ...] = ()
+LIVE_SCHEDULE: tuple[tuple[int, int], ...] = ((2, 1_798_416_000_000),)  # 2026-12-28T00:00Z
 RUNBOOK_SWITCH = "Model geçişi ve geri dönüş"
 _WINDOW_MS = 6 * HOUR_MS  # publish.WINDOW_MS; publish imports this module
 

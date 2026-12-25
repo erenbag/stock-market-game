@@ -265,7 +265,7 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinl
 
 ## Faz 6: Haber ve eğitim
 
-**Önce 6a (motor):** yeni haber modeli ([plan](superpowers/plans/2026-12-23-faz-6a-haber-modeli.md), [ADR-0012](adr/0012-news-effect-at-once.md)). İlk PR modeli uykuda getirir (`LIVE_SCHEDULE` boş), ikincisi geçiş anını yazar.
+**Önce 6a (motor):** yeni haber modeli ([plan](superpowers/plans/2026-12-23-faz-6a-haber-modeli.md), [ADR-0012](adr/0012-news-effect-at-once.md)). İlk PR (#87) modeli uykuda getirdi, ikincisi geçiş anını yazdı: 2026-12-28 00.00 UTC (Türkiye 03.00).
 
 **Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
 **Test yaklaşımı:** seviye kuralları için saf birim testleri (`LevelRules.evaluate(portfolioHistory) -> Level`), ders içeriği için içerik doğrulama testi (her dersin anlatım/örnek/mini görevi var, "Unutma: gerçek hayatta" notu gereken derslerde var), widget testleri.
