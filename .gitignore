@@ -42,6 +42,7 @@ app/ios/Pods/
 *.jks
 *.keystore
 *key.properties
+upload*.properties
 *.p12
 *.pfx
 

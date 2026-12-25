@@ -1,8 +1,12 @@
+import base64
+import gzip
+import json
 import shutil
 import struct
 import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -13,6 +17,7 @@ import check_release
 
 ANDROID = "http://schemas.android.com/apk/res/android"
 MANIFEST = "base/manifest/AndroidManifest.xml"
+CONFIG = "BundleConfig.pb"
 ARM = "base/lib/arm64-v8a/libsqlite3.so"
 KEY_PASSWORD = "only-for-this-test"
 
@@ -85,10 +90,20 @@ def elf(*alignments, bits=64):
     return head + b"".join(struct.pack("<IIQQQQQQ", k, 5, 0, 0, 0, 0, 0, a) for k, a in headers)
 
 
+def bundle_config(*uncompressed):
+    """optimizations.uncompress_native_libraries of bundletool's config.proto."""
+    return field(2, field(2, b"".join(uncompressed)))
+
+
+ENABLED = field(1, 1)
+PAGES_4K, PAGES_16K = field(2, 1), field(2, 2)
+
+
 def write_bundle(path, changes=None):
     """Write a clean bundle; `changes` adds or replaces entries, None removes one."""
     entries = {
         MANIFEST: manifest(),
+        CONFIG: bundle_config(ENABLED, PAGES_16K),
         ARM: elf(2**14, 2**14),
         "base/lib/x86_64/libsqlite3.so": elf(2**16),
         "base/assets/flutter_assets/config.txt": b"hello",
@@ -256,6 +271,82 @@ def test_the_engine_may_name_key_formats(run, library, text, expected):
     assert code == expected
 
 
+def jwt(role):
+    def part(value):
+        return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=")
+
+    # the key that Supabase made until 2026; the signature is not a real one
+    payload = {"iss": "supabase", "ref": "abcdefghijklmnopqrst", "role": role, "iat": 1}
+    return part({"alg": "HS256", "typ": "JWT"}) + b"." + part(payload) + b".c2lnbmF0dXJl"
+
+
+def test_legacy_service_key(run):
+    # the word itself is not there: the key is base64
+    assert b"service_role" not in jwt("service_role")
+    entry = "base/lib/arm64-v8a/libapp.so"
+    problem = only_problem(run({entry: elf(2**14) + jwt("service_role")}))
+    assert "service_role" in problem and entry in problem
+
+
+# hand-made: base64 of xservice_rolex behind 0, 1 and 2 more letters
+@pytest.mark.parametrize(
+    "text", [b"eHNlcnZpY2Vfcm9sZXg=", b"eHhzZXJ2aWNlX3JvbGV4", b"eHh4c2VydmljZV9yb2xleA=="]
+)
+def test_service_role_in_base64_at_every_position(run, text):
+    assert "service_role" in only_problem(run({"base/dex/classes.dex": text}))
+
+
+def test_the_anon_key_is_no_secret(run):
+    code, _, _ = run({"base/lib/arm64-v8a/libapp.so": elf(2**14) + jwt("anon")})
+    assert code == 0
+
+
+@pytest.mark.parametrize("text", ["ş sb_secret_abc", "ş " + jwt("service_role").decode()])
+def test_secret_in_a_two_byte_dart_string(run, text):
+    entry = "base/lib/arm64-v8a/libapp.so"
+    changes = {entry: elf(2**14) + b"\x01" + text.encode("utf-16-le")}
+    assert entry in only_problem(run(changes))
+
+
+def test_secret_in_a_compressed_asset(run):
+    entry = "base/assets/flutter_assets/NOTICES.Z"
+    assert entry in only_problem(run({entry: gzip.compress(b"key: sb_secret_abc")}))
+
+
+def test_an_asset_that_only_looks_compressed(run):
+    code, _, _ = run({"base/assets/flutter_assets/a.bin": b"\x1f\x8bno gzip data"})
+    assert code == 0
+
+
+def test_a_second_module_is_refused(run):
+    extra = {"extra/manifest/AndroidManifest.xml": manifest(("android.permission.CAMERA",))}
+    assert "extra" in only_problem(run(extra))
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        (bundle_config(ENABLED, PAGES_16K), 0),
+        (bundle_config(ENABLED, PAGES_4K), 1),
+        (bundle_config(ENABLED), 1),
+        (bundle_config(), 0),  # libraries are compressed and unpacked at install
+        (b"", 1),  # says nothing: bundletool then takes 4 KB
+        (field(2, b""), 1),
+    ],
+)
+def test_alignment_of_the_libraries_inside_the_apk(run, config, expected):
+    code, _, err = run({CONFIG: config})
+    assert code == expected
+    assert ("BundleConfig.pb" in err) == bool(expected)
+
+
+@pytest.mark.parametrize("config", [None, b"\xff\xff"])
+def test_no_readable_bundle_config(run, config):
+    code, _, err = run({CONFIG: config})
+    assert code == 2
+    assert "BundleConfig.pb" in err
+
+
 def test_all_problems_are_listed(run):
     changes = {MANIFEST: manifest(target=35, minimum=23), ARM: elf(2**12)}
     code, _, err = run(changes)
@@ -285,6 +376,43 @@ def test_no_readable_manifest(run, data):
     assert "AndroidManifest.xml" in err
 
 
+def test_damaged_entry(tmp_path, pubspec, capsys):
+    path = tmp_path / "app.aab"
+    write_bundle(path)
+    with zipfile.ZipFile(path) as bundle:
+        info = bundle.getinfo(ARM)
+    data = bytearray(path.read_bytes())
+    start = info.header_offset + 30 + len(ARM)
+    data[start] = 0xFF  # no such deflate block type
+    path.write_bytes(data)
+    with zipfile.ZipFile(path) as bundle, pytest.raises(zlib.error):
+        bundle.read(ARM)
+    assert check_release.main([str(path), "--pubspec", str(pubspec)]) == 2
+    assert "bozuk" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ('version: "0.3.0+3"', 0),
+        ("version: '0.3.0+3'  # note", 0),
+        ("version: 0.3.0+3 # note", 0),
+        ("version: 0.3.0", 1),
+    ],
+)
+def test_pubspec_forms(run, pubspec, line, expected):
+    pubspec.write_text(f"name: stockgame\n{line}\n", encoding="utf-8")
+    code, _, err = run()
+    assert code == expected
+    # Flutter writes version code 1 when there is no build number
+    assert ("0.3.0+1" in err) == bool(expected)
+
+
+def test_pubspec_without_a_build_number(run, pubspec):
+    pubspec.write_text("version: 0.3.0\n", encoding="utf-8")
+    assert run({MANIFEST: manifest(code=1)})[0] == 0
+
+
 def test_pubspec_without_a_version(run, pubspec):
     pubspec.write_text("name: stockgame\n", encoding="utf-8")
     code, _, err = run()
@@ -311,14 +439,18 @@ def tool(name):
 @pytest.fixture(scope="module")
 def keystore(tmp_path_factory):
     path = tmp_path_factory.mktemp("keys") / "throwaway.p12"
-    for alias, owner in (
-        ("upload", "CN=Test Upload"),
-        ("debug", "C=US, O=Android, CN=Android Debug"),
+    for alias, owner, start in (
+        ("upload", "CN=Test Upload", "-1d"),
+        ("second", "CN=Second Upload", "-1d"),
+        ("debug", "C=US, O=Android, CN=Android Debug", "-1d"),
+        ("expired", "CN=Old Upload", "-40d"),
+        ("future", "CN=New Upload", "+5d"),
     ):
         subprocess.run(
             [tool("keytool"), "-genkeypair", "-keystore", str(path), "-storetype", "PKCS12",
              "-storepass", KEY_PASSWORD, "-alias", alias, "-dname", owner,
-             "-keyalg", "RSA", "-keysize", "2048", "-validity", "30"],
+             "-keyalg", "RSA", "-keysize", "2048", "-validity", "30",
+             "-startdate", start],
             check=True, capture_output=True,
         )
     yield path
@@ -363,8 +495,20 @@ def test_signed_with_the_debug_key(check_signed):
     assert "Android Debug" in problem and "STOCKGAME_KEY_PROPERTIES" in problem
 
 
+def test_two_signers(check_signed):
+    problem = only_problem(check_signed("upload", "second"))
+    assert "CN=Test Upload" in problem and "CN=Second Upload" in problem
+
+
 def test_the_debug_key_is_found_behind_another_signature(check_signed):
-    assert "Android Debug" in check_signed("upload", "debug")[2]
+    _, _, err = check_signed("upload", "debug")
+    assert len(problems(err)) == 2
+    assert "CN=Test Upload" in err and "CN=Android Debug" in err
+
+
+@pytest.mark.parametrize("alias", ["expired", "future"])
+def test_certificate_out_of_its_dates(check_signed, alias):
+    assert "suresi" in only_problem(check_signed(alias))
 
 
 def test_changed_after_signing(check_signed):

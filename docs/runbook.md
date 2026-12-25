@@ -283,6 +283,6 @@ Belirti: uygulama açılmıyor, çöküyor, para yanlış ya da ilerleme kaybolu
 1. **Önce ayır.** "Veri güncel değil" bandı ya da eski fiyat varsa ve `check` yeşil değilse sorun yayın hattındadır: 3. `check` yeşilse sorun uygulamadadır.
 2. **Durdur** (kullanıcı, Play Console): Releases > Manage rollout > Halt rollout. İlk sürüm durdurulamaz; o durumda ne yapılacağı [yayin.md](yayin.md) 9'daki tablodadır.
 3. **Düzelt:** Play kimseyi eski sürüme döndürmez. Düzeltme daha yüksek `versionCode` ile çıkar. Defter şeması geri gidemez (`LedgerTooNew`).
-4. **Doğrula:** düzeltilmiş sürümde aynı hata listede yeniden görünmez; dağıtım %10'dan başlar ve yayin.md 8'deki şartlarla ilerler.
+4. **Doğrula:** düzeltilmiş sürümde aynı hata listede yeniden görünmez; dağıtım %10'dan başlar ve yayin.md 8'deki şartlarla ilerler. Bozuk olan ilk sürümse ya da oyuncular oynayamıyorsa düzeltme doğrudan %100 çıkar (yayin.md 9).
 
 Piyasa yayınını uygulama hatası için durdurma: kurulu bütün sürümler aynı dosyaları okur.

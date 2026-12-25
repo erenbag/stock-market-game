@@ -69,7 +69,7 @@ Gizli bilgi taraması ve push koruması GitHub'da açıktır; dokümanlardaki ö
 
 ## Yükleme anahtarı
 
-Yayın derlemesi (`bundleRelease`, `assembleRelease`) yalnız yükleme anahtarıyla çalışır; anahtar yoksa durur (`app/android/app/build.gradle.kts`). `STOCKGAME_KEY_PROPERTIES` ortam değişkeni, depo dışındaki bir dosyanın tam yoludur:
+Yayın derlemesi (`bundleRelease`, `assembleRelease`) yalnız yükleme anahtarıyla çalışır; anahtar yoksa durur (`app/android/app/build.gradle.kts`). `STOCKGAME_KEY_PROPERTIES` ortam değişkeni, depo dışındaki bir dosyanın tam yoludur. Dosyanın adı `upload.properties` olsun; bu ad ve `.jks` git'e girmez:
 
 ```properties
 storeFile=C:/anahtarlar/upload.jks
@@ -79,7 +79,7 @@ keyPassword=...
 ```
 
 - Yolda `\` yerine `/` yazılır. Paroladaki her `\` iki kez yazılır. Göreli `storeFile`, bu dosyanın klasörüne göredir.
-- Bu dosya ya da anahtar deponun içindeyse derleme durur. Debug derlemesi anahtar istemez.
+- Bu dosya ya da anahtar deponun içindeyse (ana klasör ya da herhangi bir worktree) derleme durur. Debug derlemesi anahtar istemez.
 - Yalnız ölçüm için `-PdebugSigning=true` debug anahtarıyla imzalar ([`test-stratejisi.md`](test-stratejisi.md) > Ölçüm derlemesi). O paket yüklenmez; denetim onu reddeder.
 
 Her yüklemeden önce, depo kökünden:
@@ -88,10 +88,12 @@ Her yüklemeden önce, depo kökünden:
 engine/.venv/Scripts/python scripts/check_release.py app/build/app/outputs/bundle/release/app-release.aab
 ```
 
-- Denetlenenler: imza (paket imzadan sonra değişmemiş, Android Debug değil), izinler (yalnız beklenenler, reklam kimliği yok), `debuggable`, hedef API 36 ve en eski 24, `pubspec.yaml` sürümü, 64 bit `.so` dosyalarının 16 KB hizası, gizli bilgi izleri.
+- Denetlenenler: imza (tek anahtar, süresi geçerli, Android Debug değil, paket sonradan değişmemiş), modül (yalnız `base`), izinler (yalnız beklenenler, reklam kimliği yok), `debuggable`, hedef API 36 ve en eski 24, `pubspec.yaml` sürümü, 64 bit `.so` dosyalarının ve APK içindeki yerlerinin (`BundleConfig.pb`) 16 KB hizası, gizli bilgi izleri.
 - Çıkış kodları: 0 yüklenebilir; 1 yükleme, nedenler listelenir; 2 denetim yapılamadı.
 - Çıkış 0'da yazılan SHA-256, Play Console'daki yükleme sertifikasınınkiyle aynı olmalıdır.
-- Gizli bilgi araması bir güvenlik ağıdır: yalnız `sb_secret_`, `service_role`, `MARKET_SEED` ve `PRIVATE KEY` yazılarını bulur. `libflutter.so` içindeki `PRIVATE KEY` sayılmaz: TLS kodunun etiketidir.
+- Gizli bilgi araması bir güvenlik ağıdır; `sb_secret_`, `service_role`, `MARKET_SEED` ve `PRIVATE KEY` yazılarını arar. Düz metinde, base64 içinde (eski Supabase anahtarı bir JWT'dir), UTF-16 metinde ve gzip dosyasında (`NOTICES.Z`) bulur.
+  - Göremedikleri: bu yazıları taşımayan bir değer (ör. tohumun kendisi), parçalara bölünmüş ya da şifrelenmiş metin, gzip dışında bir sıkıştırma (ör. zip, PNG içi).
+  - `libflutter.so` içindeki `PRIVATE KEY` sayılmaz: TLS kodunun etiketidir.
 
 ## Depo sertleştirme
 

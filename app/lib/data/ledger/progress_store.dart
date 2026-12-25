@@ -25,6 +25,8 @@ class ProgressState {
     required this.newsSeenMs,
     required Map<String, int> companyNewsSeenMs,
     required this.levelShown,
+    this.awaySinceMs,
+    this.awayTotalKurus,
   })  : lessonsDone = Map.unmodifiable(lessonsDone),
         popupsSeen = Set.unmodifiable(popupsSeen),
         companyNewsSeenMs = Map.unmodifiable(companyNewsSeenMs);
@@ -56,6 +58,13 @@ class ProgressState {
   /// The highest level whose window was shown; 1 if there was none.
   final int levelShown;
 
+  /// The market cursor when the player left the app, or up to which the player
+  /// has seen what happened; null before the first time.
+  final int? awaySinceMs;
+
+  /// The total value at [awaySinceMs]; null if it was unknown.
+  final int? awayTotalKurus;
+
   /// News up to this time are not unread, in the news tab or in the list of
   /// [companyId]. For a new player that is a day before the opening.
   int newsSeenUntilMs({String? companyId}) =>
@@ -74,6 +83,8 @@ class ProgressState {
         newsSeenMs: newsSeenMs,
         companyNewsSeenMs: companyNewsSeenMs,
         levelShown: levelShown,
+        awaySinceMs: awaySinceMs,
+        awayTotalKurus: awayTotalKurus,
       );
 }
 
@@ -89,6 +100,8 @@ class ProgressStore {
   static const _newsSeen = 'news_seen_ms';
   static const _companyNewsSeen = 'news_seen_ms:';
   static const _levelShown = 'level_shown';
+  static const _awaySince = 'away_since_ms';
+  static const _awayTotal = 'away_total_kurus';
 
   final LedgerDatabase _db;
   final LedgerRows _rows;
@@ -149,6 +162,16 @@ class ProgressStore {
   Future<void> markLevelShown(int level) =>
       _db.transaction(() => _rows.raiseSetting(_levelShown, level));
 
+  /// The player knows everything up to [sinceMs], a time of the cursor, when
+  /// the total value was [totalKurus]. Does nothing if a later time is stored.
+  Future<void> markAway(int sinceMs, int? totalKurus) =>
+      _db.transaction(() async {
+        final storedMs = (await _rows.readIntSettings())[_awaySince];
+        if (storedMs != null && storedMs > sinceMs) return;
+        await _rows.writeSetting(_awaySince, sinceMs);
+        await _rows.writeSetting(_awayTotal, totalKurus);
+      });
+
   /// The row could never be removed again. The id stays out of the error,
   /// which goes to the device log.
   static void _checkLesson(String id) {
@@ -173,6 +196,8 @@ class ProgressStore {
             key.substring(_companyNewsSeen.length): value,
       },
       levelShown: settings[_levelShown] ?? 1,
+      awaySinceMs: settings[_awaySince],
+      awayTotalKurus: settings[_awayTotal],
     );
   }
 

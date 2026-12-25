@@ -8,6 +8,8 @@ library;
 import 'package:drift/drift.dart';
 
 import '../../domain/account.dart';
+import '../../domain/catch_up_result.dart';
+import '../../domain/market_events.dart';
 import '../../domain/movement.dart';
 import '../../domain/trade_math.dart';
 import 'ledger_database.dart';
@@ -72,6 +74,72 @@ class LedgerRows {
       ..where((l) => l.kind.equals('dividend'))
       ..limit(1);
     return (await query.get()).isNotEmpty;
+  }
+
+  /// What the market did after [afterMs] up to [untilMs], in the order in which
+  /// it was applied. Without the dividends that paid nothing and the orders that
+  /// the player cancelled.
+  Future<List<AppliedEvent>> readEvents(
+      {required int afterMs, required int untilMs}) async {
+    Expression<bool> within(Expression<int> timeMs) =>
+        timeMs.isBiggerThanValue(afterMs) &
+        timeMs.isSmallerOrEqualValue(untilMs);
+
+    final dividends = _db.select(_db.dividendPayouts)
+      ..where((d) => d.status.equals('paid') & within(d.exMs));
+    final fundOrders = _db.select(_db.fundOrders).join([
+      leftOuterJoin(
+          _db.trades, _db.trades.fundOrderId.equalsExp(_db.fundOrders.id)),
+    ])
+      ..where(_db.fundOrders.status.isIn(
+              [FundOrderStatus.filled.dbName, FundOrderStatus.voided.dbName]) &
+          within(_db.fundOrders.closedMs));
+    final stops = _db.select(_db.stopOrders).join([
+      leftOuterJoin(
+          _db.trades, _db.trades.stopOrderId.equalsExp(_db.stopOrders.id)),
+    ])
+      ..where(_db.stopOrders.status.isIn([
+            StopOrderStatus.triggered.dbName,
+            StopOrderStatus.voided.dbName
+          ]) &
+          within(_db.stopOrders.closedMs));
+
+    final events = <(EventKey, AppliedEvent)>[
+      for (final row in await dividends.get())
+        (
+          EventKey(row.exMs, MarketEventKind.dividend,
+              companyId: row.companyId),
+          DividendApplied(row.exMs,
+              companyId: row.companyId,
+              qtyHeld: row.qtyHeld,
+              amountPerShareKurus: row.amountPerShareKurus,
+              amountKurus: row.amountKurus),
+        ),
+    ];
+    for (final row in await fundOrders.get()) {
+      final order = _fundOrder(row.readTable(_db.fundOrders));
+      final trade = row.readTableOrNull(_db.trades);
+      final timeMs = order.closedMs!;
+      events.add((
+        EventKey(timeMs, MarketEventKind.fundFill, orderId: order.id),
+        trade == null
+            ? FundOrderVoided(timeMs, order: order)
+            : FundOrderFilled(timeMs, order: order, trade: _tradeRecord(trade)),
+      ));
+    }
+    for (final row in await stops.get()) {
+      final order = _stopOrder(row.readTable(_db.stopOrders));
+      final trade = row.readTableOrNull(_db.trades);
+      final timeMs = order.closedMs!;
+      events.add((
+        EventKey(timeMs, MarketEventKind.stop, orderId: order.id),
+        trade == null
+            ? StopVoided(timeMs, order: order)
+            : StopSold(timeMs, order: order, trade: _tradeRecord(trade)),
+      ));
+    }
+    events.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final (_, event) in events) event];
   }
 
   Future<int> readCursor() async =>
@@ -356,6 +424,16 @@ class LedgerRows {
         variables: [Variable.withString(key), Variable.withString('$value')],
         updates: {_db.settings},
       );
+
+  /// Stores [value] whatever was there; null removes the setting.
+  Future<void> writeSetting(String key, int? value) async {
+    if (value == null) {
+      await (_db.delete(_db.settings)..where((s) => s.key.equals(key))).go();
+    } else {
+      await _db.into(_db.settings).insertOnConflictUpdate(
+          SettingsCompanion.insert(key: key, value: '$value'));
+    }
+  }
 }
 
 TradeSide _side(String dbName) =>

@@ -9,6 +9,7 @@ listed), 2 the check could not be done. Needs only the standard library, plus
 """
 
 import argparse
+import base64
 import os
 import re
 import shutil
@@ -16,11 +17,13 @@ import struct
 import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 MANIFEST = "base/manifest/AndroidManifest.xml"
+CONFIG = "BundleConfig.pb"
 PERMISSIONS = {
     "android.permission.INTERNET",
     # androidx.core adds it to every app; only the app itself can hold it
@@ -30,7 +33,7 @@ AD_ID = "com.google.android.gms.permission.AD_ID"
 TARGET_SDK = "36"
 MIN_SDK = "24"
 PAGE = 16 * 1024
-SECRETS = (b"sb_secret_", b"service_role", b"MARKET_SEED", b"PRIVATE KEY")
+SECRETS = ("sb_secret_", "service_role", "MARKET_SEED", "PRIVATE KEY")
 # The TLS code inside the Flutter engine contains the PEM labels, not a key.
 ENGINE = re.compile(r".*/libflutter\.so(\.sym)?")
 
@@ -111,6 +114,15 @@ def read_manifest(bundle):
     )
 
 
+def module_problems(bundle):
+    for name in bundle.namelist():
+        if name.endswith("/manifest/AndroidManifest.xml") and name != MANIFEST:
+            yield (
+                f"beklenmeyen modul: {name}. Yalniz `base` denetlenir; "
+                "modul gercekten gerekliyse once bu betigi genislet."
+            )
+
+
 def manifest_problems(manifest, version):
     def values(tag, name):
         return [attributes[name] for t, attributes in manifest if t == tag and name in attributes]
@@ -143,13 +155,18 @@ def manifest_problems(manifest, version):
 
 
 def pubspec_version(path):
+    """Return the version as Flutter writes it into the bundle: name+code."""
     try:
-        found = re.search(r"^version:\s*(\S+)", path.read_text(encoding="utf-8"), re.MULTILINE)
+        found = re.search(
+            r"""^version:\s*(["']?)([^\s"'#+]+)(?:\+([^\s"'#]+))?\1\s*(?:#.*)?$""",
+            path.read_text(encoding="utf-8"), re.MULTILINE,
+        )
     except OSError:
         found = None
     if not found:
-        raise CheckError(f"{path} icinde `version:` satiri okunamadi.")
-    return found.group(1)
+        raise CheckError(f"{path} icinde `version: 1.2.3+4` bicimli bir satir okunamadi.")
+    digits = re.sub(r"\D", "", found[3] or "")
+    return f"{found[2]}+{max(int(digits or 1), 1)}"
 
 
 # --- native libraries -------------------------------------------------------
@@ -191,18 +208,62 @@ def library_problems(bundle):
             )
 
 
+def packing_problems(bundle):
+    """Check the alignment that Play gives to the libraries inside the APKs."""
+    try:
+        config = fields(bundle.read(CONFIG))
+        optimizations = [v for number, v in config if number == 2]
+        libraries = [v for o in optimizations for number, v in fields(o) if number == 2]
+        settings = dict(pair for library in libraries for pair in fields(library))
+    except (KeyError, IndexError, ValueError, TypeError):
+        raise CheckError(f"{CONFIG} yok ya da okunamadi. Paketi yeniden derle.") from None
+    # UncompressNativeLibraries: 1 enabled, 2 alignment (0 not set, 1 4 KB, 2 16 KB, 3 64 KB)
+    # Without the message bundletool stores the libraries uncompressed at 4 KB
+    if not libraries or (settings.get(1) and settings.get(2, 0) < 2):
+        yield (
+            f"{CONFIG}: .so dosyalari APK icinde 16 KB'ye hizalanmayacak. "
+            "Android Gradle Plugin'i guncelle (8.5.1 ya da yenisi)."
+        )
+
+
 # --- secrets ----------------------------------------------------------------
 
 
+def written_forms(secret):
+    """The ways a text can stand in a file: plain, inside base64, and both as UTF-16."""
+    text = secret.encode()
+    forms = [text]
+    # A legacy Supabase key is a JWT: base64 of {"role":"service_role",...}. The text gives
+    # other letters at each of the 3 positions; the outer ones also depend on its neighbours.
+    for before in range(3):
+        encoded = base64.urlsafe_b64encode(b"\0" * before + text)
+        first = -(-before * 8 // 6)
+        last = (before + len(text)) * 8 // 6
+        forms.append(encoded[first:last])
+    # Dart stores a text with a letter such as U+015F in two bytes per letter
+    return forms + [form.decode().encode("utf-16-le") for form in forms]
+
+
+def unpacked(data):
+    """Return the text of a gzip file such as Flutter's NOTICES.Z, other data as it is."""
+    if data.startswith(b"\x1f\x8b"):
+        try:
+            return zlib.decompress(data, wbits=31)
+        except zlib.error:
+            pass
+    return data
+
+
 def secret_problems(bundle):
+    forms = {secret: written_forms(secret) for secret in SECRETS}
     for name in bundle.namelist():
-        data = bundle.read(name)
+        data = unpacked(bundle.read(name))
         for secret in SECRETS:
-            if secret == b"PRIVATE KEY" and ENGINE.fullmatch(name):
+            if secret == "PRIVATE KEY" and ENGINE.fullmatch(name):
                 continue
-            if secret in data:
+            if any(form in data for form in forms[secret]):
                 yield (
-                    f"gizli bilgi izi: {name} icinde `{secret.decode()}` geciyor. "
+                    f"gizli bilgi izi: {name} icinde `{secret}` geciyor. "
                     "Kaynagini bul ve sil; gercek bir anahtarsa hemen iptal edip yenile."
                 )
 
@@ -249,17 +310,34 @@ def check_signature(path):
         problems.append(
             "imza paketle uyusmuyor: dosya imzalandiktan sonra degismis. Paketi yeniden derle."
         )
+    # "will expire within six months" is only a warning
+    if re.search(r"signer certificate (has expired|is not yet valid)", verified.stdout):
+        problems.append(
+            "imza sertifikasinin suresi gecmis ya da henuz baslamamis. Bilgisayarin saati "
+            "dogruysa yeni bir yukleme anahtari gerekir (Play Console'dan sifirlama istenir)."
+        )
     printed = run_tool("keytool", "-printcert", "-jarfile", str(path)).stdout
-    owners = re.findall(r"^Owner: (.+)$", printed, re.MULTILINE)
-    fingerprints = re.findall(r"^\s*SHA256: (\S+)$", printed, re.MULTILINE)
-    if any("CN=Android Debug" in owner for owner in owners):
+    signers = []
+    for block in re.split(r"^Signer #\d+:", printed, flags=re.MULTILINE)[1:]:
+        # the first certificate of a signer is its own, the others belong to its issuers
+        owner = re.search(r"^Owner: (.+)$", block, re.MULTILINE)
+        fingerprint = re.search(r"^\s*SHA256: (\S+)$", block, re.MULTILINE)
+        if owner and fingerprint:
+            signers.append((owner[1], fingerprint[1]))
+    if len(signers) > 1:
+        listed = "; ".join(f"{owner} ({fingerprint})" for owner, fingerprint in signers)
+        problems.append(
+            f"paketi {len(signers)} anahtar imzalamis: {listed}. "
+            "Paketi yalniz yukleme anahtariyla yeniden derle."
+        )
+    if any("CN=Android Debug" in owner for owner, _ in signers):
         problems.append(
             "paket hata ayiklama anahtariyla imzali (Android Debug). STOCKGAME_KEY_PROPERTIES'i "
             "ayarla ve debugSigning vermeden yeniden derle."
         )
-    if not problems and not (owners and fingerprints):
+    if not problems and not signers:
         raise CheckError("imza sertifikasi okunamadi (keytool -printcert -jarfile).")
-    return problems, (owners or [None])[0], (fingerprints or [None])[0]
+    return problems, *(signers[0] if signers else (None, None))
 
 
 def main(argv=None):
@@ -276,10 +354,13 @@ def main(argv=None):
             with zipfile.ZipFile(path) as bundle:
                 problems = [
                     *manifest_problems(read_manifest(bundle), version),
+                    *module_problems(bundle),
                     *library_problems(bundle),
+                    *packing_problems(bundle),
                     *secret_problems(bundle),
                 ]
-        except zipfile.BadZipFile:
+        # RuntimeError: an encrypted entry or an unknown compression method
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError):
             raise CheckError(f"{path} bozuk ya da .aab degil. Paketi yeniden derle.") from None
         signature, owner, fingerprint = check_signature(path)
     except CheckError as error:

@@ -13,8 +13,8 @@ Play kuralları 2026-12-25'te bakıldı ([Kaynaklar](#kaynaklar)). Bu tarihten �
 | Adım | En erken | Önce tamam olmalı |
 | --- | --- | --- |
 | Play hesabı, anahtar, formlar | Şimdi | - |
-| İç test, **yalnız senin telefonunda** | Şimdi | Bölüm 2-6 |
-| Kapalı test | **4 Ocak 2027, 03.00** (Türkiye) | İç test listesi (6), formlar (5), gizlilik sayfası |
+| İç test, **yalnız senin telefonunda** | Şimdi | Bölüm 2-4 |
+| Kapalı test | **4 Ocak 2027, 03.00** (Türkiye) | Bölüm 7'deki kapalı test kapısı |
 | Üretim başvurusu | 18 Ocak 2027 | En az 12 testçi, 14 gün kesintisiz |
 | Mağaza | Google onayından sonra, 25 Ocak civarı | Mağaza kapısı (8) |
 
@@ -32,7 +32,8 @@ Play kuralları 2026-12-25'te bakıldı ([Kaynaklar](#kaynaklar)). Bu tarihten �
 - [ ] Gizlilik metnini oku (`web/gizlilik.html`), onayla ve bir uzmana sor. Bu metin hukuki görüş değildir. Sonra ajana e-posta adresini ve metnin geçerlilik tarihini söyle; adres web sayfasında ve uygulamada herkese görünür.
 
 **Ajan:** ikisini `config/game.json` > `privacy_contact` ve `privacy_date` (`2027-01-04` biçimi) alanlarına yazar, `scripts/sync_config.py` çalıştırır, PR açar. Alanlar boşken web sayfası yayımlanmaz, uygulamada o satırlarda "Yayından önce doldurulacak" yazar. PR birleştikten sonraki ilk `Publish` çalışması sayfayı yayımlar; ajan adresin açıldığını denetler.
-- [ ] **Create app** ile uygulamayı oluştur: dil Türkçe, **Game**, **Free**, paket adı `io.github.erenbag.stockgame`. Paket adı sonradan değişmez. Ücretsiz çıkan uygulama sonradan ücretli yapılamaz.
+- [ ] **Create app** ile uygulamayı oluştur: dil Türkçe, **Game**, **Free**, iletişim e-postası (yukarıdaki adres), paket adı `io.github.erenbag.stockgame`. Paket adı sonradan değişmez. Ücretsiz çıkan uygulama sonradan ücretli yapılamaz.
+- [ ] Aynı ekrandaki üç beyanı oku ve kabul et: Play geliştirici politikaları, ABD ihracat yasaları, Play App Signing şartları. Ajan senin yerine kabul etmez.
 
 ## 3. Yükleme anahtarı
 
@@ -63,19 +64,29 @@ Play kuralları 2026-12-25'te bakıldı ([Kaynaklar](#kaynaklar)). Bu tarihten �
    ```
 
 4. İki yedek al: `upload.jks` dosyasını bir USB belleğe **ve** ikinci bir yere (parola yöneticisinin dosya eki ya da başka bir disk) kopyala. Parola, parola yöneticisinde ve kâğıtta dursun; USB belleğe yazma.
-5. USB'deki kopyayı denetle (`E:` yerine belleğin harfini yaz). İki `Hash` aynı olmalıdır:
+5. **İki yedeği de** denetle. İkinci yedek parola yöneticisindeyse dosyayı oradan geri indir. `E:` yerine belleğin harfini, son yola ikinci yedeğin yerini yaz. Üç `Hash` de aynı olmalıdır:
 
    ```powershell
-   Get-FileHash "$HOME\oyun-anahtari\upload.jks", "E:\upload.jks"
+   Get-FileHash "$HOME\oyun-anahtari\upload.jks", "E:\upload.jks", "$HOME\Downloads\upload.jks"
    ```
 
-- [ ] Anahtar üretildi, iki yedek denetlendi.
+   Denetim için indirdiğin kopyayı sonra sil.
 
-**Anahtar kaybolur ya da çalınırsa** (sen): yenisini üret, sertifikasını dışa aktar ve Play Console > **Play app signing** > **Request upload key reset** ile yükle. Oyuncular etkilenmez. Yeni anahtarı 2. adımdaki komutla, dosya adını `upload2.jks` yaparak üret; `upload.properties` içindeki `storeFile` da `upload2.jks` olur. Sertifikayı dışa aktaran komut:
+- [ ] Anahtar üretildi; iki yedeğin `Hash` değeri de aslıyla aynı.
 
-```powershell
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -exportcert -rfc -alias upload -keystore "$HOME\oyun-anahtari\upload2.jks" -file "$HOME\oyun-anahtari\upload2.pem"
-```
+**Anahtar ya da parola kaybolur veya çalınırsa** (hepsi sen). Oyuncular etkilenmez.
+
+1. Parola yöneticinde **yeni bir parola** üret. Eskisini kullanma; anahtarı alan kişi onu da biliyor olabilir.
+2. 2. adımdaki `keytool` komutunu yeniden çalıştır: dosya adını `upload2.jks` yap, `New-Item` satırını atla, yeni parolayı yaz.
+3. Sertifikayı dışa aktar:
+
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -exportcert -rfc -alias upload -keystore "$HOME\oyun-anahtari\upload2.jks" -file "$HOME\oyun-anahtari\upload2.pem"
+   ```
+
+4. Play app signing sayfasını aç (yolu: 4. bölüm, 6. adım). **Request upload key reset** de, nedeni yaz, `upload2.pem` dosyasını yükle. Anahtar **çalındıysa** bunu hemen yap.
+5. `upload.properties` içinde üç satırı değiştir: `storeFile=upload2.jks` ve **iki parola satırı** (`storePassword`, `keyPassword`).
+6. `upload2.jks` için iki yedeği ve denetimi baştan yap (4. ve 5. adım). Yeni anahtar Play'de geçerli olunca eski yedekleri sil.
 
 ## 4. Paketi derle ve yükle
 
@@ -110,7 +121,7 @@ Her sürümde aynıdır.
 
    İkisi de `0` ise yükle. Biri `1` ya da `2` ise **yükleme**; yazılan nedeni ajana ver. Ayrıntı: [guvenlik.md](guvenlik.md#yükleme-anahtarı).
 5. **Sen:** Play Console'da ilgili testi ya da **Production**'ı aç, **Create new release** de ve `.aab` dosyasını yükle. İlk yüklemede Google'ın ürettiği imza anahtarını (varsayılan) kabul et.
-6. **Sen:** ilk yüklemeden sonra **Play app signing** > **Upload key certificate** altındaki SHA-256'yı 4. adımda yazılanla karşılaştır. Aynı olmalıdır.
+6. **Sen:** ilk yüklemeden sonra Play app signing sayfasını aç: **Protected with Play > Play Store distribution > Go to Play app signing > Play Store protection > Manage Play app signing**. **Upload key certificate** altındaki SHA-256'yı 4. adımda yazılanla karşılaştır. Aynı olmalıdır.
 7. **Ajan** sürüm notunu `CHANGELOG.md`'den yazar (Türkçe, en çok 500 karakter). **Sen** yapıştırır ve gönderirsin.
 
 ## 5. Mağaza metni ve formlar
@@ -163,7 +174,7 @@ Oyundaki sonuçlar gerçek yatırımda ne olacağını göstermez.
 - **Yazılmayan sözler:** "kazan…", "gerçek borsa", "sinyal", gerçek şirket adı, sıralama ("en iyi") ve fiyat sözü ("ücretsiz").
 - **Henüz yazılmayan özellikler:** büyüyen ofis (iki görsel pakete girince), tur ve "Sen yokken" özeti (sürümde olunca). Metin yalnız yüklenen pakette olanı anlatır.
 - **Store settings:** Game, kategori **Simulation**. İletişim: 2. bölümdeki e-posta. Ülke (**Production > Countries / regions**): yalnız Türkiye. Dil: yalnız Türkçe.
-- **Görseller** (simge, 1024×500 tanıtım, en az 4 ekran görüntüsü): ajan hazırlar, sen onaylarsın (#19). Görsel yapay zekâyla yapıldıysa Play'in o görsel için gösterdiği kutuyu işaretle.
+- **Görseller:** ajan hazırlar, sen onaylar ve yüklersin. Kapalı testten önce gerekir (7). Simge 512×512 PNG; tanıtım görseli 1024×500; telefon ekran görüntüsü: Play en az 2 ister, hedefimiz 4 (1080×1920). Görüntüler yüklenen paketteki ekranlardır. Görsel yapay zekâyla yapıldıysa Play'in o görsel için gösterdiği kutuyu işaretle.
 
 ### Form yanıtları
 
@@ -227,12 +238,24 @@ Oyundaki sonuçlar gerçek yatırımda ne olacağını göstermez.
 
 Kişisel hesapta mağaza ancak bundan sonra açılır: başvuru anında en az **12** testçi, son **14 gün** kesintisiz katılmış olmalıdır. Hedef 16 davet. Ayrılıp dönen testçinin günleri baştan sayılır.
 
+**Kapalı test kapısı.** Play, uygulama kurulumu bitmeden (**Complete app setup**) kapalı testi açmaz. Paketi göndermeden önce hepsi işaretli olmalıdır:
+
+- [ ] İç test listesi (6) bitti.
+- [ ] **Ajan hazırlar, sen onaylar ve girersin:** mağaza sayfası (**Store listing**) dolu: ad, kısa ve uzun açıklama, simge, 1024×500 tanıtım görseli, ekran görüntüleri (5). Paketteki simge de aynıdır.
+- [ ] **Sen:** 5. bölümdeki formların hepsi gönderildi; gizlilik sayfası tarayıcıda açılıyor.
+- [ ] **Sen:** Play Console > **Dashboard**'da kurulum adımlarında eksik kalmadı.
+- [ ] 4 Ocak 2027, 03.00 geçti. **Ajan** doğruladı: runbook 15'teki geçiş 28 Aralık'ta oldu.
+
+Kapalı test için **gerekmeyenler:** küçük ve büyük ofis görselleri ile oyunun kesin adı. Geçici ad kullanılabilir. İkisi yalnız mağaza kapısındadır (8).
+
+**Adımlar:**
+
 - [ ] **Sen:** testçileri bul. 18 yaş altı için velisiyle konuş. Adresleri yalnız Play Console'daki listeye yaz; depoya ve sohbete yazma.
-- [ ] **Sen:** testçiler iç test listesinde **olmasın**; iç teste katılan kapalı testi alamaz.
-- [ ] **Sen:** **4 Ocak 2027, 03.00'ten önce gönderme**: inceleme bitince sürüm kendiliğinden açılır. Önce runbook 15'teki geçişin 28 Aralık'ta olduğunu ajana doğrulat.
-- [ ] **Sen:** **Closed testing** ülkesi Türkiye; geri bildirim adresi 2. bölümdeki e-posta. Paketi yükle, bağlantıyı testçilere kendin gönder.
+- [ ] **Sen:** iç teste katılan kapalı testi alamaz. Önce **kendi telefonunu** geçir: iç testten katılım sayfasında ayrıl, adresini iç test listesinden sil, kapalı test listesine ekle ve kapalı testin bağlantısından katıl. Testçileri iç test listesine hiç ekleme.
+- [ ] **Sen:** paketi **4 Ocak 2027, 03.00'ten önce gönderme**: inceleme bitince sürüm kendiliğinden açılır.
+- [ ] **Sen:** **Closed testing** ülkesi Türkiye; geri bildirim adresi 2. bölümdeki e-posta. Paketi yükle, bağlantıyı testçilere kendin gönder. Mesaja şunu ekle: "Uygulama açılmazsa, paran yanlışsa ya da 'Hesap kaydına ulaşılamıyor' yazısını görürsen ekran görüntüsüyle bu adrese yaz. Uygulamayı silme." Play bu hataları bize göstermez.
 - [ ] **Ajan:** 1., 7. ve 14. günde kaydeder: testçi sayısı, çökme, geri bildirim özeti. Ad ve e-posta yazmaz; sayıları sen söylersin.
-- [ ] **Sen ve ajan:** durdurma denemesi. İkinci sürümü %50 ile aç, 9. bölümdeki gibi durdur, sonra sürdür ve %100 yap. Güncellenen telefonda oyun kaydı korunmuş olmalıdır.
+- [ ] **Sen ve ajan:** durdurma denemesi. İkinci sürümü %50 ile aç, 9. bölümdeki gibi durdur, sonra sürdür ve %100 yap. Durduğunu Play Console'da görürsün. Güncelleme %50'de senin telefonuna gelmeyebilir; %100'den sonra **senin telefonunda** (artık kapalı testte) kur: nakit, hisse ve emirler aynı kalmalıdır.
 - [ ] **Sen:** test bitince ve üretim onayı gelince testçi listesini sil.
 
 ## 8. Mağaza ve aşamalı dağıtım
@@ -257,7 +280,7 @@ Kişisel hesapta mağaza ancak bundan sonra açılır: başvuru anında en az **
 | Yeni kritik hata yok (açılmıyor, para yanlış, ilerleme kayboldu) | E-posta, mağaza yorumları, `bug` issue'ları |
 | Çökmesiz kullanım ≥ %99, yani **User-perceived crash rate** ≤ %1 | **Android vitals > Overview**, bu sürüm için |
 | **User-perceived ANR rate** (donma) ≤ %0,47 | Aynı yer |
-| Yeni defter hatası yok ("Hesap kaydına ulaşılamıyor" iletisi) | Yalnız e-posta ve yorumlar; Play bunu **göstermez** |
+| Yeni defter hatası yok ("Hesap kaydına ulaşılamıyor" iletisi) | Yalnız e-posta ve yorumlar; Play bunu **göstermez**. Sürüm notunun sonuna "Bu yazıyı görürsen uygulamayı silme, bize e-posta yaz" cümlesi eklenir |
 
 - Play oturum değil, gün başına etkilenen kullanıcı sayar. Az kullanıcı varken oran hiç görünmez. Boş ekran "sorun yok" demek değildir: **Crashes and ANRs** listesine ve e-postaya bak, basamağı 2 gün daha uzat.
 - Bir şart tutmazsa ilerleme; 9. bölüme geç.
@@ -281,7 +304,10 @@ Play kimsenin telefonunu eski sürüme döndürmez. Sıra: **durdur → düzelt 
    **Managed publishing** kapalı kalsın; açıkken uygulama yayından kaldırılamaz.
 
 2. **Ajan:** hatayı önce testle yeniden üretir, düzeltir, `versionCode`'u artırır, PR açar.
-3. **Sen:** 4. bölümü uygula. Düzeltmeyi %10 ile başlat ve sürüm notunda ne düzeldiğini yaz. Oyuncular oynayamıyorsa daha yüksek yüzdeyle başlayabilirsin.
+3. **Sen:** 4. bölümü uygula. Sürüm notunda ne düzeldiğini yaz. Başlangıç yüzdesi:
+   - Olağan durumda **%10**, sonra 8. bölümdeki basamaklar.
+   - Bozuk olan **ilk sürümse** ya da oyuncular **oynayamıyorsa %100**: sağlam eski sürüm yoktur ya da bekleyen oyuncu oynayamaz.
+   - Testte yüzdeyle uğraşma: **%100**.
 4. **Ajan:** issue'ya belirtiyi, nedeni ve yeni testi yazar.
 
 **Defter kuralı.** Yeni şemayla açılmış bir oyun kaydını eski kod açamaz (`LedgerTooNew`; oyuncu "uygulamayı güncelle" iletisini görür). Bu yüzden:
