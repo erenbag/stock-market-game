@@ -18,6 +18,7 @@ import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/account.dart';
+import 'package:stockgame/domain/away_summary.dart';
 import 'package:stockgame/domain/movement.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
@@ -92,10 +93,11 @@ class _BrokenSnapshot extends MarketSnapshot {
 }
 
 /// Fails the statements that write while [failWith] is set, and holds every
-/// statement while [gate] is.
+/// statement, or those that contain [gateWhere], while [gate] is.
 class _Faults extends QueryInterceptor {
   Object? failWith;
   Completer<void>? gate;
+  String? gateWhere;
 
   /// Reads fail as soon as a trade has written its position.
   bool failReadsAfterTrade = false;
@@ -108,7 +110,9 @@ class _Faults extends QueryInterceptor {
   final statements = <String>[];
 
   Future<T> _run<T>(String statement, Future<T> Function() run) async {
-    await gate?.future;
+    if (gateWhere == null || statement.contains(gateWhere!)) {
+      await gate?.future;
+    }
     statements.add(statement);
     if (failWhere case final part? when statement.contains(part)) {
       throw failWhereWith!;
@@ -307,6 +311,48 @@ class _Rig {
 
   List<String> get events =>
       [for (final e in account.appliedEvents) describeApplied(e)];
+
+  /// The stored time of leaving and the total at it.
+  (int?, int?) get mark {
+    int? setting(String key) => switch (
+            raw.select('SELECT value FROM settings WHERE "key" = ?', [key])) {
+          final rows when rows.isEmpty => null,
+          final rows => int.parse(rows.single['value'] as String),
+        };
+    return (setting('away_since_ms'), setting('away_total_kurus'));
+  }
+
+  /// The market of the last [restart].
+  late MarketController current;
+
+  /// The app is started again on the same ledger, at [at] by the device clock.
+  /// The run before it ends without a pause.
+  Future<AccountController> restart({int? at}) async {
+    if (!_disposed) dispose();
+    await account.idle;
+    await _endRestarted?.call();
+    now = at ?? now;
+    _appState(AppLifecycleState.resumed);
+    final market = current = MarketController(source: source);
+    final next = AccountController(market: market, openLedger: _open);
+    var ended = false;
+    Future<void> end() async {
+      if (ended) return;
+      ended = true;
+      next.dispose();
+      await next.idle;
+      market.dispose();
+    }
+
+    _endRestarted = end;
+    addTearDown(end); // before the teardown of the rig, which counts them
+    next.start();
+    await market.start();
+    await next.idle;
+    return next;
+  }
+
+  Future<void> Function()? _endRestarted;
 }
 
 /// Overwrites the first 100 bytes, the header of the database.
@@ -1143,6 +1189,557 @@ void main() {
       expect(rig.reported.map((e) => '$e'), ['Bad state: bug']);
       expect(await rig.buy(1), isA<OrderDone>());
       rig.reported.clear();
+    });
+  });
+
+  group('away', () {
+    /// C1 at 42.10 from [noon]; it falls to 39.50 at [fallMs] and stays there.
+    MarketSnapshot falling(int fallMs, {int hours = 12}) => _market(
+        hours: hours,
+        c1: {for (var i = fallMs ~/ 10000; i < hours * 360; i++) i: 3950});
+
+    /// 10 shares with a stop at 40.00; the player has left at [noon].
+    Future<_Rig> left(MarketSnapshot market,
+        {List<RefreshResult>? results}) async {
+      final rig = _Rig(market: market, results: results);
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.pause();
+      return rig;
+    }
+
+    List<String> events(AwaySummary? s) =>
+        [for (final e in s!.events) describeApplied(e)];
+
+    test('a sale while away, until the player has seen it', () async {
+      final rig = await left(falling(_hour));
+      expect(rig.mark, (noon, 9999958));
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+
+      final summary = rig.account.awaySummary!;
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 2 * _hour));
+      expect((summary.beforeKurus, summary.afterKurus), (9999958, 9997318));
+      expect(summary.differenceKurus, -2640);
+      expect(events(summary), ['3600 stop 1 triggered: 10 at 3950']);
+      expect(summary.presentation, AwayPresentation.window);
+      expect(summary.newLevel, isNull);
+      expect(rig.account.awayPending, isFalse);
+      expect(rig.mark, (noon, 9999958));
+
+      rig.notified = 0;
+      expect(await rig.account.markAwayShown(), isTrue);
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isFalse);
+      expect(rig.notified, 1);
+      expect(rig.mark, (noon + 2 * _hour, 9997318));
+      expect(await rig.account.markAwayShown(), isFalse);
+    });
+
+    test('it comes again after a restart, but not once it was seen', () async {
+      final rig = await left(falling(_hour));
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary, isNotNull);
+
+      // The app dies: no pause, and nothing of the first run is left.
+      final second = await rig.restart();
+      final summary = second.awaySummary!;
+      expect(second.appliedEvents, isEmpty);
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 2 * _hour));
+      expect((summary.beforeKurus, summary.afterKurus), (9999958, 9997318));
+      expect(events(summary), ['3600 stop 1 triggered: 10 at 3950']);
+      expect(await second.markAwayShown(), isTrue);
+
+      final third = await rig.restart();
+      expect(third.awaySummary, isNull);
+      expect(third.awayPending, isFalse);
+    });
+
+    test('a new player and one who has just updated get none', () async {
+      final rig = _Rig(market: _market(hours: 12));
+      await rig.start();
+      expect(rig.mark, (null, null));
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isFalse);
+      await rig.tickAt(noon + 30000);
+      await rig.pause();
+      expect(rig.mark, (noon + 30000, 10000000));
+    });
+
+    test('8 hours without an event: a window', () async {
+      final rig = _Rig(market: _market(hours: 12));
+      await rig.start();
+      await rig.pause();
+      rig.now = noon + 8 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary!.presentation, AwayPresentation.window);
+      expect(rig.account.awaySummary!.events, isEmpty);
+    });
+
+    test('10 seconds less: nothing, and the next absence counts anew',
+        () async {
+      final rig = _Rig(market: _market(hours: 12));
+      await rig.start();
+      await rig.pause();
+      rig.now = noon + 8 * _hour - 10000;
+      await rig.resume();
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isFalse);
+      await rig.pause();
+      expect(rig.mark, (noon + 8 * _hour - 10000, 10000000));
+    });
+
+    test('the last seconds count although the cursor hardly lags', () async {
+      final rig = await left(falling(10000));
+      rig.now = noon + 50000;
+      await rig.resume();
+      expect(rig.account.awaySummary!.presentation, AwayPresentation.notice);
+      expect(rig.account.awaySummary!.untilMs, noon + 50000);
+
+      final still = _Rig();
+      await still.start();
+      await still.pause();
+      still.now = noon + 50000;
+      await still.resume();
+      expect(still.cursor(), noon + 50000);
+    });
+
+    test('leaving again before it was seen keeps the time of leaving',
+        () async {
+      final rig = await left(falling(_hour));
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      await rig.pause();
+      expect(rig.mark, (noon, 9999958));
+      expect(rig.account.awayPending, isTrue);
+      rig.now = noon + 3 * _hour;
+      await rig.resume();
+      final summary = rig.account.awaySummary!;
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 3 * _hour));
+      expect(summary.events, hasLength(1));
+    });
+
+    test('leaving while the refresh still runs keeps it too', () async {
+      final rig = await left(falling(_hour));
+      rig.now = noon + 2 * _hour;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      expect(rig.account.awayPending, isTrue);
+      expect(rig.account.awaySummary, isNull);
+      await rig.pause();
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.mark, (noon, 9999958));
+
+      rig.source.refreshGate = null;
+      await rig.resume();
+      expect(rig.account.awaySummary!.sinceMs, noon);
+      expect(rig.account.awaySummary!.events, hasLength(1));
+    });
+
+    test('leaving while the events are being applied keeps it too', () async {
+      final rig = await left(falling(_hour));
+      rig.now = noon + 2 * _hour;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      final hold = rig.faults.gate = Completer<void>();
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue(); // the catch-up has begun
+      _appState(AppLifecycleState.paused);
+      rig.faults.gate = null;
+      hold.complete();
+      await rig.account.idle;
+      expect(rig.count('trades'), 2);
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.mark, (noon, 9999958));
+
+      rig.source.refreshGate = null;
+      await rig.resume();
+      expect(events(rig.account.awaySummary),
+          ['3600 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('leaving while the summary is being read: the next one has it all',
+        () async {
+      final rig = await left(_market(hours: 12, c1: {
+        for (var i = 360; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 30 * _minute, 85),
+      ]));
+      rig.now = noon + 45 * _minute;
+      final hold = rig.faults.gate = Completer<void>();
+      rig.faults.gateWhere = 'FROM "dividend_payouts"';
+      _appState(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      expect(rig.cursor(), noon + 45 * _minute);
+      _appState(AppLifecycleState.paused);
+      rig.faults.gate = null;
+      hold.complete();
+      await rig.account.idle;
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.mark, (noon, 9999958));
+
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect(events(rig.account.awaySummary), [
+        '3600 stop 1 triggered: 10 at 3950',
+        '1800 C1 pays 10 x 85 = 850',
+      ]);
+    });
+
+    test('a resume that overtakes the pause: the time counts from the pause',
+        () async {
+      final rig = _Rig(market: _market(hours: 12));
+      await rig.start();
+      final hold = rig.faults.gate = Completer<void>();
+      final order = rig.buy(10);
+      await pumpEventQueue();
+      _appState(AppLifecycleState.paused);
+      rig.now = noon + 9 * _hour;
+      _appState(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      rig.faults.gate = null;
+      hold.complete();
+      await order;
+      await rig.account.idle;
+      expect(rig.account.awaySummary!.sinceMs, noon);
+      expect(rig.account.awaySummary!.untilMs, noon + 9 * _hour);
+    });
+
+    test('a resume that overtakes the pause loses nothing', () async {
+      final rig = _Rig(market: falling(_hour));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      // An order holds the queue from before the pause until the player is back
+      // and the clock has been checked.
+      final hold = rig.faults.gate = Completer<void>();
+      final order = rig.buy(1, id: 'running');
+      await pumpEventQueue();
+      _appState(AppLifecycleState.paused);
+      rig.now = noon + 2 * _hour;
+      _appState(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      rig.faults.gate = null;
+      hold.complete();
+      expect(await order, isA<OrderDone>());
+      await rig.account.idle;
+      expect(rig.cursor(), noon + 2 * _hour);
+      final summary = rig.account.awaySummary!;
+      expect(summary.sinceMs, noon);
+      expect(events(summary), ['3600 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('an event of the last seconds before leaving is still told', () async {
+      // It is applied when the player is already gone.
+      final rig = _Rig(market: falling(30000));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.tickAt(noon + 20000);
+      rig.now = noon + 35000;
+      await rig.pause();
+      expect(rig.events, hasLength(1));
+      expect(rig.mark, (noon, 9999958));
+
+      final next = await rig.restart(at: noon + 2 * _hour);
+      expect(events(next.awaySummary), ['30 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('also if the queue applied it between the pause and its turn',
+        () async {
+      final rig = _Rig(market: falling(30000));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      rig.now = noon + 35000;
+      final hold = rig.faults.gate = Completer<void>();
+      final order = rig.buy(1, id: 'running');
+      await pumpEventQueue();
+      _appState(AppLifecycleState.paused);
+      rig.faults.gate = null;
+      hold.complete();
+      expect(await order, isA<OrderDone>());
+      await rig.account.idle;
+      expect(rig.events, hasLength(1));
+      expect(rig.mark, (noon, 9999958));
+    });
+
+    test('the first time of leaving is stored without the server too',
+        () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      await rig.start();
+      await rig.pause();
+      expect(rig.mark, (noon, 10000000));
+    });
+
+    test('an event seen while playing is not told again', () async {
+      final rig = _Rig(market: falling(30000));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.tickAt(noon + 30000);
+      expect(rig.events, hasLength(1));
+      await rig.pause();
+      expect(rig.mark, (noon + 30000, 9997318));
+      rig.now = noon + 9 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary!.events, isEmpty);
+    });
+
+    test('seen during the refresh of the next return: the rest comes', () async {
+      final rig = await left(_market(hours: 12, c1: {
+        for (var i = 360; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 30 * _minute, 85),
+      ]));
+      rig.now = noon + 45 * _minute;
+      await rig.resume();
+      expect(events(rig.account.awaySummary), ['1800 C1 pays 10 x 85 = 850']);
+
+      // Its window is open while the player leaves and returns.
+      await rig.pause();
+      rig.now = noon + 2 * _hour;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      expect(await rig.account.markAwayShown(), isTrue);
+      expect(rig.mark, (noon + 45 * _minute, 10000808));
+      expect(rig.account.awayPending, isTrue);
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(events(rig.account.awaySummary),
+          ['3600 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('and also when the new summary is made before that is stored',
+        () async {
+      final rig = await left(_market(hours: 12, c1: {
+        for (var i = 360; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 30 * _minute, 85),
+      ]));
+      rig.now = noon + 45 * _minute;
+      await rig.resume();
+      await rig.pause();
+      rig.now = noon + 2 * _hour;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      final hold = rig.faults.gate = Completer<void>();
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue(); // the catch-up has begun
+      final marked = rig.account.markAwayShown();
+      rig.faults.gate = null;
+      hold.complete();
+      expect(await marked, isTrue);
+      await rig.account.idle;
+      expect(events(rig.account.awaySummary),
+          ['3600 stop 1 triggered: 10 at 3950']);
+      expect(rig.mark, (noon + 45 * _minute, 10000808));
+    });
+
+    test('the device clock 30 days ahead: the real time counts', () async {
+      final rig = await left(falling(_hour));
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      final restarted = rig.restart(at: noon + (30 * 24 + 2) * _hour);
+      await pumpEventQueue();
+      expect(rig.cursor(), noon);
+      // The refresh corrects the clock: 2 hours have passed.
+      rig.source.clock.offsetMs = -30 * 24 * _hour;
+      gate.complete(RefreshResult.unchanged);
+      final summary = (await restarted).awaySummary!;
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 2 * _hour));
+    });
+
+    test('without the server it waits, and leaving does not lose it', () async {
+      final rig = await left(falling(_hour));
+      rig.source.results
+        ..clear()
+        ..add(const RefreshResult.failed('offline'));
+      final next = await rig.restart(at: noon + 30 * 24 * _hour);
+      expect(rig.count('trades'), 2); // the sale is in the ledger
+      expect(next.awaySummary, isNull);
+      expect(next.awayPending, isFalse);
+      _appState(AppLifecycleState.paused);
+      await next.idle;
+      expect(rig.mark, (noon, 9999958));
+
+      // Back with the right clock, and then with a connection.
+      rig.now = noon + 3 * _hour;
+      _appState(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      await next.idle;
+      expect(next.awaySummary, isNull);
+      expect(next.awayPending, isFalse);
+      rig.source.results
+        ..clear()
+        ..add(RefreshResult.unchanged);
+      await rig.current.refreshNow();
+      await next.idle;
+      expect(events(next.awaySummary), ['3600 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('listeners hear that an offline return waits for nothing', () async {
+      final rig = await left(_market());
+      rig.source.results
+        ..clear()
+        ..add(const RefreshResult.failed('offline'));
+      final seen = <bool>[];
+      rig.account.addListener(() => seen.add(rig.account.awayPending));
+      await rig.resume();
+      expect(seen.last, isFalse);
+    });
+
+    test('pending ends without any market data', () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      rig.source.cached = null;
+      expect(rig.account.awayPending, isTrue);
+      await rig.start();
+      expect(rig.account.awayPending, isFalse);
+    });
+
+    test('a stock without a price: no total, but the events', () async {
+      final rig = await left(_market(
+          hours: 12, dividends: [dividend(noon + 30 * _minute, 85)]));
+      await rig.resume();
+      await rig.account.cancelStop(1);
+      await rig.pause();
+      rig
+        ..source.cached = handSnapshot(windows: [
+          ticksFrom(noon, {'C2': List.filled(4320, 100)}),
+        ], dividends: [
+          dividend(noon + 30 * _minute, 85)
+        ])
+        ..source.results.add(RefreshResult.updated)
+        ..now = noon + 2 * _hour;
+      await rig.resume();
+      final summary = rig.account.awaySummary!;
+      expect((summary.beforeKurus, summary.afterKurus), (9999958, null));
+      expect(events(summary), ['1800 C1 pays 10 x 85 = 850']);
+      expect(await rig.account.markAwayShown(), isTrue);
+      expect(rig.mark, (noon + 2 * _hour, null));
+    });
+
+    NewsItem news(String id, int timeMs) => NewsItem(
+        id: id,
+        timeMs: timeMs,
+        kind: 'major',
+        templateId: 't',
+        companyId: 'C1',
+        sectorId: null,
+        params: const {},
+        followUpOf: null);
+
+    test('news of what was sold, none that is not out yet', () async {
+      final prices = [for (var i = 0; i < 4320; i++) i < 360 ? 4210 : 3950];
+      final rig = await left(handSnapshot(windows: [
+        ticksFrom(noon, {'C1': prices})
+      ], news: [
+        news('old', noon - 10000),
+        news('out', noon + _hour),
+        news('future', noon + 3 * _hour),
+      ]));
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect([for (final n in rig.account.awaySummary!.news) n.id], ['out']);
+    });
+
+    test('nor when a wrong clock has moved the cursor ahead', () async {
+      final rig = await left(handSnapshot(windows: [
+        ticksFrom(noon, {'C1': List.filled(4320, 4210)})
+      ], news: [
+        news('out', noon + _hour),
+        news('future', noon + 3 * _hour),
+      ]));
+      rig.source.results
+        ..clear()
+        ..add(const RefreshResult.failed('offline'));
+      rig.now = noon + 10 * _hour;
+      await rig.resume();
+      expect(rig.cursor(), noon + 10 * _hour);
+
+      rig.source.clock.offsetMs = -8 * _hour;
+      rig.source.results
+        ..clear()
+        ..add(RefreshResult.unchanged);
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.clockBehind);
+      final summary = rig.account.awaySummary!;
+      expect(summary.untilMs, noon + 10 * _hour);
+      expect([for (final n in summary.news) n.id], ['out']);
+    });
+
+    test('with the new level, all in one notification', () async {
+      final rig = _Rig(market: _threeGoodDays(), level: 1);
+      await rig.start();
+      await rig.buy(1000);
+      for (final id in _lessons) {
+        await rig.account.completeLesson(id);
+      }
+      await rig.pause();
+      rig.now = _close3 + 60000;
+      final levels = <(int, int?, bool)>[];
+      rig.account.addListener(() => levels.add((
+            rig.account.progress!.level,
+            rig.account.awaySummary?.newLevel,
+            rig.account.awayPending
+          )));
+      await rig.resume();
+      expect(levels, [(1, null, true), (2, 2, false)]);
+    });
+
+    test('a full disk keeps the summary; it can be marked later', () async {
+      final rig = await left(falling(_hour));
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      rig.faults
+        ..failWhere = 'settings'
+        ..failWhereWith = _diskFull;
+      expect(await rig.account.markAwayShown(), isFalse);
+      expect(rig.account.awaySummary, isNotNull);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      rig.faults.failWhere = null;
+      expect(await rig.account.markAwayShown(), isTrue);
+      expect(rig.account.awaySummary, isNull);
+    });
+
+    test('a summary that cannot be read is tried at the next tick', () async {
+      final rig = await left(falling(_hour));
+      rig.faults
+        ..failWhere = 'FROM "dividend_payouts"'
+        ..failWhereWith = _diskFull;
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isTrue);
+      rig.faults.failWhere = null;
+      await rig.tickAt(noon + 2 * _hour + 10000);
+      expect(rig.account.awaySummary!.events, hasLength(1));
+    });
+
+    test('a bug in it is reported once, holds nothing up and loses nothing',
+        () async {
+      final rig = await left(falling(_hour));
+      rig.faults
+        ..failWhere = 'FROM "dividend_payouts"'
+        ..failWhereWith = StateError('bug');
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      await rig.tickAt(noon + 2 * _hour + 10000);
+      expect(rig.account.awayPending, isFalse);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      expect(rig.reported.map((e) => '$e'), ['Bad state: bug']);
+      rig.reported.clear();
+      await rig.pause();
+      expect(rig.mark, (noon, 9999958));
+      rig.faults.failWhere = null;
+      await rig.resume();
+      expect(rig.account.awaySummary!.events, hasLength(1));
     });
   });
 

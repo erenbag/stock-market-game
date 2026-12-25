@@ -1,4 +1,4 @@
-# Ekran tasarımları (Faz 4, 5 ve 6)
+# Ekran tasarımları (Faz 4-7)
 
 Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3gGGPwVcMpL
 ("borsa-oyunu — Faz 4", bölüm "Faz 4 ekranları"). Çelişkide `docs/tasarim.md` esastır.
@@ -60,6 +60,21 @@ Durum: **onaylandı 2026-12-25**. Figma çağrı sınırı dolduğu için ekranl
 | 31 · Mum grafiği | Çizgi / Mum seçimi (2. seviye) |
 | 32 · Göstergeler | Ortalama ve RSI (3. seviye) |
 | 33 · Değer tablosu | Piyasa'nın üçüncü bölümü: F/K, PD/DD (3. seviye) |
+
+## Faz 7 ekranları (360×800 dp)
+
+Durum: **çizildi 2026-12-25, kullanıcı onayı bekliyor**. Faz 6 gibi bir HTML sayfasında çizildi (sayfa depoda değildir). Kurallar: FR-13 ve FR-15 ([`gereksinimler.md`](gereksinimler.md)). Hesap ekranları (Bölüm C) çizilmedi.
+
+| Çerçeve | İçerik |
+|---|---|
+| 34 · "Sen yokken" özeti | Yokluk süresi; portföyün değeri ve değişimi; yeni unvan (tek satır); en çok 5 hareket, fazlası "ve 2 hareket daha" ile Portföy'e; en çok 3 haber; "Portföyü aç" / "Tamam". Hareketsiz ve 31 günlük hâlleri de çizildi. İçerik kayar, düğmeler hep görünür; %200 yazıda alt alta |
+| 35 · Bildirim | Altta 6 saniye: çalışan zarar kes, kapanan fon emri. Ofiste sekmelerin üstünde durur |
+| 36 · İlk tur | Gerçek ekranın üst kısmında bir cümle ve "Turu geç": monitör, hisse listesi, AL, AL penceresi, "İlk hisseni aldın. Değeri Portföy'de." Dokunulacak yer çerçevelenir; hisse listesinde hiçbir hisse öne çıkarılmaz. %200 yazıda AL penceresi kutunun altında başlar |
+| 37 · Misafir uyarısı | İlk işlemden sonra bir kez, işlemi olan eski defterde de; özetten önce gelir; tek düğme "Anladım" |
+| 38 · Bozuk defter | İşlem kapalı bandında (13) ayrı metin ve "Yeniden başla"; ikinci soru "Vazgeç" / "Yeniden başla" |
+| 39 · Piyasa sıfırlama | Yeni piyasa, 100.000 TL, unvan ve dersler duruyor; tek düğme "Başla" |
+| 40 · Profil | 6b'nin yerini alır: Veri kartında misafir bilgisi kalıcı durur, Gizlilik satırı eklenir; hesap düğmesi yoktur |
+| 41 · Gizlilik | Uygulama içi metin, internetsiz açılır; web adresi seçilebilir yazıdır |
 
 ## Belirteçler (`app/lib/ui/theme.dart`)
 

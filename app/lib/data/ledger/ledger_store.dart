@@ -48,6 +48,13 @@ class LedgerStore {
   /// Whether a dividend has ever been paid.
   Future<bool> hasDividend() => _db.transaction(_rows.hasDividend);
 
+  /// What the market did after [afterMs] up to [untilMs], oldest first; see
+  /// [LedgerRows.readEvents].
+  Future<List<AppliedEvent>> loadEvents(
+          {required int afterMs, required int untilMs}) =>
+      _db.transaction(
+          () => _rows.readEvents(afterMs: afterMs, untilMs: untilMs));
+
   /// Applies the dividends, fund orders and stop-losses that have come due up
   /// to the last published tick at or before [nowMs]. Does nothing if that
   /// tick has been applied already or there is no data.
