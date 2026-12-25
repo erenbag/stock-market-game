@@ -1,8 +1,8 @@
 # Veri modeli (cihaz SQLite + Supabase)
 
-> **Durum: Cihaz veritabanı kesinleşti (2026-12-23, Faz 5 planı onayı).** Kodda şema v2 vardır (Faz 6; §3, §4, §5, §8). Yalnız §10 (Supabase, Faz 7) taslaktır; şema v2'nin oradaki kuralları (birleştirme ve geri yükleme) da taslağa dahildir. Değişiklik önce burada yapılır.
+> **Durum: Cihaz veritabanı kesinleşti (2026-12-23, Faz 5 planı onayı).** Kodda şema v2 vardır (Faz 6; §3, §4, §5, §8). Yalnız §10 (Supabase, Faz 7 Bölüm C, ilk yayından sonra) taslaktır; oradaki birleştirme ve geri yükleme kuralları da taslağa dahildir. Değişiklik önce burada yapılır.
 
-Bu doküman "oyuncunun parası, işlemleri ve ilerlemesi nerede, hangi kısıtla ve hangi işlem sınırıyla saklanır" sorusuna cevap verir. Gerekçeler: para ve yuvarlama kuralı [ADR-0005](adr/0005-integer-kurus-micro-units.md), yerel veritabanı [ADR-0007](adr/0007-on-device-sqlite-drift.md), bulut [ADR-0008](adr/0008-supabase-instead-of-firebase.md), fon emri fiyatı [ADR-0011](adr/0011-forward-priced-fund-orders.md). Gereksinimler: `docs/gereksinimler.md` (FR-04…FR-08, FR-13, FR-14, FR-17, NFR-07, NFR-13).
+Bu doküman "oyuncunun parası, işlemleri ve ilerlemesi nerede, hangi kısıtla ve hangi işlem sınırıyla saklanır" sorusuna cevap verir. Gerekçeler: para ve yuvarlama kuralı [ADR-0005](adr/0005-integer-kurus-micro-units.md), yerel veritabanı [ADR-0007](adr/0007-on-device-sqlite-drift.md), bulut [ADR-0008](adr/0008-supabase-instead-of-firebase.md) ve [ADR-0013](adr/0013-guest-without-server-identity.md), fon emri fiyatı [ADR-0011](adr/0011-forward-priced-fund-orders.md). Gereksinimler: `docs/gereksinimler.md` (FR-04…FR-08, FR-13, FR-14, FR-17, NFR-07, NFR-13).
 
 ## 1. Temel kurallar
 
@@ -339,7 +339,23 @@ v2 yalnız ekler: `level_events`, `lesson_popups` ve ilerleme tetikleyicileri. `
 - **Şartlar veritabanında değildir:** `config/levels.json`'dadır; `scripts/sync_config.py` onlardan `app/lib/config/level_rules.g.dart` dosyasını üretir. Rakam değişince kazanılmış satırlar kalır.
 - **Portföy geçmişi saklanmaz:** gün kapanışları `trades`, `cash_ledger`, günlük mum ve NAV'dan yeniden kurulur.
 - **Zaman:** `completed_ms` ve `seen_ms`, yazıldığı andaki `market_cursor.applied_ms`'tir; cihaz saatinden etkilenmez.
-- **`settings` anahtarları** (cihazda kalır, eşitlenmez): `news_seen_ms` (Haber sekmesinde görülen en yeni haberin zamanı), `news_seen_ms:<şirket>` (aynısı hisse penceresi için), `level_shown` (penceresi gösterilen en yüksek seviye). Haber işareti yoksa defterin açılışından 24 saat öncesine kadarki haberler görülmüş sayılır. Sunucuya ulaşılmadan haber işareti yazılmaz.
+- **`settings` anahtarları** (cihazda kalır, eşitlenmez): `news_seen_ms` (Haber sekmesinde görülen en yeni haberin zamanı), `news_seen_ms:<şirket>` (aynısı hisse penceresi için), `level_shown` (penceresi gösterilen en yüksek seviye). Faz 7'nin eklediği anahtarlar aşağıdaki tablodadır. Haber işareti yoksa defterin açılışından 24 saat öncesine kadarki haberler görülmüş sayılır. Sunucuya ulaşılmadan haber işareti yazılmaz.
+
+### `settings` anahtarları (Faz 7)
+
+Tablo değişmez, şema v2 kalır, göç yoktur. Hepsi cihazda kalır, buluta gitmez; tek istisna `market_marker`'dır: Bölüm C'de defterin kopyasıyla birlikte ayrı bir sütun olarak gider (§10).
+
+| Anahtar | Değer | Kural |
+| --- | --- | --- |
+| `market_marker` | Defterin ait olduğu piyasanın izi: kimliği alfabe sırasında en küçük üç şirketin (dosyadaki sıraya bakılmaz) ilk günlük mumu (`<kod>:<zaman>:<açılış>:<en yüksek>:<en düşük>:<kapanış>`, şirketler <code>&#124;</code> ile ayrılır) | Yakalamadan önce karşılaştırılır; tutmazsa işlem kapanır, eski deftere hiçbir şey uygulanmaz. İzi olmayan eski defter bugünkü piyasayı benimser |
+| `away_since_ms` | Uygulama arka plana geçerken `market_cursor.applied_ms` | `away_total_kurus` ile aynı işlemde yazılır. Gösterilecek özet varken değişmez, yoksa özet görülmeden silinirdi |
+| `away_total_kurus` | O andaki toplam değer (kuruş) | Fiyatı bilinmeyen varlık varsa yazılmaz; özette değer değişimi satırı çıkmaz |
+| `tour_done` | Turun bittiği ya da geçildiği | Yoksa ve defterde hiç işlem yoksa tur başlar |
+| `guest_warned` | Misafir uyarısının gösterildiği | Uyarı ilk işlemden sonra bir kez çıkar; işlemi olan eski defterde de bir kez |
+| `cloud_version` (Bölüm C) | Telefonun bildiği son bulut sürümü | Başarılı yükleme ve geri yüklemede yazılır; yoksa telefon hiç eşitlenmemiştir |
+| `cloud_changed` (Bölüm C) | Son yüklemeden beri oyuncunun işi (emir, ders) olduğu | Oyuncunun işiyle aynı işlemde yazılır, yükleme o hâli kapsıyorsa silinir |
+
+Özetin olayları ayrıca saklanmaz; defterden okunur (`trades.source = 'stop_loss'`, `dividend_payouts`, `stop_orders`, `fund_orders`, `level_events`).
 
 ## 5. Değişmezler ve denetim sorguları
 
@@ -559,7 +575,7 @@ Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışı
 - Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; `drift_dev schema generate` bunlardan test yardımcılarını (`app/test/generated/ledger_schemas/`) üretir, `drift_dev schema steps` ise göç adımlarının şema tanımlarını (`app/lib/data/ledger/ledger_steps.dart`). CI üçünün güncel olduğunu denetler; eski sürümlerin dökümü değişmez. `app/test/fixtures/ledger_v1.sqlite` Faz 5 uygulamasının yazdığı gerçek bir v1 dosyasıdır. Her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-14 boş döner.
 - Göç asla satır silmez; `cash_ledger`, `trades`, `dividend_payouts` satırları göçten önce ve sonra aynıdır (T-16).
 - Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz (`LedgerTooNew`), güncelleme istenir.
-- Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
+- Açılamayan veritabanı **silinmez ve sıfırlanmaz**. Oyuncu onaylarsa eski defter aynı özel klasörün içinde kendi klasörüne taşınır ve yeni defter açılır (Faz 7): bozuk defter `ledger-damaged-<n>`, sıfırlanan piyasanın defteri `ledger-market-<n>`, hesaptaki kopya seçilince telefondaki `ledger-replaced-<n>` (Bölüm C). Önce `-wal` ve `-shm`, en son asıl dosya taşınır; arada ölürse asıl dosya yerindedir.
 
 ## 9. Defter test listesi
 
@@ -604,64 +620,73 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-35 | `progress_test` | Seviye, şartın sağlandığı kapanışın zamanıyla bir kez yazılır; uzun yokluk, eski dosya, ileri alınmış saat ve düşen portföy sonucu bozmaz; olay ile seviye arasında hata → ikisi de yok |
 | T-36 | `level_lock_test` | 1. seviyede zarar kes ve sektör fonu alımı → `levelLocked`, satır yok; v1'den gelen emir tetiklenir ve iptal edilir, sektör fonu satılır |
 
-## 10. Supabase (Faz 7, taslak)
+## 10. Supabase (Faz 7 Bölüm C, taslak)
 
-Yalnızca iki tablo; istemci `anon` anahtarıyla doğrudan yazar, bu yüzden her tabloda RLS açıktır. Misafir anonim girişle `authenticated` rolündedir (ADR-0008).
+İlk mağaza sürümünde bu bölümün hiçbir parçası yoktur; hesap sonraki sürümle gelir. Misafirin sunucuda kimliği yoktur ([ADR-0013](adr/0013-guest-without-server-identity.md)). Tek tablo vardır: kullanıcı başına defterin tek kopyası. İstemci yayımlanabilir anahtarla (`sb_publishable_…`) doğrudan yazar, bu yüzden RLS açıktır. Takma ad ve profil tablosu yoktur; hiçbir ekran kullanmaz.
 
 ```sql
-create table public.profiles (
-  user_id    uuid primary key references auth.users(id) on delete cascade,
-  nickname   text check (nickname is null or char_length(nickname) between 2 and 20),
-  created_at timestamptz not null default now()
+create table public.progress_copies (
+  user_id       uuid primary key references auth.users(id) on delete cascade,
+  version       bigint  not null check (version >= 1),        -- optimistic concurrency
+  ledger_schema integer not null check (ledger_schema >= 1),
+  market_marker text,                                         -- settings.market_marker of the ledger
+  ledger_gz     bytea   not null check (octet_length(ledger_gz) <= 2097152), -- gzip(SQLite file)
+  updated_at    timestamptz not null default now()
 );
 
-create table public.progress_snapshots (
-  user_id        uuid primary key references auth.users(id) on delete cascade,
-  schema_version integer not null check (schema_version >= 1),
-  version        bigint  not null check (version >= 1),           -- optimistic concurrency
-  payload_gz     bytea   not null check (octet_length(payload_gz) <= 2097152), -- gzip(JSON)
-  updated_at     timestamptz not null default now()
-);
+alter table public.progress_copies enable row level security;
+revoke all on public.progress_copies from authenticated, anon, public;
+grant select, insert, update on public.progress_copies to authenticated;
 
-alter table public.profiles           enable row level security;
-alter table public.progress_snapshots enable row level security;
-revoke all on public.profiles, public.progress_snapshots from anon;
-
-create policy profiles_select_own on public.profiles
+create policy copies_select_own on public.progress_copies
   for select to authenticated using ((select auth.uid()) = user_id);
-create policy profiles_insert_own on public.profiles
+create policy copies_insert_own on public.progress_copies
   for insert to authenticated with check ((select auth.uid()) = user_id);
-create policy profiles_update_own on public.profiles
+create policy copies_update_own on public.progress_copies
   for update to authenticated using ((select auth.uid()) = user_id)
                               with check ((select auth.uid()) = user_id);
+-- No delete policy: delete_my_account() removes the user, the copy goes with it.
 
-create policy snapshots_select_own on public.progress_snapshots
-  for select to authenticated using ((select auth.uid()) = user_id);
-create policy snapshots_insert_own on public.progress_snapshots
-  for insert to authenticated with check ((select auth.uid()) = user_id);
-create policy snapshots_update_own on public.progress_snapshots
-  for update to authenticated using ((select auth.uid()) = user_id)
-                              with check ((select auth.uid()) = user_id);
--- No delete policy: account deletion goes through a server-side function (Faz 7).
+create function public.check_progress_copy() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' and new.version <> old.version + 1 then
+    raise exception 'version must be % but is %', old.version + 1, new.version;
+  end if;
+  new.updated_at := now();                                    -- server time, never the client's
+  return new;
+end $$;
+create trigger check_progress_copy before insert or update on public.progress_copies
+  for each row execute function public.check_progress_copy();
+
+create function public.delete_my_account() returns void
+language sql security definer set search_path = '' as $$
+  delete from auth.users where id = (select auth.uid());
+$$;
+revoke all on function public.delete_my_account() from authenticated, anon, public;
+grant execute on function public.delete_my_account() to authenticated;
 ```
 
-**Eşitleme:** `payload` JSON olarak üretilir, gzip'lenir; yükleme `update … set payload_gz = ?, version = version + 1 where user_id = auth.uid() and version = ?`; 0 satır → çakışma (aşağıda "Açık noktalar"). Defter her işlemde 2-3 satır büyür; yükleme boyutu Faz 7'de ölçülür, 2 MiB sınırına yaklaşırsa özetleme ayrı iş olur.
+Kesin metin göç dosyası olacaktır (`supabase/migrations/`); fark olursa bu bölüm güncellenir.
 
-| Buluta gider (`payload`) | Cihazdan çıkmaz |
+**Kopya:** `VACUUM INTO` ile alınan defter dosyası, gzip'li. Kopyadan `settings` satırları silinir ve `install_id` sıfırlardan oluşan bir değer olur; ikisi de cihazdan çıkmaz. Silinen baytlar boş sayfalarda kalmasın diye kopya ikinci bir `VACUUM INTO` ile yeniden yazılır, sonra gzip'lenir. İndirilen fiyat dosyaları, cihaz bilgisi, konum ve iletişim bilgisi de çıkmaz (NFR-07). Kopyanın boyutu 5.000 işlemlik defterle ölçülür ve buraya yazılır; sınır 2 MiB'dir.
+
+**Yükleme:** `update … set ledger_gz = ?, version = version + 1 where user_id = auth.uid() and version = ?`; 0 satır → araya başka telefon girmiştir. Yalnız oyuncunun işi (emir, ders) "değişti" sayılır; yakalama iki telefonda aynı sonucu verir, sayılmaz.
+
+| Durum | Yapılan |
 | --- | --- |
-| `meta` (`install_id` hariç), `cash_ledger`, `trades`, `positions`, `stop_orders`, `fund_orders`, `market_cursor`, `dividend_payouts`, `progress`, `lesson_progress`, `schema_version` | `settings`, `install_id`, indirilen fiyat dosyaları, cihaz bilgisi, konum, iletişim bilgisi; `profiles`'ta takma ad dışında kişisel veri yok (NFR-07) |
+| Hesapta kopya yok | Yükle |
+| Hesaptaki sürüm bu telefonun son bildiği sürüm, telefon değişti | Yükle |
+| Hesaptaki sürüm bu telefonun son bildiği sürüm, telefon değişmedi | Hiçbir şey |
+| Hesaptaki sürüm ileride, telefon değişmedi ya da telefondaki defter boş | İndir |
+| İkisi de değişti | Oyuncuya sor |
+| Hesaptaki kopya başka piyasanın (`market_marker` farklı) | Piyasa sıfırlama yolu: para taşınmaz, unvan ve dersler taşınır |
 
-Şema v2 ile (Faz 6) `level_events` ve `lesson_popups` da buluta gider; `payload`'ın `schema_version` değeri 1 ya da 2 olabilir. İki kopya çakışınca seviye ve ders kayıtlarında birleşim alınır: eski kopyayı seçmek kazanılmış unvanı geri alamaz. Öbür kopyadan gelen zaman seçilen kopyanın imlecinden ileride olabilir; bu yüzden birleşen `attained_ms`, `completed_ms` ve `seen_ms` değerleri seçilen kopyanın `applied_ms`'iyle sınırlanır (`min`), sonra `attained_ms` seviye sırasıyla azalmaz yapılır (bir öncekinden küçükse onun değeri yazılır). Yoksa A-14 geri yüklemeyi reddeder.
+**Geri yükleme:** dosya defterin yanına açılır (açılmış hâli en çok 20 MB), açık deftere dokunulmaz. Beklenen şema dışında tablo, tetikleyici ya da görünüm varsa reddedilir. Eski şema §8'deki göçle yükseltilir, daha yenisi `LedgerTooNew` verir. `quick_check` ve A-1…A-14 temizse yeni `install_id` yazılır, eldeki defter `ledger-replaced-<n>` klasörüne taşınır ve kopya yerine geçer. Geri yüklenen deftere `market_marker` buluttaki sütundan yazılır; yazılmazsa defter izsiz sayılır ve bugünkü piyasayı yanlışlıkla benimser. `level_shown`, `tour_done` ve `guest_warned` da yazılır, eski pencereler yeniden çıkmaz. Sonra yakalama kopyanın imlecinden bugüne çalışır (§7).
 
-Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-14'ten biri bulgu verirse geri alınır. Sıra önemlidir, tablo tablo yazmak `trade_order_mismatch` ile reddedilir (tetikleyici, işlem yazılırken emrin açık olmasını ister):
+**İki kopya çakışınca (öneri, Karar 6):** para, hisse ve emirler bütünüyle tek kopyadan gelir, iki defterin parası hiçbir zaman toplanmaz. Unvan, ders ve pop-up kayıtlarında birleşim alınır: eski kopyayı seçmek kazanılmış unvanı geri alamaz. Öbür kopyadan gelen `attained_ms`, `completed_ms` ve `seen_ms` seçilen kopyanın `applied_ms`'iyle sınırlanır (`min`), sonra `attained_ms` seviye sırasıyla azalmaz yapılır (bir öncekinden küçükse onun değeri yazılır). Yoksa A-14 kopyayı reddeder.
 
-1. `meta`; `install_id` pakette yoktur, yeni cihazda yeniden üretilir (sütun boş olamaz).
-2. İşlemle sonuçlanmış her emir için sırayla: emir açık olarak (`active`/`pending`, `closed_ms` boş), işlemi (`trades`), sonra emrin gerçek `status` ve `closed_ms` değeri. Üç adım emir emir yapılır: bir hissede aynı anda tek etkin emir olabilir (`one_active_stop`).
-3. Kalan emirler (açık, `cancelled`, `void`) ve emre bağlı olmayan işlemler oldukları gibi.
-4. `dividend_payouts`, `cash_ledger` (`id` sırasıyla), `positions`, `market_cursor`, `lesson_progress`.
-5. `progress` 1. seviyeyle başlar; her unvan için sırayla `level_events` satırı, sonra `progress.level + 1` yazılır (tetikleyiciler hazır bir seviyeyi kabul etmez). `lesson_popups` olduğu gibi yazılır.
-
-RLS testleri yerel Supabase CLI ile: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
+RLS testleri yerel Supabase CLI iledir: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez ve silme işlevini çağıramaz. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
 
 ## Karara bağlanan noktalar (2026-12-23)
 
@@ -678,4 +703,4 @@ Sıfır tutarlı temettüyü motor yayımlamaz (#47); uygulama yine de gelirse `
 
 ## Açık noktalar
 
-- **Eşitleme çakışması (Faz 7):** sürüm uyuşmazlığında "bu cihaz / bulut" seçimi kullanıcıya sorulur (planda "son yazan kazanır" yazıyordu); Faz 7 planında kullanıcı onayı gerekir.
+- **Eşitleme çakışması (Faz 7, Bölüm C):** §10'daki kural öneridir (oyuncuya sorulur, para tek kopyadan, unvan ve dersler birleşir). Kullanıcı kararı Bölüm C'den önce alınır (Faz 7 planı > Karar 6).

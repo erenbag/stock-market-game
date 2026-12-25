@@ -286,20 +286,26 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinl
 
 ## Faz 7: Hesap ve yayın
 
-**Bitiş ölçütü:** misafir oynuyor, isteyen Google/e-postayla hesap açıp ilerlemesini taşıyor; kapalı test (12 kişi, 14 gün) başlamış.
-**Test yaklaşımı:** yerel Supabase CLI ile entegrasyon ve RLS testleri; misafir → hesap geçişinde veri kaybı olmadığı testi; kapalı testte geri bildirim formu.
+Ayrıntılı plan: [`2026-12-25-faz-7-hesap-yayin.md`](superpowers/plans/2026-12-25-faz-7-hesap-yayin.md) (onaylandı 2026-12-25). Üç bölümdür:
 
-- 7.1 Supabase Auth (anonim → Google/e-posta bağlama, `linkIdentityWithIdToken`; bkz. ADR-0008), misafire tek seferlik silme uyarısı.
-- 7.2 İlerlemenin kaydı (Supabase Postgres, RLS ile; yalnızca portföy, seviye, ders durumu; kişisel veri yok).
-- 7.3 "Sen yokken" özeti, 2 dakikalık ilk tur (ilk alımı yaptırır).
+- **A, yayın hazırlığı:** tur, "Sen yokken" özeti, misafir uyarısı, bozuk defter ve piyasa sıfırlama, yayın imzası, gizlilik sayfası.
+- **B, yayın:** iç test, kapalı test, mağaza. Kapalı test ve ilk mağaza sürümü **hesapsız** çıkar.
+- **C, hesap:** sonraki sürüm. Google ile giriş, ilerlemenin kopyası ve geri yükleme ([ADR-0013](adr/0013-guest-without-server-identity.md)). İptal değildir; yurt dışına veri aktarımının hukuki dayanağı uzmana sorulmadan başlamaz.
+
+**Bitiş ölçütü:** A ve B: misafir oynuyor, kapalı test (12 kişi, 14 gün) tamamlanmış, oyun mağazada. C: isteyen hesap açıp ilerlemesini yeni telefona taşıyor.
+**Test yaklaşımı:** özet, tur ve arşiv için birim ve widget testleri; yerel Supabase CLI ile entegrasyon ve RLS testleri; misafir → hesap geçişinde veri kaybı olmadığı testi; kapalı testte geri bildirim.
+
+- 7.1 Misafire tek seferlik silme uyarısı (A); Supabase Auth ile Google girişi (C; [#43](https://github.com/erenbag/stock-market-game/issues/43)).
+- 7.2 İlerlemenin kopyası (C): defterin SQLite dosyası, Supabase Postgres'te tek satır, RLS ile.
+- 7.3 "Sen yokken" özeti, 2 dakikalık ilk tur (ilk alımı yaptırır) (A; [#45](https://github.com/erenbag/stock-market-game/issues/45)).
 - 7.4 Gizlilik politikası, yaş derecelendirmesi, Play Console, kapalı test, mağaza yayını ([#46](https://github.com/erenbag/stock-market-game/issues/46)). Kapalı test için 12 testçi bulma süreci bu işin parçasıdır (risk R9).
-- 7.5 Supabase duraklatma önlemi ([#54](https://github.com/erenbag/stock-market-game/issues/54)).
-- 7.6 Hesap ve veri silme akışı, KVKK aydınlatma metni ([#55](https://github.com/erenbag/stock-market-game/issues/55)).
+- 7.5 Supabase duraklatma önlemi (C; [#54](https://github.com/erenbag/stock-market-game/issues/54)).
+- 7.6 Hesap ve veri silme akışı, KVKK aydınlatma metni (C; [#55](https://github.com/erenbag/stock-market-game/issues/55)).
 - 7.7 Aşamalı dağıtım, geri alma planı ve yayın kontrol listesi ([#56](https://github.com/erenbag/stock-market-game/issues/56)).
 - RLS testleri yerel Supabase CLI ile 7.2'nin kabul ölçütüdür ([#44](https://github.com/erenbag/stock-market-game/issues/44)).
 
 **Gereksinimler:** FR-13, 14, 15; NFR-07, 08, 12. **Güvenlik:** MASVS Faz 7; STRIDE Supabase satırı. **Yayın/işletme:** Play kapalı test, aşamalı dağıtım ve geri alma (7.7), Supabase duraklatma önlemi (7.5).
-**Kapı:** kapalı test başlamadan gizlilik politikası ve veri silme akışı hazır.
+**Kapı:** kapalı test başlamadan gizlilik politikası hazır; hesaplı sürüm yayımlanmadan veri silme akışı hazır.
 
 ---
 
@@ -339,7 +345,7 @@ Olasılık / etki: D düşük, O orta, Y yüksek. Her fazın çıkış kapısın
 | 12 | Şirket adları | 20 ad + 5 sektör Faz 2 planında önerilir, gerçek BIST adlarıyla çakışma kontrol edilir, onaya sunulur | — |
 | 13 | Dil | İlk sürüm Türkçe, baştan iki dile hazır; İngilizce sonraki sürümde. Repo adı `stock-market-game` | — |
 
-Not: Faz 7 için Firebase yerine Supabase seçildi ([ADR-0008](adr/0008-supabase-instead-of-firebase.md)); `tasarim.md`'deki Firebase önerisinin yerini alır. Motor mimarisi ve sunucusuz ilk sürüm: [ADR-0001](adr/0001-static-files-scheduled-engine.md), [ADR-0004](adr/0004-counter-rng-deterministic-engine.md); yerel veritabanı: [ADR-0007](adr/0007-on-device-sqlite-drift.md). Genel görünüm: `docs/mimari.md`.
+Not: Faz 7 için Firebase yerine Supabase seçildi ([ADR-0008](adr/0008-supabase-instead-of-firebase.md)); `tasarim.md`'deki Firebase önerisinin yerini alır. Misafirin sunucuda kimliği yoktur, ilk sürüm hesapsız çıkar ([ADR-0013](adr/0013-guest-without-server-identity.md)). Motor mimarisi ve sunucusuz ilk sürüm: [ADR-0001](adr/0001-static-files-scheduled-engine.md), [ADR-0004](adr/0004-counter-rng-deterministic-engine.md); yerel veritabanı: [ADR-0007](adr/0007-on-device-sqlite-drift.md). Genel görünüm: `docs/mimari.md`.
 
 ## Açık sorular
 

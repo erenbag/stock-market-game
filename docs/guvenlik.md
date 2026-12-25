@@ -40,14 +40,15 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
   - [x] Haberdeki kimlikler yalnız düz metin olarak gösterilir; bilinmeyen şirketin haberi hiçbir ekran açmaz (`news_test.dart::unknown templates, companies, sectors and kinds`). Görüldü işareti SQL'e parametreyle yazılır (`ledger_rows.dart`).
   - [ ] Göç, Faz 5 sürümünün üstüne kurulumla telefonda denenmedi.
   - Kabul edilmiş risk: dosyayı kök erişimiyle değiştiren oyuncu kendi seviyesini yükseltebilir (yukarıdaki yerel SQLite satırı).
-- [ ] **Faz 7:** RLS testleri geçer; `service_role` uygulamada yok; Play App Signing; gizlilik politikası, KVKK/GDPR veri silme isteği, yaş 13+.
+- [ ] **Faz 7, ilk mağaza sürümü (hesapsız):** Play App Signing; gizlilik politikası; yaş 13+; sunucuya oyuncu verisi gitmez.
+- [ ] **Faz 7, hesaplı sürüm (Bölüm C):** RLS testleri geçer; `service_role` uygulamada yok; hesap ve veri silme, KVKK/GDPR aydınlatması.
 
 ## Yedekleme (Faz 5)
 
-Android bulut yedeği ve cihazlar arası aktarım Faz 7'ye kadar **kapalıdır**: `AndroidManifest.xml` içinde `android:allowBackup="false"` ve `res/xml/data_extraction_rules.xml` (`cloud-backup` ve `device-transfer` için bütün alanlar dışarıda). `allowBackup` tek başına bazı Android 12+ üreticilerinde cihazdan cihaza aktarımı durdurmaz; kural dosyası bunun içindir. `app/test/platform_config_test.dart` denetler.
+Android bulut yedeği ve cihazlar arası aktarım **kapalıdır** ve kapalı kalır (Faz 7 planında yeniden değerlendirildi, 2026-12-25): `AndroidManifest.xml` içinde `android:allowBackup="false"` ve `res/xml/data_extraction_rules.xml` (`cloud-backup` ve `device-transfer` için bütün alanlar dışarıda). `allowBackup` tek başına bazı Android 12+ üreticilerinde cihazdan cihaza aktarımı durdurmaz; kural dosyası bunun içindir. `app/test/platform_config_test.dart` denetler.
 
-- **Neden:** oyun verisi telefondan yalnız oyuncunun açtığı hesapla çıkar (Faz 7). WAL kipindeki veritabanının dosya yedeği yarım kopya verebilir.
-- **Bedeli:** telefon değişince ya da uygulama silinince ilerleme taşınmaz. Faz 7'deki hesap bunu çözer; o fazda bu kural yeniden değerlendirilir.
+- **Neden:** WAL kipindeki veritabanının dosya yedeği yarım kopya verebilir. Ayrıca oyun verisi telefondan yalnız oyuncunun kendi açtığı hesapla çıkar ([ADR-0013](adr/0013-guest-without-server-identity.md)).
+- **Bedeli:** telefon değişince ya da uygulama silinince ilerleme taşınmaz. İlk mağaza sürümünde hesap olmadığından oyuncuya bunu ilk işlemden sonra bir kez uygulama söyler, Profil'de de kalıcı yazar (FR-13). Hesaplı sürüm (Faz 7, Bölüm C) ilerlemeyi defterin denetlenmiş bir kopyasıyla taşır; Android yedeği o zaman da kapalıdır.
 
 ## Depo ve CI
 
