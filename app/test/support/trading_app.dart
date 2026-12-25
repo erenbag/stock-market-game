@@ -306,7 +306,8 @@ class TradingApp {
             NativeDatabase.opened(_raw, closeUnderlyingOnClose: false),
             startLevel: _setup.startLevel,
             popupsSeen: !_setup.lessonPopups,
-            levelUpSeen: !_setup.levelUp));
+            levelUpSeen: !_setup.levelUp))
+      ..hideCheck = _setup.hideCheck;
   }
 
   /// The next refresh finds the server, after a start with `offline`.
@@ -476,6 +477,7 @@ typedef _Setup = ({
   int startLevel,
   bool lessonPopups,
   bool levelUp,
+  bool hideCheck,
   bool offline,
   AssetBundle? bundle,
 });
@@ -496,7 +498,8 @@ Future<File> _createLedger(WidgetTester tester) async {
 /// clock of the test and would never complete in a teardown.
 ///
 /// Lesson pop-ups are off unless the test is about [lessonPopups], and so is the
-/// window for [startLevel] unless it is about that [levelUp]. [offline]
+/// window for [startLevel] unless it is about that [levelUp]. With [hideCheck]
+/// the next level is not checked until the test clears it. [offline]
 /// starts without market data and server time until [TradingApp.connect].
 void tradingTest(
   String name,
@@ -510,6 +513,7 @@ void tradingTest(
   int startLevel = 3,
   bool lessonPopups = false,
   bool levelUp = false,
+  bool hideCheck = false,
   bool offline = false,
   AssetBundle? bundle,
 }) {
@@ -525,6 +529,7 @@ void tradingTest(
       startLevel: startLevel,
       lessonPopups: lessonPopups,
       levelUp: levelUp,
+      hideCheck: hideCheck,
       offline: offline,
       bundle: bundle,
     ));

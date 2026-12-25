@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/ui/education/lesson_screen.dart';
+import 'package:stockgame/ui/theme.dart';
 
+import '../support/lesson_bundle.dart';
 import '../support/level_market.dart';
 import '../support/trading_app.dart';
 import '../support/trading_desk.dart' show noon;
@@ -12,6 +14,9 @@ Finder get _sheet => find.byType(BottomSheet);
 Finder get _window => find.byType(AlertDialog);
 Finder _in(Finder window, String text) =>
     find.descendant(of: window, matching: find.text(text));
+
+Finder _on(Finder window, Finder child) =>
+    find.descendant(of: window, matching: child);
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.tap(target);
@@ -84,6 +89,49 @@ void main() {
       await app.buy(1300);
       await _openSheet(tester);
       _expectAll(_sheet, ['%54,7', 'En çok %50 olabilir.']);
+      final bars = tester.widgetList<LinearProgressIndicator>(_on(
+          _sheet, find.byType(LinearProgressIndicator)));
+      expect([for (final bar in bars) bar.color], [
+        AppColors.accent, AppColors.accent, //
+        AppColors.warning, AppColors.accent,
+      ]);
+    });
+
+    tradingTest('with a stock whose price is missing', startLevel: 1,
+        (tester, app) async {
+      app.sql("INSERT INTO positions VALUES ('GONE', 'stock', 10, 1000)");
+      await app.buy(1);
+      await _openSheet(tester);
+      _expectAll(_sheet, [
+        '— / ₺102.000,00',
+        'Toplam değerin şu an hesaplanamıyor: bir fiyat eksik.',
+        '—',
+        'En çok %50 olabilir.',
+      ]);
+    });
+
+    final few = LessonBundle();
+    tradingTest('reads only the lessons that it names', startLevel: 1,
+        bundle: few, (tester, app) async {
+      for (final id in levelOneLessons.take(3)) {
+        await app.account.completeLesson(id);
+      }
+      await tester.pump();
+      await _openSheet(tester);
+      expect(_in(_sheet, 'Kalan: Parayı bölmek, Fon ve risk değeri'),
+          findsOneWidget);
+      expect(few.asked, ['parayi-bolmek', 'fon-ve-risk']);
+    });
+
+    tradingTest('names the lessons of the new level when it rises below it',
+        startLevel: 1, market: levelMarket, (tester, app) async {
+      await almostLevelTwo(app);
+      await _openSheet(tester);
+      await app.account.completeLesson('fon-ve-risk');
+      await tester.pumpAndSettle();
+      _expectAll(_sheet, ['Seviye 2 · Yatırımcı', '0/8 ders']);
+      expect(_on(_sheet, find.textContaining('Kalan: Mum grafikleri, ')),
+          findsOneWidget);
     });
 
     tradingTest('a condition that was met stays met', startLevel: 1,
@@ -254,6 +302,60 @@ void main() {
       await app.openStock();
       await app.tickAt(noon + 10000);
       await tester.pumpAndSettle();
+      expect(_window, findsNothing);
+    });
+
+    tradingTest('waits for the first evaluation', startLevel: 2,
+        levelUp: true, hideCheck: true, (tester, app) async {
+      await tester.pumpAndSettle();
+      expect(app.account.progress!.level, 2);
+      expect(_window, findsNothing);
+      app.account.hideCheck = false;
+      await app.buy(1);
+      await tester.pumpAndSettle();
+      expect(_in(_window, '2. seviyeye geçtin'), findsOneWidget);
+      await _tap(tester, find.text('Devam'));
+      expect(_window, findsNothing);
+    });
+
+    for (final (name, close) in [
+      ('Devam', (WidgetTester t) => _tap(t, find.text('Devam'))),
+      ('the back button', _back),
+    ]) {
+      tradingTest('a tap beside the window does not close it, $name does',
+          startLevel: 2, levelUp: true, (tester, app) async {
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(_window, findsOneWidget);
+        expect(app.account.progress!.levelShown, 1);
+        await close(tester);
+        expect(_window, findsNothing);
+        expect(app.account.progress!.levelShown, 2);
+      });
+    }
+
+    tradingTest('waits for the dividend pop-up in the office', startLevel: 1,
+        lessonPopups: true,
+        market: () => levelMarket(dividends: const [
+              DividendRecord(
+                  companyId: 'C1',
+                  announceMs: close3 - 86400000,
+                  exMs: close3 + 120000,
+                  amountPerShareKurus: 85),
+            ]), (tester, app) async {
+      await almostLevelTwo(app);
+      await app.jumpTo(close3 + 120000);
+      await tester.pumpAndSettle();
+      expect(_in(_window, 'Temettü'), findsOneWidget);
+      await app.account.completeLesson('fon-ve-risk');
+      await tester.pumpAndSettle();
+      expect(app.account.progress!.level, 2);
+      expect(_window, findsOneWidget);
+      expect(_in(_window, 'Temettü'), findsOneWidget);
+      await _tap(tester, find.text('Şimdi değil'));
+      expect(_in(_window, '2. seviyeye geçtin'), findsOneWidget);
+      await _tap(tester, find.text('Devam'));
       expect(_window, findsNothing);
     });
 

@@ -15,8 +15,11 @@ const levelOneLessons = [
 
 /// C1 is at 42.10 for an hour from [noon] and closes three days at 45.00; from
 /// the tick after that it is at [later]. C2 is at 50.00.
-MarketSnapshot levelMarket({int later = 4500}) {
-  final base = tradingMarket(hours: 1);
+MarketSnapshot levelMarket({
+  int later = 4500,
+  List<DividendRecord> dividends = const [],
+}) {
+  final base = tradingMarket(hours: 1, dividends: dividends);
   return MarketSnapshot(
     manifest: base.manifest,
     universe: base.universe,

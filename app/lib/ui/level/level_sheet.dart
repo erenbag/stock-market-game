@@ -42,26 +42,39 @@ class _LevelSheet extends StatefulWidget {
 
 class _LevelSheetState extends State<_LevelSheet> {
   Ticker? _ticker;
-  String? _language;
 
-  /// By lesson id; empty while loading.
+  /// The language and the level of [_titles].
+  (String, int)? _titlesFor;
+
+  /// Of the lessons that are left, by id; empty while loading.
   Map<String, String> _titles = const {};
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _ticker ??= Ticker(nowMs: AppScope.of(context).nowMs)..start();
-    final language = Localizations.localeOf(context).languageCode;
-    if (language == _language) return;
-    _language = language;
-    unawaited(_loadTitles(language));
+    final progress = AppScope.accountOf(context).progress;
+    if (progress == null || progress.nextRule == null) return;
+    final wanted =
+        (Localizations.localeOf(context).languageCode, progress.level);
+    if (wanted == _titlesFor) return;
+    _titlesFor = wanted;
+    unawaited(_loadTitles(wanted, _lessonsLeft(progress)));
   }
 
-  Future<void> _loadTitles(String language) async {
-    final titles =
-        await LessonLoader(DefaultAssetBundle.of(context)).titles(language);
-    if (mounted && language == _language) setState(() => _titles = titles);
+  Future<void> _loadTitles(
+      (String, int) wanted, List<LessonInfo> lessons) async {
+    final titles = await LessonLoader(DefaultAssetBundle.of(context))
+        .titles(lessons, wanted.$1);
+    if (mounted && wanted == _titlesFor) setState(() => _titles = titles);
   }
+
+  static List<LessonInfo> _lessonsLeft(ProgressState progress) => [
+        for (final lesson in lessonCatalog)
+          if (lesson.level == progress.level &&
+              !progress.lessonsDone.containsKey(lesson.id))
+            lesson,
+      ];
 
   @override
   void dispose() {
@@ -220,8 +233,7 @@ class _LevelSheetState extends State<_LevelSheet> {
   Widget _lessons(ProgressState progress) {
     final l10n = AppLocalizations.of(context)!;
     final lessons = lessonCatalog.where((l) => l.level == progress.level);
-    final left =
-        lessons.where((l) => !progress.lessonsDone.containsKey(l.id)).toList();
+    final left = _lessonsLeft(progress);
     final titles = [for (final lesson in left) ?_titles[lesson.id]];
     return _ConditionRow(
       label: l10n.levelLessons('${progress.level}'),

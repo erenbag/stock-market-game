@@ -212,11 +212,12 @@ class LessonLoader {
     return parseLesson(json, info);
   }
 
-  /// The titles of all lessons by id, without those whose file is broken.
-  Future<Map<String, String>> titles(String languageCode) async {
+  /// The titles of [lessons] by id, without those whose file is broken.
+  Future<Map<String, String>> titles(
+      Iterable<LessonInfo> lessons, String languageCode) async {
     final titles = <String, String>{};
     await Future.wait([
-      for (final info in lessonCatalog)
+      for (final info in lessons)
         () async {
           try {
             titles[info.id] = (await load(info, languageCode)).title;

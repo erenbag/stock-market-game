@@ -44,8 +44,8 @@ class _EducationScreenState extends State<EducationScreen> {
   }
 
   Future<void> _loadTitles(String language) async {
-    final titles =
-        await LessonLoader(DefaultAssetBundle.of(context)).titles(language);
+    final titles = await LessonLoader(DefaultAssetBundle.of(context))
+        .titles(lessonCatalog, language);
     if (mounted && language == _language) setState(() => _titles = titles);
   }
 

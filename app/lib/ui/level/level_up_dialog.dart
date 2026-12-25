@@ -72,7 +72,8 @@ class LevelUpWindow extends NavigatorObserver {
     _shown = level;
     await showDialog<void>(
       context: context,
-      barrierLabel: AppLocalizations.of(context)!.windowClose,
+      // A stray tap must not use up the window.
+      barrierDismissible: false,
       builder: (_) => _LevelUpDialog(from: from, level: level),
     );
     await _account?.markLevelShown(level);

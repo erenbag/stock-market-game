@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 
+import '../support/level_market.dart';
 import '../support/trading_app.dart';
 import '../support/trading_desk.dart' show noon;
 
@@ -85,6 +86,21 @@ void main() {
       expect(find.text('Zarar kes iptal edildi.'), findsOneWidget);
       expect(_on(_stop, find.text('Zarar kes · 2. seviyede açılır')),
           findsOneWidget);
+    });
+
+    test('opens at once when the level rises', market: levelMarket,
+        (tester, app) async {
+      await almostLevelTwo(app);
+      await app.openPortfolio();
+      expect(_on(_stop, find.byIcon(Icons.lock_outline)), findsOneWidget);
+      expect(await app.account.completeLesson('fon-ve-risk'), isTrue);
+      await tester.pumpAndSettle();
+      expect(_on(_stop, find.text('Zarar kes koy')), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      await tester.tap(find.text('Devam'));
+      await tester.pumpAndSettle();
+      await _tap(tester, _stop);
+      expect(find.byKey(const ValueKey('stop-confirm')), findsOneWidget);
     });
 
     test('is open at level 2', startLevel: 2, (tester, app) async {
