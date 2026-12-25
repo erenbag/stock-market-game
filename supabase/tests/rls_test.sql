@@ -2,7 +2,7 @@
 -- Run: npx supabase@3.8.0 test db
 -- Player A is a0000000-…-01, player B is b0000000-…-02. Everything is rolled back.
 begin;
-select plan(55);
+select plan(58);
 
 -- The three helpers do what PostgREST does for a request: set the claims, then the role.
 create function pg_temp.sign_in(player uuid) returns void language plpgsql as $$
@@ -93,26 +93,26 @@ select pg_temp.sign_in('a0000000-0000-4000-8000-000000000001');
 select is(current_user::text, 'authenticated', 'the role is really switched');
 select throws_ok(
   $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
-     values ('a0000000-0000-4000-8000-000000000001', 2, 2, '\x01') $$,
+     values ('a0000000-0000-4000-8000-000000000001', 2, 2, '\x1f8b01') $$,
   'P0001', 'the first version must be 1 but is 2', 'a first copy cannot start at version 2');
 select throws_ok(
   $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
-     values ('a0000000-0000-4000-8000-000000000001', 0, 2, '\x01') $$,
+     values ('a0000000-0000-4000-8000-000000000001', 0, 2, '\x1f8b01') $$,
   'P0001', 'the first version must be 1 but is 0', 'nor at version 0');
 select lives_ok(
   $$ insert into public.progress_copies
        (user_id, version, ledger_schema, market_marker, ledger_gz, updated_at)
-     values ('a0000000-0000-4000-8000-000000000001', 1, 2, 'market-1', '\xa1',
+     values ('a0000000-0000-4000-8000-000000000001', 1, 2, 'market-1', '\x1f8ba1',
              '2001-01-01T00:00:00Z') $$,
   'A stores a first copy');
 select results_eq(
   $$ select version, ledger_schema, market_marker, ledger_gz from public.progress_copies $$,
-  $$ values (1::bigint, 2, 'market-1', '\xa1'::bytea) $$,
+  $$ values (1::bigint, 2, 'market-1', '\x1f8ba1'::bytea) $$,
   'A reads it back');
 select is((select updated_at from public.progress_copies), now(),
   'the time of an insert is the server''s, not the one the client sent');
 select is(pg_temp.touched(
-  $$ update public.progress_copies set version = 2, ledger_gz = '\xa2',
+  $$ update public.progress_copies set version = 2, ledger_gz = '\x1f8ba2',
        updated_at = '2001-01-01T00:00:00Z' where version = 1 $$), 1::bigint,
   'version 1 becomes 2');
 select is((select updated_at from public.progress_copies), now(),
@@ -127,7 +127,7 @@ select throws_ok(
   $$ update public.progress_copies set version = 6 where version = 4 $$,
   'P0001', 'version must be 5 but is 6', 'a version cannot be skipped');
 select throws_ok(
-  $$ update public.progress_copies set version = 4, ledger_gz = '\xff' where version = 4 $$,
+  $$ update public.progress_copies set version = 4, ledger_gz = '\x1f8bff' where version = 4 $$,
   'P0001', 'version must be 5 but is 4', 'a copy cannot change under the same version');
 select throws_ok(
   $$ update public.progress_copies set version = 3 where version = 4 $$,
@@ -137,11 +137,15 @@ select throws_ok(
   'P0001', 'version must be 5 but is <NULL>', 'a version cannot be null');
 select throws_ok(
   $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
-     values ('a0000000-0000-4000-8000-000000000001', 5, 2, '\xff')
+     values ('a0000000-0000-4000-8000-000000000001', 5, 2, '\x1f8bff')
      on conflict (user_id) do update
        set version = excluded.version, ledger_gz = excluded.ledger_gz $$,
   'P0001', 'the first version must be 1 but is 5',
   'an upsert cannot replace a copy without knowing its version');
+select throws_ok(
+  $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
+     values ('a0000000-0000-4000-8000-000000000001', 1, 2, '\x1f8bff') $$,
+  '23505', null, 'the first upload of a second phone is refused');
 select throws_ok(
   $$ update public.progress_copies set version = 5, ledger_schema = 0 $$,
   '23514', null, 'a ledger schema below 1 is refused');
@@ -149,16 +153,31 @@ select throws_ok(
   $$ update public.progress_copies set version = 5, ledger_gz = null $$,
   '23502', null, 'a copy without a ledger is refused');
 
--- 3. Size limits ---------------------------------------------------------------------------
+-- 3. Size and form of the ledger ---------------------------------------------------------------------------
 
 select lives_ok(
   $$ update public.progress_copies set version = 5,
-       ledger_gz = convert_to(repeat('x', 2097152), 'UTF8') $$,
+       ledger_gz = '\x1f8b'::bytea || convert_to(repeat('x', 2097150), 'UTF8') $$,
   'a ledger of exactly 2 MiB fits');
 select throws_ok(
   $$ update public.progress_copies set version = 6,
-       ledger_gz = convert_to(repeat('x', 2097153), 'UTF8') $$,
-  '23514', null, 'one byte more is refused');
+       ledger_gz = '\x1f8b'::bytea || convert_to(repeat('x', 2097151), 'UTF8') $$,
+  '23514',
+  'new row for relation "progress_copies" violates check constraint "progress_copies_ledger_gz_check"',
+  'one byte more is refused');
+-- Two ways a client can send the bytes wrongly in JSON; both arrive as text, not as gzip.
+select throws_ok(
+  $$ update public.progress_copies set version = 6, ledger_gz = j.ledger_gz
+     from json_to_record('{"ledger_gz": "H4sIAAAAAAAA"}') as j(ledger_gz bytea) $$,
+  '23514',
+  'new row for relation "progress_copies" violates check constraint "ledger_gz_is_gzip"',
+  'base64 text is refused');
+select throws_ok(
+  $$ update public.progress_copies set version = 6, ledger_gz = j.ledger_gz
+     from json_to_record('{"ledger_gz": [31, 139, 8, 0]}') as j(ledger_gz bytea) $$,
+  '23514',
+  'new row for relation "progress_copies" violates check constraint "ledger_gz_is_gzip"',
+  'a JSON array of numbers is refused');
 select lives_ok(
   $$ update public.progress_copies set version = 6, market_marker = repeat('x', 1024) $$,
   'a market marker of 1024 bytes fits');
@@ -172,12 +191,12 @@ select pg_temp.sign_in('b0000000-0000-4000-8000-000000000002');
 select is_empty($$ select user_id from public.progress_copies $$, 'B does not see A''s copy');
 select throws_ok(
   $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
-     values ('a0000000-0000-4000-8000-000000000001', 1, 2, '\xff') $$,
+     values ('a0000000-0000-4000-8000-000000000001', 1, 2, '\x1f8bff') $$,
   '42501', 'new row violates row-level security policy for table "progress_copies"',
   'B cannot insert in A''s name');
 select lives_ok(
   $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
-     values ('b0000000-0000-4000-8000-000000000002', 1, 2, '\xb1') $$,
+     values ('b0000000-0000-4000-8000-000000000002', 1, 2, '\x1f8bb1') $$,
   'B stores a copy of their own');
 
 select pg_temp.sign_in('a0000000-0000-4000-8000-000000000001');
@@ -186,7 +205,7 @@ select is_empty(
      where user_id = 'b0000000-0000-4000-8000-000000000002' $$,
   'A reads 0 rows of B');
 select is(pg_temp.touched(
-  $$ update public.progress_copies set version = 2, ledger_gz = '\xff'
+  $$ update public.progress_copies set version = 2, ledger_gz = '\x1f8bff'
      where user_id = 'b0000000-0000-4000-8000-000000000002' $$), 0::bigint,
   'A updates 0 rows of B');
 select throws_ok(
@@ -210,7 +229,7 @@ select throws_ok($$ select 1 from public.progress_copies $$,
   '42501', 'permission denied for table progress_copies', 'anon cannot read');
 select throws_ok(
   $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
-     values ('a0000000-0000-4000-8000-000000000001', 1, 2, '\xff') $$,
+     values ('a0000000-0000-4000-8000-000000000001', 1, 2, '\x1f8bff') $$,
   '42501', 'permission denied for table progress_copies', 'anon cannot insert');
 select throws_ok($$ update public.progress_copies set version = 7 $$,
   '42501', 'permission denied for table progress_copies', 'anon cannot update');
@@ -264,7 +283,7 @@ select is((select count(*) from public.progress_copies
 select pg_temp.sign_in('a0000000-0000-4000-8000-000000000001');
 select throws_ok(
   $$ insert into public.progress_copies (user_id, version, ledger_schema, ledger_gz)
-     values ('a0000000-0000-4000-8000-000000000001', 1, 2, '\xff') $$,
+     values ('a0000000-0000-4000-8000-000000000001', 1, 2, '\x1f8bff') $$,
   '23503', null, 'the old session of a deleted account cannot write');
 select lives_ok($$ select public.delete_my_account() $$,
   'a repeated delete, after a lost answer, is no error');

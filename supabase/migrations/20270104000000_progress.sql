@@ -10,7 +10,9 @@ create table public.progress_copies (
   -- column would be a way around the limit of ledger_gz.
   market_marker text check (octet_length(market_marker) <= 1024),
   ledger_gz     bytea not null check (octet_length(ledger_gz) <= 2097152), -- gzip(SQLite file)
-  updated_at    timestamptz not null default now()
+  updated_at    timestamptz not null default now(),
+  -- Base64 text or a JSON array would be stored as is and fail only at the restore.
+  constraint ledger_gz_is_gzip check (substr(ledger_gz, 1, 2) = '\x1f8b')
 );
 
 alter table public.progress_copies enable row level security;

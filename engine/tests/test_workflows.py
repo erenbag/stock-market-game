@@ -451,6 +451,12 @@ def test_supabase_job_tests_a_local_database_with_a_pinned_cli():
 
 
 def test_supabase_cli_has_one_version_everywhere():
-    files = [CI, REPO / "supabase/config.toml", *(REPO / "supabase/tests").glob("*.sql")]
-    versions = [v for f in files for v in re.findall(r"supabase@(\S+)", f.read_text(encoding="utf-8"))]
-    assert versions and set(versions) == {"3.8.0"}
+    files = [
+        CI,
+        REPO / "supabase/config.toml",
+        REPO / "docs/veri-modeli.md",
+        *(REPO / "supabase/tests").glob("*.sql"),
+    ]
+    for f in files:
+        versions = re.findall(r"supabase@([^\s`]+)", f.read_text(encoding="utf-8"))
+        assert versions and set(versions) == {"3.8.0"}, f.name

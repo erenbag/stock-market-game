@@ -631,7 +631,8 @@ create table public.progress_copies (
   ledger_schema integer not null check (ledger_schema >= 1), -- user_version of the SQLite file
   market_marker text check (octet_length(market_marker) <= 1024), -- settings.market_marker
   ledger_gz     bytea not null check (octet_length(ledger_gz) <= 2097152), -- gzip(SQLite file)
-  updated_at    timestamptz not null default now()
+  updated_at    timestamptz not null default now(),
+  constraint ledger_gz_is_gzip check (substr(ledger_gz, 1, 2) = '\x1f8b')
 );
 
 alter table public.progress_copies enable row level security;
@@ -677,11 +678,20 @@ Bu metin `supabase/migrations/20270104000000_progress.sql` ile aynıdır ve yere
 - **`service_role` da yetkisizdir.** Supabase yeni tabloda üç API rolüne de her hakkı verir (`TRUNCATE` dahil; satır düzeyi güvenlik onu durdurmaz). Gizli anahtar sızsa bile defterler onunla okunamaz. Kullanıcı silmek için bu hak gerekmez.
 - **İlk sürüm 1 olmak zorundadır.** Böylece `upsert`, sürümünü bilmediği bir kopyanın yerine geçemez; yükleme ya 1 ile `insert` ya da aşağıdaki `update`'tir.
 - **`market_marker` en çok 1024 bayttır** (iz yaklaşık 200 bayt). Sınırsız metin sütunu 2 MiB sınırının etrafından dolaşma yolu olurdu.
+- **`ledger_gz` gzip baytlarıyla (`1f 8b`) başlamalıdır.** Yanlış kodlanmış kopya yüklenirken yakalanır, geri yüklenirken değil.
 - **Silinmiş hesabın eski oturumu yazamaz:** belirteç bir süre daha geçerlidir ama `auth.users` satırı olmadığından ekleme `23503` verir.
 
 **Kopya:** `VACUUM INTO` ile alınan defter dosyası, gzip'li. Kopyadan `settings` satırları silinir ve `install_id` sıfırlardan oluşan bir değer olur; ikisi de cihazdan çıkmaz. Silinen baytlar boş sayfalarda kalmasın diye kopya ikinci bir `VACUUM INTO` ile yeniden yazılır, sonra gzip'lenir. İndirilen fiyat dosyaları, cihaz bilgisi, konum ve iletişim bilgisi de çıkmaz (NFR-07). Kopyanın boyutu 5.000 işlemlik defterle ölçülür ve buraya yazılır; sınır 2 MiB'dir.
 
-**Yükleme:** `update … set ledger_gz = ?, version = version + 1 where user_id = auth.uid() and version = ?`; 0 satır → araya başka telefon girmiştir. Yalnız oyuncunun işi (emir, ders) "değişti" sayılır; yakalama iki telefonda aynı sonucu verir, sayılmaz.
+**Yükleme:** ilk kopya `insert` ile, sürüm 1 olarak yazılır; `23505` gelirse başka telefon önce davranmıştır. Sonrakiler (N: telefonun bildiği sürüm):
+
+```
+PATCH /rest/v1/progress_copies?version=eq.N&select=version
+Prefer: return=representation
+{"version": N+1, "ledger_schema": …, "market_marker": …, "ledger_gz": "\\x1f8b…"}
+```
+
+REST üzerinden `version = version + 1` yazılamaz, yeni sürümü istemci gönderir. Kullanıcı süzgeci gerekmez, RLS yalnız kendi satırını gösterir. `select=version` yüklenen defterin geri inmesini önler. `ledger_gz` onaltılık metindir (`\x` ile başlar; istek dosyanın yaklaşık iki katıdır). Base64 ya da sayı dizisi gönderilirse sunucu `ledger_gz_is_gzip` ile reddeder. Yanıt `[]` ise araya başka telefon girmiştir. Yalnız oyuncunun işi (emir, ders) "değişti" sayılır; yakalama iki telefonda aynı sonucu verir, sayılmaz.
 
 | Durum | Yapılan |
 | --- | --- |
