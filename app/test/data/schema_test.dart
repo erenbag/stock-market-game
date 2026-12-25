@@ -55,6 +55,35 @@ void main() {
     }
   });
 
+  // A DateTime ends at 8.64e15 ms; the last day is left for the time zone.
+  const latest = 8639999913600000;
+  const tooLate = latest + 1;
+
+  group('news time_ms', () {
+    List<Object?> news(int timeMs) => [
+          for (final t in [1798780730000, timeMs])
+            {
+              'id': 'n$t',
+              'time_ms': t,
+              'kind': 'fundamental',
+              'template_id': 'recall',
+              'company_id': 'A',
+              'sector_id': null,
+              'params': <String, dynamic>{},
+            },
+        ];
+    test('up to the last day that a DateTime knows', () {
+      expect(NewsItem.listFromJson(news(0)).last.timeMs, 0);
+      expect(NewsItem.listFromJson(news(latest)).last.timeMs, 8639999913600000);
+    });
+    for (final bad in [-1, tooLate, 9000000000000000]) {
+      test('one row with $bad: the file is refused', () {
+        expect(() => NewsItem.listFromJson(news(bad)),
+            throwsA(isA<SchemaException>()));
+      });
+    }
+  });
+
   group('news follow_up_of', () {
     Map<String, dynamic> row() => {
           'id': '1798780730000-SFBT-rumor_confirmed_documents',
@@ -246,6 +275,12 @@ void main() {
       ('company_id not a string', file([dividend()..['company_id'] = 1])),
       ('announce_ms a double', file([dividend()..['announce_ms'] = 1.0])),
       ('announce_ms missing', file([dividend()..remove('announce_ms')])),
+      ('announce_ms negative', file([dividend()..['announce_ms'] = -1])),
+      ('announce_ms too late', file([dividend()..['announce_ms'] = tooLate])),
+      ('ex_ms negative', file([dividend()..['ex_ms'] = -1])),
+      ('ex_ms too late', file([dividend()..['ex_ms'] = tooLate])),
+      ('report time_ms negative', reports([report()..['time_ms'] = -1])),
+      ('report time_ms too late', reports([report()..['time_ms'] = tooLate])),
       ('no earnings', {'dividends': <Object?>[]}),
       ('earnings not a list', reports(<String, Object?>{})),
       ('report not an object', reports([1])),

@@ -50,6 +50,16 @@ int _posInt(Object? v, String what) {
   return i;
 }
 
+/// The end of what a [DateTime] can hold, less a day for the time zone.
+const int _maxTimeMs = 8640000000000000 - 86400000;
+
+/// A time that will be shown as a date.
+int _timeMs(Object? v, String what) {
+  final t = _nonNegInt(v, what);
+  if (t > _maxTimeMs) throw SchemaException('$what is out of range');
+  return t;
+}
+
 String _str(Object? v, String what) {
   if (v is String) return v;
   throw SchemaException('$what must be a string');
@@ -333,7 +343,7 @@ class NewsItem {
     final m = _map(json, 'news item');
     return NewsItem(
       id: _str(m['id'], 'news.id'),
-      timeMs: _int(m['time_ms'], 'news.time_ms'),
+      timeMs: _timeMs(m['time_ms'], 'news.time_ms'),
       kind: _str(m['kind'], 'news.kind'),
       templateId: _str(m['template_id'], 'news.template_id'),
       companyId: _strOrNull(m['company_id'], 'news.company_id'),
@@ -431,7 +441,7 @@ class Corporate {
 
   static EarningsRecord _report(Map<String, dynamic> e) => EarningsRecord(
         companyId: _str(e['company_id'], 'earnings.company_id'),
-        timeMs: _int(e['time_ms'], 'earnings.time_ms'),
+        timeMs: _timeMs(e['time_ms'], 'earnings.time_ms'),
         netIncomeKurus: _int(e['net_income_kurus'], 'earnings.net_income_kurus'),
         bookValuePerShareKurus: _nonNegInt(e['book_value_per_share_kurus'],
             'earnings.book_value_per_share_kurus'),
@@ -439,8 +449,8 @@ class Corporate {
 
   static DividendRecord _dividend(Map<String, dynamic> d) => DividendRecord(
         companyId: _str(d['company_id'], 'dividend.company_id'),
-        announceMs: _int(d['announce_ms'], 'dividend.announce_ms'),
-        exMs: _int(d['ex_ms'], 'dividend.ex_ms'),
+        announceMs: _timeMs(d['announce_ms'], 'dividend.announce_ms'),
+        exMs: _timeMs(d['ex_ms'], 'dividend.ex_ms'),
         amountPerShareKurus: _nonNegInt(
             d['amount_per_share_kurus'], 'dividend.amount_per_share_kurus'),
       );
