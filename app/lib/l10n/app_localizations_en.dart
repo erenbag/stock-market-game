@@ -865,6 +865,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Starting over did not work. Your old account is still in place; try again in a moment.';
 
   @override
+  String get startOverKept =>
+      'Your saved account is fine. You can go on where you left off.';
+
+  @override
   String get blockAppOutdated =>
       'Your saved account belongs to a newer version of the app. Update the app to trade.';
 

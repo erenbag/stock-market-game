@@ -1403,6 +1403,12 @@ abstract class AppLocalizations {
   /// **'Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
   String get startOverFailed;
 
+  /// No description provided for @startOverKept.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.'**
+  String get startOverKept;
+
   /// No description provided for @blockAppOutdated.
   ///
   /// In tr, this message translates to:

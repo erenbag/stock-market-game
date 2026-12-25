@@ -282,6 +282,7 @@
   "@startOverBody": {"placeholders": {"cash": {"type": "String"}}},
   "startOverCancel": "Cancel",
   "startOverFailed": "Starting over did not work. Your old account is still in place; try again in a moment.",
+  "startOverKept": "Your saved account is fine. You can go on where you left off.",
   "blockAppOutdated": "Your saved account belongs to a newer version of the app. Update the app to trade.",
   "blockClockBehind": "The clock was corrected and is now behind your last activity. Trading opens by itself when the time catches up.",
   "blockDataEnded": "The downloaded market data has run out. Trading opens again when you connect to the internet.",

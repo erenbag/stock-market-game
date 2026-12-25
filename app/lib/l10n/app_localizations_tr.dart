@@ -861,6 +861,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
 
   @override
+  String get startOverKept =>
+      'Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.';
+
+  @override
   String get blockAppOutdated =>
       'Hesap kaydın uygulamanın daha yeni bir sürümüne ait. İşlem yapmak için uygulamayı güncelle.';
 

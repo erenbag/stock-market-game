@@ -78,7 +78,7 @@ void main() {
     FlutterError.onError = (details) => reported.add(details.exception);
     await app.market.start();
     app.account.start();
-    expect(await app.account.startOver(), isTrue);
+    expect(await app.account.startOver(), StartOver.startedOver);
     expect(reported, hasLength(1));
     expect(app.account.account!.cashKurus, 10000000);
     expect(

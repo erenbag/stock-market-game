@@ -264,6 +264,10 @@ class _Rig {
       ..failWith = null;
   }
 
+  /// Leaves something in the ledger that only its audit finds (A-14).
+  void spoil() =>
+      raw.execute("INSERT INTO lesson_progress VALUES ('x', 9000000000000000)");
+
   void dispose() {
     _disposed = true;
     account.dispose();
@@ -2120,7 +2124,7 @@ void main() {
 
       File kept(int n) => File(
           p.join(file.parent.path, 'ledger-damaged-$n', 'ledger.sqlite'));
-      expect(await account.startOver(), isTrue);
+      expect(await account.startOver(), StartOver.startedOver);
       expect(account.canTrade(noon), isTrue);
       expect(account.account!.cashKurus, 10000000);
       expect(account.progress!.level, 1);
@@ -2141,7 +2145,7 @@ void main() {
       final again = onFile(rig, file);
       again.start();
       await again.idle;
-      expect(await again.startOver(), isTrue);
+      expect(await again.startOver(), StartOver.startedOver);
       expect(again.account!.cashKurus, 10000000);
       expect(kept(1).readAsBytesSync(), first);
       expect(kept(2).readAsBytesSync(), second);
@@ -2153,20 +2157,23 @@ void main() {
       final file = await damagedLedger();
       final before = file.readAsBytesSync();
       var stuck = true;
-      final account =
-          onFile(rig, file, moved: () => stuck ? StuckFile(file) : file);
+      final account = onFile(rig, file, moved: () {
+        if (!stuck) return file;
+        // Not before the check, which opens the ledger: SQLite removes it then.
+        File('${file.path}-wal').writeAsStringSync('wal');
+        return StuckFile(file);
+      });
       account.start();
       await rig.market.start();
       await account.idle;
-      File('${file.path}-wal').writeAsStringSync('wal');
 
-      expect(await account.startOver(), isFalse);
+      expect(await account.startOver(), StartOver.failed);
       expect(account.tradeBlock(noon), TradeBlock.ledgerDamaged);
       expect(file.readAsBytesSync(), before);
       expect(beside(file), ['ledger-damaged-1', 'ledger.sqlite']);
 
       stuck = false;
-      expect(await account.startOver(), isTrue);
+      expect(await account.startOver(), StartOver.startedOver);
       expect(account.account!.cashKurus, 10000000);
       final kept = p.join(file.parent.path, 'ledger-damaged-1');
       expect(File(p.join(kept, 'ledger.sqlite')).readAsBytesSync(), before);
@@ -2206,7 +2213,7 @@ void main() {
       expect(await account.completeLesson('al-sat'), isFalse);
       expect(blocks, [TradeBlock.ledgerDamaged]);
       expect(rig.reported, hasLength(1));
-      expect(await account.startOver(), isTrue);
+      expect(await account.startOver(), StartOver.startedOver);
       expect(await account.completeLesson('al-sat'), isTrue);
       expect(account.progress!.lessonsDone.keys, ['al-sat']);
       rig.reported.clear();
@@ -2221,7 +2228,7 @@ void main() {
       expect(account.account!.cashKurus, 10000000);
       expect(account.tradeBlock(noon), TradeBlock.ledgerDamaged);
       expect(rig.reported, hasLength(1));
-      expect(await account.startOver(), isTrue);
+      expect(await account.startOver(), StartOver.startedOver);
       await account.idle;
       expect(account.canTrade(noon), isTrue);
       expect(account.progress!.next, isNotNull);
@@ -2236,6 +2243,7 @@ void main() {
         ..failWhereWith = corrupt;
       expect(await rig.buy(1), rejectedWith(TradeError.ledgerDamaged));
       rig.faults.failWhere = null; // it would open and work again
+      rig.spoil();
       await rig.pause();
       await rig.resume();
       expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
@@ -2247,9 +2255,95 @@ void main() {
       expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
       expect(rig.openAttempts, 1);
 
-      expect(await rig.account.startOver(), isTrue);
+      expect(await rig.account.startOver(), StartOver.startedOver);
       expect(rig.archived, hasLength(1));
       expect(rig.account.canTrade(noon), isTrue);
+      rig.reported.clear();
+    });
+
+    test('a single false error on a healthy ledger costs nothing', () async {
+      final rig = _Rig();
+      final file = TempLedger.create().file;
+      final faults = _Faults();
+      final account = AccountController(
+          market: rig.market,
+          openLedger: () => LedgerDatabase.openWith(
+              file, (e) => LedgerDatabase(e.interceptWith(faults))),
+          archiveLedger: (reason) => archiveLedger(file, reason));
+      open.add(account);
+      addTearDown(() => close(account));
+      Future<OrderResult> buy(String id, int qty) => account.tradeStock(
+          clientOrderId: id, companyId: 'C1', side: TradeSide.buy, qty: qty);
+      account.start();
+      await rig.market.start();
+      await buy('x', 10);
+      await account.completeLesson('al-sat');
+      faults
+        ..failWhere = 'INTO "trades"'
+        ..failWhereWith = corrupt;
+      expect(await buy('y', 1), rejectedWith(TradeError.ledgerDamaged));
+      faults.failWhere = null;
+
+      expect(await account.startOver(), StartOver.kept);
+      expect(beside(file).where((n) => n.startsWith('ledger-')), isEmpty);
+      expect(account.canTrade(noon), isTrue);
+      expect(account.account!.cashKurus, 9957858);
+      expect(account.movements, hasLength(1));
+      expect(account.progress!.lessonsDone.keys, ['al-sat']);
+      expect(await buy('y', 1), isA<OrderDone>());
+      expect(account.account!.cashKurus, 9953644);
+      rig.reported.clear();
+    });
+
+    test('while the app is paused a healthy ledger waits for the clock',
+        () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.buy(10);
+      rig.faults
+        ..failWhere = 'INTO "trades"'
+        ..failWhereWith = corrupt;
+      await rig.buy(1, id: 'buy-2');
+      rig.faults.failWhere = null;
+      await rig.pause();
+      expect(await rig.account.startOver(), StartOver.kept);
+      expect(rig.account.canTrade(noon), isFalse);
+      await rig.resume();
+      expect(rig.account.canTrade(noon), isTrue);
+      expect(rig.account.account!.cashKurus, 9957858);
+      expect(rig.archived, isEmpty);
+      rig.reported.clear();
+    });
+
+    test('a check that fails is no proof: the ledger is put aside', () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.buy(10);
+      rig.faults
+        ..failWhere = 'INTO "trades"'
+        ..failWhereWith = corrupt;
+      await rig.buy(1, id: 'buy-2');
+      rig.faults
+        ..failWhere = 'integrity_check'
+        ..failWhereWith = StateError('no check');
+      expect(await rig.account.startOver(), StartOver.startedOver);
+      expect(rig.archived, [ArchiveReason.damaged]);
+      expect(rig.account.account!.cashKurus, 10000000);
+      rig.reported.clear();
+    });
+
+    test('nothing is moved while the check still opens the ledger', () async {
+      final rig = _Rig(openTimeout: const Duration(milliseconds: 50))
+        ..openError = corrupt;
+      await rig.start();
+      rig.openError = null;
+      final gate = rig.openGate = Completer<void>();
+      expect(await rig.account.startOver(), StartOver.failed);
+      expect(rig.archived, isEmpty);
+      gate.complete();
+      await pumpEventQueue();
+      expect(await rig.account.startOver(), StartOver.startedOver);
+      expect(rig.archived, hasLength(1));
       rig.reported.clear();
     });
 
@@ -2257,14 +2351,14 @@ void main() {
       final rig = _Rig();
       final file = TempLedger.create().file;
       final account = onFile(rig, file);
-      expect(await account.startOver(), isFalse); // not even open yet
+      expect(await account.startOver(), StartOver.failed); // not even open yet
       account.start();
       await rig.market.start();
       await account.tradeStock(
           clientOrderId: 'x', companyId: 'C1', side: TradeSide.buy, qty: 10);
       await account.idle;
       final before = beside(file);
-      expect(await account.startOver(), isFalse);
+      expect(await account.startOver(), StartOver.failed);
       expect(beside(file), before);
       expect(account.account!.cashKurus, 9957858);
       expect(account.canTrade(noon), isTrue);
@@ -2277,7 +2371,7 @@ void main() {
       final account = onFile(rig, file);
       account.start();
       await rig.market.start();
-      expect(await account.startOver(), isTrue);
+      expect(await account.startOver(), StartOver.startedOver);
       expect(File('${file.path}.lost-v1').readAsStringSync(), 'backup');
       expect(File('${file.path}.backup-v1').existsSync(), isFalse);
       rig.reported.clear();
@@ -2302,7 +2396,7 @@ void main() {
         final rig = _Rig()..openError = error;
         await rig.start();
         expect(rig.account.tradeBlock(noon), block);
-        expect(await rig.account.startOver(), isFalse);
+        expect(await rig.account.startOver(), StartOver.failed);
         expect(rig.archived, isEmpty);
         expect(rig.reported, hasLength(reports));
         rig.reported.clear();
@@ -2328,9 +2422,10 @@ void main() {
           rejectedWith(TradeError.ledgerDamaged));
       expect(rig.account.tradeBlock(rig.now), TradeBlock.ledgerDamaged);
       expect(rig.account.account!.positions, isNotEmpty);
+      rig.spoil();
 
       rig.notified = 0;
-      expect(await rig.account.startOver(), isTrue);
+      expect(await rig.account.startOver(), StartOver.startedOver);
       expect(rig.archived, [ArchiveReason.damaged]);
       expect(rig.notified, 1);
       final account = rig.account;
@@ -2351,7 +2446,7 @@ void main() {
       rig.openError = null;
       expect(
           await Future.wait([rig.account.startOver(), rig.account.startOver()]),
-          [true, false]);
+          [StartOver.startedOver, StartOver.failed]);
       expect(rig.archived, hasLength(1));
       await rig.account.idle;
       expect(rig.account.progress!.next, isNotNull);
@@ -2374,11 +2469,11 @@ void main() {
       await rig.market.refreshNow();
       final order = rig.buy(10);
       await pumpEventQueue();
-      expect(rig.openAttempts, 1);
+      expect(rig.openAttempts, 2); // the second one was the check
       gate.complete();
-      expect(await done, isTrue);
+      expect(await done, StartOver.startedOver);
       expect(await order, isA<OrderDone>());
-      expect(rig.openAttempts, 2);
+      expect(rig.openAttempts, 3);
       expect(rig.account.account!.cashKurus, 9957858);
       rig.reported.clear();
     });
@@ -2394,7 +2489,7 @@ void main() {
       _appState(AppLifecycleState.paused);
       rig.now = noon + _hour;
       gate.complete();
-      expect(await done, isTrue);
+      expect(await done, StartOver.startedOver);
       await rig.account.idle;
       await rig.resume();
       expect(rig.account.canTrade(rig.now), isTrue);
@@ -2407,7 +2502,7 @@ void main() {
       final rig = _Rig()..openError = corrupt;
       await rig.start();
       rig.openError = _diskFull;
-      expect(await rig.account.startOver(), isTrue);
+      expect(await rig.account.startOver(), StartOver.startedOver);
       expect(rig.account.tradeBlock(noon), TradeBlock.storage);
       rig.openError = null;
       await rig.tickAt(noon + 10000);
@@ -2423,12 +2518,13 @@ void main() {
         ..failWhere = 'INTO "trades"'
         ..failWhereWith = corrupt;
       await rig.buy(1);
+      rig.spoil();
       rig.closeError = StateError('still open');
-      expect(await rig.account.startOver(), isFalse);
+      expect(await rig.account.startOver(), StartOver.failed);
       expect(rig.archived, isEmpty);
       expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
       rig.closeError = null;
-      expect(await rig.account.startOver(), isTrue);
+      expect(await rig.account.startOver(), StartOver.startedOver);
       expect(rig.account.canTrade(noon), isTrue);
       rig.reported.clear();
     });

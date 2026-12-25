@@ -172,9 +172,15 @@ void main() {
       await app.account.idle;
     }
     await _tap(tester, _confirm);
+    // It does open, and nothing is wrong with it.
+    expect(
+        find.text('Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.'),
+        findsOneWidget);
+    await _tap(tester, find.text('Tamam'));
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.text(_reason), findsNothing);
-    expect(find.text('Nakit ₺100.000,00'), findsOneWidget);
-    expect(app.trades, 0);
+    expect(find.text('Nakit ₺99.578,58'), findsOneWidget);
+    expect(app.trades, 1);
   });
 
   tradingTest('a level reached again has its window again',

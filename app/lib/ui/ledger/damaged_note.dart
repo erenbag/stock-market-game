@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../account_controller.dart';
 import '../../app_scope.dart';
 import '../../config/game_config.g.dart';
 import '../../domain/money.dart';
@@ -7,7 +10,8 @@ import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
 
-/// Puts a damaged ledger aside and opens a new account, after a question. Part
+/// Puts a damaged ledger aside and opens a new account, after a question, or
+/// says that the ledger turned out to be sound. Part
 /// of the [ReasonBox] that says why.
 class StartOverButton extends StatefulWidget {
   const StartOverButton({super.key});
@@ -22,6 +26,7 @@ class _StartOverButtonState extends State<StartOverButton> {
 
   Future<void> _startOver() async {
     final account = AppScope.accountOf(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
     setState(() {
       _busy = true;
       _failed = false;
@@ -31,12 +36,20 @@ class _StartOverButtonState extends State<StartOverButton> {
       barrierLabel: AppLocalizations.of(context)!.windowClose,
       builder: (_) => const _StartOverDialog(),
     );
-    final failed = goOn == true && !await account.startOver();
+    final result = goOn == true ? await account.startOver() : null;
+    // Not a snack bar, which would be behind an open sheet.
+    if (result == StartOver.kept && navigator.mounted) {
+      unawaited(showDialog<void>(
+        context: navigator.context,
+        barrierLabel: AppLocalizations.of(navigator.context)!.windowClose,
+        builder: (_) => const _KeptDialog(),
+      ));
+    }
     // Gone with the box when it worked.
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _failed = failed;
+      _failed = result == StartOver.failed;
     });
   }
 
@@ -56,6 +69,33 @@ class _StartOverButtonState extends State<StartOverButton> {
           ),
         ReasonButton(l10n.startOver, onPressed: _busy ? null : _startOver),
       ],
+    );
+  }
+}
+
+class _KeptDialog extends StatelessWidget {
+  const _KeptDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(24),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.startOverKept, style: AppText.body),
+          const SizedBox(height: 16),
+          DialogButton(
+            l10n.levelOk,
+            onPressed: () => Navigator.of(context).pop(),
+            background: AppColors.accent,
+            foreground: AppColors.onWarning,
+          ),
+        ],
+      ),
     );
   }
 }

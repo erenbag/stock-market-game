@@ -306,6 +306,7 @@
   "@startOverBody": {"placeholders": {"cash": {"type": "String"}}},
   "startOverCancel": "Vazgeç",
   "startOverFailed": "Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.",
+  "startOverKept": "Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.",
   "blockAppOutdated": "Hesap kaydın uygulamanın daha yeni bir sürümüne ait. İşlem yapmak için uygulamayı güncelle.",
   "blockClockBehind": "Saat düzeltildi ve son işlemlerinin gerisinde kaldı. İşlem, saat yetişince kendiliğinden açılır.",
   "blockDataEnded": "İndirilen piyasa verisi bitti. İnternete bağlanınca işlem yeniden açılır.",

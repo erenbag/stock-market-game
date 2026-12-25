@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'data/ledger/audit.dart';
 import 'data/ledger/ledger_archive.dart';
 import 'data/ledger/ledger_database.dart';
 import 'data/ledger/ledger_store.dart';
@@ -52,6 +53,18 @@ enum TradeBlock {
   /// A stock with an active stop-loss has no prices for a stretch of time in
   /// which the order may have fired. Trading opens when they arrive.
   pricesMissing,
+}
+
+/// How [AccountController.startOver] ended.
+enum StartOver {
+  /// The old ledger was put aside.
+  startedOver,
+
+  /// Nothing is wrong with the ledger; it is in use again.
+  kept,
+
+  /// Nothing was changed.
+  failed,
 }
 
 /// Owns the player's ledger: opens it, applies what the market did and places
@@ -246,28 +259,38 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> retry() => _requestSync(reopen: true);
 
   /// Puts a damaged ledger aside and opens a new one, with the starting cash
-  /// and at level 1. Does nothing unless [tradeBlock] is
-  /// [TradeBlock.ledgerDamaged].
+  /// and at level 1. Fails unless [tradeBlock] is [TradeBlock.ledgerDamaged].
   ///
-  /// The result is whether the old ledger was moved. If not, it is still in its
-  /// place and this can be called again. If the new one cannot be opened then,
-  /// [tradeBlock] says why and it is tried again as after any failure.
-  Future<bool> startOver() => _enqueue(() async {
+  /// The error may have been a single false one, so the ledger is opened and
+  /// checked first; if nothing is wrong with it, it is kept. A check that
+  /// cannot be done proves nothing: the ledger is put aside then.
+  ///
+  /// After [StartOver.failed] the old ledger is still in its place and this can
+  /// be called again. If the new one cannot be opened, [tradeBlock] says why
+  /// and it is tried again as after any failure.
+  Future<StartOver> startOver() => _enqueue(() async {
         final archive = _archiveLedger;
         if (_disposed ||
             archive == null ||
             !_isDamaged) {
-          return false;
+          return StartOver.failed;
         }
         try {
           // SQLite removes the log by its name when a connection closes, so
           // one that did not close could take that of the new ledger.
           await _ledger?.close();
           _ledger = null;
+          if (await _reopenIfSound()) {
+            _publish(changed: true);
+            _requestEvaluation();
+            return StartOver.kept;
+          }
+          await _ledger?.close();
+          _ledger = null;
           await archive(ArchiveReason.damaged);
         } on Object catch (e, st) {
-          if (!isLedgerStorageFailure(e)) _report(e, st);
-          return false;
+          if (e is! _OpenTimeout && !isLedgerStorageFailure(e)) _report(e, st);
+          return StartOver.failed;
         }
         _forgetLedger();
         final snapshot = _market.snapshot;
@@ -276,8 +299,34 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         }
         _publish(changed: true);
         _requestEvaluation();
-        return true;
+        return StartOver.startedOver;
       });
+
+  /// Opens the ledger and uses it again if it is sound. If not, it may be left
+  /// open. Throws only [_OpenTimeout]: the file is still in use then.
+  Future<bool> _reopenIfSound() async {
+    try {
+      final ledger = _ledger = await _open();
+      unawaited(_reportAudit(ledger));
+      if (!await isLedgerSound(ledger)) return false;
+      _progress = (await ProgressStore(ledger).loadStored())
+          .withNext(_progress?.next);
+      _evaluatedAt = null;
+      _movementsStale = true;
+      await _load(LedgerStore(ledger));
+    } on _OpenTimeout {
+      rethrow;
+    } on Object {
+      return false; // the damage itself has been reported
+    }
+    _failure = null;
+    final snapshot = _market.snapshot;
+    if (_dataReady && snapshot != null) {
+      await _catchUp(snapshot, _market.nowMs());
+      if (_isDamaged) return false;
+    }
+    return true;
+  }
 
   /// The orders and cancellations of [LedgerStore], at the time and with the
   /// market data of the moment they start. Any failure to use the ledger is

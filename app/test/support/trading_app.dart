@@ -279,12 +279,12 @@ class TestAccount extends AccountController {
   bool failNextStartOver = false;
 
   @override
-  Future<bool> startOver() async {
+  Future<StartOver> startOver() async {
     startOvers++;
     await hold?.future;
     if (!failNextStartOver) return super.startOver();
     failNextStartOver = false;
-    return false;
+    return StartOver.failed;
   }
 
   Future<OrderResult> _disturb(Future<OrderResult> Function() order) async {
