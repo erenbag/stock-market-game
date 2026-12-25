@@ -23,7 +23,7 @@ Motor fiyatı zaten kuruş tamsayı yayımlar; uygulamada ondalıktan dönüşü
 | Hisse fiyatı | `ticks/<start_ms>.json.gz`: `prices[id][i]`, an = `start_ms + i·step_ms`; işlem tick'i `i = floor((now − start_ms) / step_ms)`. Tick dosyaları yaklaşık son 2 günü ve önümüzdeki pencereyi kapsar | kuruş |
 | Mum (zarar kes yedeği) | `candles/1h` (son 31 gün), `candles/1d` (tümü) | kuruş |
 | Fon NAV | `funds.json`: `{fund_id: [[day_ms, nav_e4]]}`. Değerleme: `day_ms ≤ now` olan en son NAV. Emir: emirden sonraki ilk NAV (§7) | TL × 10⁴ |
-| Temettü | `corporate.json` > `dividends`: `company_id`, `ex_ms`, `amount_per_share_kurus`; `announce_ms`'ten 400 gün sonrasına kadar dosyada kalır (ex = duyuru + 2 gün) | kuruş/hisse |
+| Temettü | `corporate.json` > `dividends`: `company_id`, `ex_ms`, `amount_per_share_kurus`; `announce_ms`'ten 400 gün sonrasına kadar dosyada kalır (ex = duyuru + 2 gün → ex'ten sonra ≈ 398 gün) | kuruş/hisse |
 | Başlangıç parası | `GameConfig.startingCashKurus` (`config/game.json` > `starting_cash` × 100) | kuruş |
 | Komisyon oranı | `GameConfig.commissionPpm` (milyonda; 1000 = binde 1) | ppm |
 | Yoğunlaşma eşiği | `GameConfig.concentrationWarnBp` (on binde; 5000 = %50) | baz puan |

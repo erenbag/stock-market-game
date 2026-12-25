@@ -1,0 +1,194 @@
+[
+  {
+    "id": "contract_win",
+    "kind": "fundamental",
+    "direction": "up",
+    "text_tr": "{company} büyük bir sipariş aldı."
+  },
+  {
+    "id": "new_product",
+    "kind": "fundamental",
+    "direction": "up",
+    "text_tr": "{company} yeni ürününü tanıttı, ilk günlerde satışlar iyi gidiyor."
+  },
+  {
+    "id": "cost_cut",
+    "kind": "fundamental",
+    "direction": "up",
+    "text_tr": "{company} giderlerini azalttığını açıkladı."
+  },
+  {
+    "id": "export_deal",
+    "kind": "fundamental",
+    "direction": "up",
+    "text_tr": "{company} yurt dışına yeni bir satış anlaşması imzaladı."
+  },
+  {
+    "id": "factory_fire",
+    "kind": "fundamental",
+    "direction": "down",
+    "text_tr": "{company} fabrikasında yangın çıktı, üretim durdu."
+  },
+  {
+    "id": "lawsuit_lost",
+    "kind": "fundamental",
+    "direction": "down",
+    "text_tr": "{company} açılan davayı kaybetti ve tazminat ödeyecek."
+  },
+  {
+    "id": "recall",
+    "kind": "fundamental",
+    "direction": "down",
+    "text_tr": "{company} kusurlu ürünleri geri çağırdı."
+  },
+  {
+    "id": "supplier_problem",
+    "kind": "fundamental",
+    "direction": "down",
+    "text_tr": "{company} tedarikçisiyle yaşadığı sorun yüzünden teslimatları geciktirdi."
+  },
+  {
+    "id": "rumor_takeover",
+    "kind": "rumor",
+    "direction": "up",
+    "text_tr": "Kulislerde konuşuluyor: büyük bir firma {company} şirketini satın almak istiyor."
+  },
+  {
+    "id": "rumor_big_order",
+    "kind": "rumor",
+    "direction": "up",
+    "text_tr": "İddia edildi: {company} çok büyük bir sipariş almak üzere."
+  },
+  {
+    "id": "rumor_new_invention",
+    "kind": "rumor",
+    "direction": "up",
+    "text_tr": "Duyumlara göre {company} önemli bir buluş yaptı."
+  },
+  {
+    "id": "rumor_record_sales",
+    "kind": "rumor",
+    "direction": "up",
+    "text_tr": "İddiaya göre {company} rekor satış yaptı."
+  },
+  {
+    "id": "rumor_ceo_leaving",
+    "kind": "rumor",
+    "direction": "down",
+    "text_tr": "Kulislerde konuşuluyor: {company} genel müdürü görevden ayrılıyor."
+  },
+  {
+    "id": "rumor_debt_trouble",
+    "kind": "rumor",
+    "direction": "down",
+    "text_tr": "İddia edildi: {company} borçlarını ödemekte zorlanıyor."
+  },
+  {
+    "id": "rumor_factory_stop",
+    "kind": "rumor",
+    "direction": "down",
+    "text_tr": "Duyumlara göre {company} bir fabrikasını kapatmayı düşünüyor."
+  },
+  {
+    "id": "rumor_lost_client",
+    "kind": "rumor",
+    "direction": "down",
+    "text_tr": "İddiaya göre {company} en büyük müşterisini kaybetti."
+  },
+  {
+    "id": "sector_boom",
+    "kind": "sector",
+    "direction": "up",
+    "text_tr": "{sector} sektöründe talep arttı, şirketler memnun."
+  },
+  {
+    "id": "sector_support",
+    "kind": "sector",
+    "direction": "up",
+    "text_tr": "{sector} sektörüne yeni destekler geldi."
+  },
+  {
+    "id": "sector_slump",
+    "kind": "sector",
+    "direction": "down",
+    "text_tr": "{sector} sektöründe satışlar yavaşladı."
+  },
+  {
+    "id": "sector_rule",
+    "kind": "sector",
+    "direction": "down",
+    "text_tr": "{sector} sektörü için yeni kurallar geldi, maliyetler artacak."
+  },
+  {
+    "id": "accounting_scandal",
+    "kind": "major",
+    "direction": "down",
+    "text_tr": "{company} hesaplarında büyük bir usulsüzlük ortaya çıktı."
+  },
+  {
+    "id": "license_revoked",
+    "kind": "major",
+    "direction": "down",
+    "text_tr": "{company} ana ürününün satış iznini kaybetti."
+  },
+  {
+    "id": "merger_offer",
+    "kind": "major",
+    "direction": "up",
+    "text_tr": "{company} için resmi satın alma teklifi geldi."
+  },
+  {
+    "id": "breakthrough",
+    "kind": "major",
+    "direction": "up",
+    "text_tr": "{company} sektörü değiştirecek bir buluşu resmen duyurdu."
+  },
+  {
+    "id": "new_factory",
+    "kind": "long_term",
+    "direction": "up",
+    "text_tr": "{company} yeni bir fabrika kuruyor, üretim aylar içinde artacak."
+  },
+  {
+    "id": "research_program",
+    "kind": "long_term",
+    "direction": "up",
+    "text_tr": "{company} uzun soluklu bir araştırma programı başlattı."
+  },
+  {
+    "id": "strong_rival",
+    "kind": "long_term",
+    "direction": "down",
+    "text_tr": "{company} karşısında güçlü bir rakip pazara girdi."
+  },
+  {
+    "id": "aging_products",
+    "kind": "long_term",
+    "direction": "down",
+    "text_tr": "{company} ürünleri eskiyor, müşteriler yavaş yavaş azalıyor."
+  },
+  {
+    "id": "rumor_confirmed_company",
+    "kind": "rumor_confirmed",
+    "direction": null,
+    "text_tr": "{company} söylentiyi doğruladı."
+  },
+  {
+    "id": "rumor_confirmed_documents",
+    "kind": "rumor_confirmed",
+    "direction": null,
+    "text_tr": "{company} hakkındaki söylenti belgelerle doğrulandı."
+  },
+  {
+    "id": "rumor_denied_company",
+    "kind": "rumor_denied",
+    "direction": null,
+    "text_tr": "{company} söylentiyi yalanladı."
+  },
+  {
+    "id": "rumor_denied_source",
+    "kind": "rumor_denied",
+    "direction": null,
+    "text_tr": "{company} hakkındaki söylentinin asılsız olduğu ortaya çıktı."
+  }
+]

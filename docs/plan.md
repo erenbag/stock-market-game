@@ -22,7 +22,7 @@
 - Oyun adı yalnızca `config/game.json`'da; uygulama etiketi ve ekran yazıları oradan üretilir.
 - Dikey ekran; monitöre geçiş ≤ 0,5 sn.
 - 20 şirket, 5 sektör; şirketler batmaz (fiyat tabanı var).
-- Sinyaller 10'da 7 tutar (`signal_accuracy`).
+- Sinyaller 10'da 7 tutar (`signal_accuracy`); yeni haber modelinde bu, söylentilerin doğrulanma oranıdır ([ADR-0012](adr/0012-news-effect-at-once.md)).
 - Bütün zamanlar UTC epoch milisaniye; ekranda yerel saat.
 - Kod/yorum/commit İngilizce; ekran metinleri Türkçe.
 - İki dile hazır (i18n): ilk sürüm Türkçe çıkar, İngilizce sonra eklenir. Ekran metni koda gömülmez (Flutter ARB, `app/lib/l10n/app_tr.arb`); motor görünen metin üretmez, yalnızca şablon kimliği + değerler yazar; dersler dil başına ayrı dosyada. Şirket ve fon adları dilden bağımsız özel addır.
@@ -64,6 +64,7 @@ engine/
     universe.py                  # companies, sectors, funds (static definitions)
     model.py                     # fundamental value + price dynamics (pure functions)
     news.py                      # news templates and event generation
+    news_v2.py                   # new news model, its versions and switch times (ADR-0012)
     funds.py                     # sector funds + independent funds (daily NAV)
     dividends.py                 # weekly earnings + dividend events
     impact.py                    # PriceImpact interface (v1: NoImpact)
@@ -96,7 +97,7 @@ Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar
 | `candles/1m.json.gz` | son 24 saat, 1 dk mumlar: `{id: [[t_ms, o, h, l, c]]}` | her çalışma |
 | `candles/1h.json.gz` | son 31 gün, 1 sa mumlar (aynı biçim) | her çalışma |
 | `candles/1d.json.gz` | açılıştan önceki geçmiş + sonrası, günlük mumlar (aynı biçim) | her çalışma |
-| `news.json` | son 30 gün + yayınlanan pencerelerdeki ileri tarihli haberler: `[{id, time_ms, kind, template_id, company_id, sector_id, params}]` (etki değeri yok) | her çalışma |
+| `news.json` | son 30 gün + yayınlanan pencerelerdeki ileri tarihli haberler: `[{id, time_ms, kind, template_id, company_id, sector_id, params}]` (etki değeri yok). `kind`: `fundamental`, `rumor`, `sector`; yeni modelde ayrıca `major`, `long_term`, `rumor_confirmed`, `rumor_denied`. Son ikisinde isteğe bağlı `follow_up_of` (söylentinin `id`'si) bulunur | her çalışma |
 | `corporate.json` | `{earnings: [{company_id, time_ms, week_index, net_income_kurus, eps_kurus, book_value_per_share_kurus}], dividends: [{company_id, announce_ms, ex_ms, amount_per_share_kurus}]}`; bilançolar son 30 gün, temettüler son 400 gün tutulur (`announce_ms`'e göre; uzun süre açılmayan uygulama temettü kaçırmasın); tutarı 0 kuruşa yuvarlanan temettü üretilmez | her çalışma |
 | `funds.json` | `{fund_id: [[day_ms, nav_e4]]}` (`day_ms` = o günün 21:00 UTC NAV anı) | her çalışma |
 
@@ -114,7 +115,7 @@ Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı); günlük mum i
 - Durum dosyası yayınlanan klasörün (`--out`) dışında tutulur; CLI içerideyse reddeder.
 - `advance`, `--out` durum dosyasının gerisindeyse (son yayın gitmemiş, durum kaydedilmiş) çıkış kodu 3 ile durur; yayın önce geri yüklenmelidir. `--out`'un önde olması sorun değildir.
 - Durum dosyası tohumun parmak izini taşır; farklı `MARKET_SEED` ile `advance` çıkış kodu 3 verir.
-- `config/game.json`'daki `tick_seconds`, `window_hours`, `signal_accuracy` ve `market_day_start_utc_hour` piyasa yaşarken değiştirilmez (değişiklik yeni `genesis` demektir).
+- `config/game.json`'daki `tick_seconds`, `window_hours`, `signal_accuracy` ve `market_day_start_utc_hour` piyasa yaşarken değiştirilmez (değişiklik yeni `genesis` demektir). Yeni haber modeli oranı `NewsModel.accuracy`'den okur; bir test ikisini eşit tutar, değişiklik yeni model sürümü ve geçiş anı ister (`docs/runbook.md` 15).
 
 ---
 
@@ -263,6 +264,8 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinl
 **Gereksinimler:** FR-04, 05, 06, 07, 08; NFR-13. **Güvenlik:** MASVS Faz 5 (depolama). **Yayın/işletme:** iç sürüm; şema sürümü ve göç yedeği (`VACUUM INTO`) cihazda.
 
 ## Faz 6: Haber ve eğitim
+
+**Önce 6a (motor):** yeni haber modeli ([plan](superpowers/plans/2026-12-23-faz-6a-haber-modeli.md), [ADR-0012](adr/0012-news-effect-at-once.md)). İlk PR modeli uykuda getirir (`LIVE_SCHEDULE` boş), ikincisi geçiş anını yazar.
 
 **Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
 **Test yaklaşımı:** seviye kuralları için saf birim testleri (`LevelRules.evaluate(portfolioHistory) -> Level`), ders içeriği için içerik doğrulama testi (her dersin anlatım/örnek/mini görevi var, "Unutma: gerçek hayatta" notu gereken derslerde var), widget testleri.

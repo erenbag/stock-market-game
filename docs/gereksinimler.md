@@ -14,7 +14,10 @@ Kaynak: Sürümler (20 şirket), Piyasa ve fiyat. Faz 2 (motor), 4 (gösterim).
 ### FR-02 Fiyat modeli: gerçek değer, haber, bilanço
 Kaynak: Piyasa ve fiyat. Faz 2.
 - Verilen: bir şirketin gerçek değeri. Olduğunda: fiyat zamanla ilerler. O zaman: fiyat gerçek değer etrafında dalgalanır; şirket batmaz (fiyat tabanın altına inmez).
-- Verilen: temelli ve söylenti haberi. Olduğunda: etki süresi geçer. O zaman: temelli haber gerçek değeri kalıcı değiştirir, söylenti fiyatı oynatıp geri döner.
+- Verilen: temelli ve söylenti haberi (eski model, geçiş anına kadar). Olduğunda: etki süresi geçer. O zaman: temelli haber gerçek değeri kalıcı değiştirir, söylenti fiyatı oynatıp geri döner.
+- Verilen: haber (yeni model, geçiş anından sonra; [ADR-0012](adr/0012-news-effect-at-once.md)). Olduğunda: haber çıkar. O zaman: haberin ilk tick'i bir saat sonraki etkinin en az %80'ini içerir; 30 dakika sonra alan, haberden ortalamada bir şey kazanmaz (±%0,15); yalnız uzun vadeli haber 21 gün sürer.
+- Verilen: yeni model. Olduğunda: söylenti çıkar. O zaman: 10 dakika - 24 saat içinde doğrulanır ya da yalanlanır; yalanlanınca söylentinin etkisi o anda geri alınır.
+- Verilen: model geçişi. Olduğunda: motor geçiş anını aşar. O zaman: o ana kadarki fiyatlar bayt bayt aynıdır, piyasa sıfırlanmaz.
 - Verilen: bir şirket. Olduğunda: bir hafta geçer. O zaman: bilanço açıklanır (haftada bir).
 
 ### FR-03 Fiyat akışı ve grafik süreleri
@@ -58,11 +61,13 @@ Kaynak: Ekranlar (hisse ekranı, Portföy). Faz 5.
 ### FR-09 Haberler
 Kaynak: Sürümler (haberler), Piyasa ve fiyat. Faz 2 (üretim), 6 (gösterim).
 - Verilen: motor haber üretir. Olduğunda: dosya yazılır. O zaman: haber yalnızca `template_id` + `params` taşır, görünen metin yoktur; gerçek değer/etki gücü dosyada yer almaz.
+- Verilen: yeni modelde bir söylentinin sonucu. Olduğunda: dosya yazılır. O zaman: takip haberi `follow_up_of` ile söylentiyi gösterir; söylentinin kendisinde sonuca dair işaret yoktur.
 - Verilen: haber listesi. Olduğunda: Haber sekmesi ya da hisse sağ üstündeki Haber düğmesi açılır. O zaman: tüm haberler ya da o şirketin haberleri Türkçe şablondan çizilir.
 
 ### FR-10 Sinyaller 10'da 7
 Kaynak: İlke (sinyaller her zaman tutmaz). Faz 2 (oran), 6 (gösterim).
 - Verilen: uzun bir haber akışı. Olduğunda: sinyallerin sonucu ölçülür. O zaman: plan hedefi ≥ 1000 sinyal; test en az 500 sinyalde doğru oranının 0,65-0,75 aralığında olduğunu doğrular (`signal_accuracy` = 0,7; plan 2.5; `test_news.py::test_signal_accuracy`).
+- Verilen: yeni haber modeli. Olduğunda: söylentiler sonuçlanır. O zaman: `signal_accuracy` söylentilerin doğrulanma oranıdır (10'da 7); söylentiyi alıp 24 saat tutmanın beklenen kazancı sıfırdır.
 
 ### FR-11 Dersler ve tuzaklar
 Kaynak: Dersler, seviye ve ofis. Faz 6.
@@ -161,15 +166,15 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 | Gereksinim | Faz / issue | Test |
 | --- | --- | --- |
 | FR-01 | 2; 4 (#26, #27, #28) | `test_universe.py::test_twenty_companies_five_sectors_four_each`, `test_simulator.py::test_same_seed_same_market`, `::test_different_seed_different_market`, `::test_adding_company_does_not_change_others`; uygulama: `schema_test.dart::universe has 20 companies`, `fixture_site_test.dart::fixture site loads with manifest and 20 companies`, `market_list_test.dart::the fixture lists all 20 companies in universe order`, `server_clock_test.dart::device clock 2 h ahead: nowMs matches server time within 1000 ms`, `market_playback_test.dart::matches the tick at now` |
-| FR-02 | 2 | `test_model.py::test_zero_noise_converges_to_value`, `::test_floor_holds`, `::test_rumor_decays_by_half`, `::test_fundamental_is_permanent_rumor_is_not`, `test_corporate.py::test_earnings_time_weekday`, `::test_net_income_follows_fundamental_value`, `test_simulator.py::test_fifty_seeds_one_year_stay_in_bounds` |
+| FR-02 | 2 | `test_model.py::test_zero_noise_converges_to_value`, `::test_floor_holds`, `::test_rumor_decays_by_half`, `::test_fundamental_is_permanent_rumor_is_not`, `test_corporate.py::test_earnings_time_weekday`, `::test_net_income_follows_fundamental_value`, `test_simulator.py::test_fifty_seeds_one_year_stay_in_bounds`; yeni model: `test_news_edge.py`, `test_simulator_v2.py::test_rumor_and_follow_up_reach_the_price_at_once`, `::test_long_term_news_runs_on_for_21_days`, `test_model_switch.py::test_prices_differ_from_the_old_model_only_after_the_switch` |
 | FR-03 | 2; 4 (#27, #29) | `test_history.py::test_aggregate_ohlc`, `::test_ohlc_invariant`, `::test_genesis_shapes`, `test_publish.py::test_tick_window_shape`, `::test_tick_windows_are_continuous_with_candles`; oynatma ve grafik: `market_playback_test.dart::window start, mid-step and last ms of a step`, `::ms after the end of a window is index 0 of the next window`, `ticker_test.dart::notifies once per 10 s boundary and never in between`, `market_list_test.dart::advancing the clock 10 s updates the price`, `chart_series_test.dart::ranges`, `stock_screen_test.dart::changing period passes that period to the series builder` |
 | FR-04 | 5 (#31, #32, #37) | `trade_sheet_test.dart` (tutarlar, çift dokunuş, "En çok", "Emin misin?", ret ve yeniden deneme), `trade_preview_test.dart`, `portfolio_view_test.dart::concentrationBpAfterBuy`, `trade_math_test.dart`, `stock_trade_test.dart` (`::T-01 trade_exception_mid_transaction_rolls_back`, `::T-04 duplicate_client_order_id_applies_once`, `::T-07 insufficient_cash_rejected`), `crash_test.dart::T-02 killed_process_mid_trade_keeps_invariants`, `random_sequences_test.dart::T-17 random_operation_sequences_keep_invariants` |
 | FR-05 | 5 (#33) | `stop_order_test.dart` (`::one active order per stock`, `::T-25 full_sale_cancels_stop`), `catch_up_test.dart::T-09 retroactive_stop_loss_applied_once`, `market_events_test.dart` (grup `stop-loss from ticks` ve `stop-loss from candles`); ekran: `stop_sheet_test.dart` (koyma, sınırlar, çift dokunuş, iptal, pencere açıkken tetiklenme, tam satış notu) |
 | FR-06 | 2; 5 (#34) | `test_funds.py::test_sector_nav_tracks_members`, `::test_money_market_never_falls_and_grows_about_10pct`, `::test_nav_time_is_midnight_istanbul`, `test_universe.py::test_seven_funds`, `::test_risk_in_range`; işlem: `fund_test.dart` (liste, bekleyen emir, iptal, "En çok", "Tümünü sat", gerçekleşme zamanı), `fund_order_preview_test.dart`, `fund_order_test.dart` (`::T-24 fund_order_fills_at_next_nav`, `::cancelling releases the cash`) |
 | FR-07 | 2; 5 (#35) | `test_corporate.py::test_dividend_only_every_fourth_week_and_payers`, `::test_dividend_amount`, `::test_ex_two_days_after_announce`, `test_model.py::test_dividend_lowers_price_by_amount`, `test_simulator.py::test_dividend_paid_and_price_drops`; ödeme: `catch_up_test.dart::T-10 dividend_applied_once_with_qty_at_ex`, `portfolio_test.dart::dividends and funds that came while away` |
 | FR-08 | 5 (#36, #37) | `portfolio_view_test.dart`, `movements_test.dart`, `portfolio_test.dart` (değerler, bilinmeyen fiyat, `::the last 20 of 21`, `::FR-08: the same screen after a restart`), `stock_trade_test.dart::trades are there after the file is reopened`, `migration_test.dart` |
-| FR-09 | 2; 6 (#38) | `test_news.py::test_templates_valid`, `::test_news_is_pure`, `::test_fundamental_effect_matches_direction`, `test_publish.py::test_news_has_template_ids_only`, `::test_published_files_hide_internal_values`; ekran: — |
-| FR-10 | 2; 6 (Faz 6 öğesi, ayrı issue yok) | `test_news.py::test_signal_accuracy`, `::test_rates_and_mix`; ekran: — |
+| FR-09 | 2; 6 (#38) | `test_news.py::test_templates_valid`, `::test_news_is_pure`, `::test_fundamental_effect_matches_direction`, `test_publish.py::test_news_has_template_ids_only`, `::test_published_files_hide_internal_values`; yeni model: `test_news_v2.py::test_templates`, `test_simulator_v2.py::test_a_follow_up_is_not_published_before_its_window`, `test_model_switch.py::test_no_secret_in_the_files_across_the_switch`; ekran: — |
+| FR-10 | 2; 6 (Faz 6 öğesi, ayrı issue yok) | `test_news.py::test_signal_accuracy`, `::test_rates_and_mix`; yeni model: `test_news_v2.py::test_every_rumor_gets_exactly_one_follow_up`, `::test_config_accuracy_is_the_share_of_confirmed_rumors`, `test_news_edge.py::test_a_rumor_is_worth_nothing_on_average`; ekran: — |
 | FR-11 | 6 (#39) | — |
 | FR-12 | 6 (#40, #41, #42; seviye rakamları #20) | — |
 | FR-13 | 7 (#43) | — |
@@ -207,6 +212,6 @@ Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 7. **"Sen yokken" özetinin kapsamı ve 2 dakikalık turun içeriği (`tasarim.md` > öneri):** FR-15 yalnızca asgari davranışı yazar.
 8. **Seviye atlama şartları ve unvanlar (FR-12):** issue #20'de karar bekliyor.
 9. **Zarar kes tetiği kapalıyken (FR-05):** kapandı (2026-12-23). Tick yoksa saatlik, sonra günlük mumdan bulunur (FR-05, `veri-modeli.md` §7).
-10. **Sinyalin tanımı (FR-10):** neyin "sinyal" sayıldığı (haberin yön ipucu mu, ayrı bir gösterge mi) Faz 6 planında netleşmeli.
+10. **Sinyalin tanımı (FR-10):** neyin "sinyal" sayıldığı (haberin yön ipucu mu, ayrı bir gösterge mi) Faz 6 planında netleşmeli. Yeni haber modelinde yanıt: sinyal söylentidir, oran doğrulanma oranıdır (ADR-0012).
 
 2. aşama özellikleri (kaldıraç, açığa satış, halka arz, opsiyon, fiyat etkisi, bulmaca, lig, bildirimler) bu dokümanın kapsamı dışındadır; fiyat etkisi için motor yapısı hazırdır (`test_simulator.py::test_no_impact_equals_default`, `::test_constant_impact_raises_prices`).
