@@ -1388,8 +1388,8 @@ abstract class AppLocalizations {
   /// No description provided for @startOverBody.
   ///
   /// In tr, this message translates to:
-  /// **'100.000 TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.'**
-  String get startOverBody;
+  /// **'{cash} TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.'**
+  String startOverBody(String cash);
 
   /// No description provided for @startOverCancel.
   ///

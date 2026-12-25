@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
+import '../../config/game_config.g.dart';
+import '../../domain/money.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
@@ -64,6 +66,8 @@ class _StartOverDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cash = formatQty(GameConfig.startingCashKurus ~/ 100,
+        Localizations.localeOf(context).toLanguageTag());
     final cancel = DialogButton(l10n.startOverCancel,
         onPressed: () => Navigator.of(context).pop(false));
     final confirm = DialogButton(
@@ -80,7 +84,7 @@ class _StartOverDialog extends StatelessWidget {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.startOverBody, style: AppText.body),
+          Text(l10n.startOverBody(cash), style: AppText.body),
           const SizedBox(height: 16),
           if (isLargeText(context)) ...[
             confirm,

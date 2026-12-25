@@ -40,10 +40,9 @@ void main() {
         'grow your portfolio.');
   });
 
-  test('the question about starting over names the starting cash', () {
-    expect(GameConfig.startingCashKurus, 10000000);
-    expect(tr.startOverBody, startsWith('100.000 TL ile '));
-    expect(en.startOverBody, contains(' 100,000 TL'));
+  test('the question about starting over takes the starting cash', () {
+    expect(tr.startOverBody('250.000'), startsWith('250.000 TL ile '));
+    expect(en.startOverBody('250,000'), contains(' 250,000 TL.'));
   });
 
   test('the texts name the commission of the config', () {

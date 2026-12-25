@@ -33,8 +33,9 @@ enum TradeBlock {
   /// The ledger cannot be read or written. Nothing was deleted.
   storage,
 
-  /// The file of the ledger is damaged: only [AccountController.startOver]
-  /// helps.
+  /// The file of the ledger is damaged. It stays that way until
+  /// [AccountController.startOver] or a restart of the app, even if the file
+  /// opens again: only some of its pages may be damaged.
   ledgerDamaged,
 
   /// The ledger is from a newer version of the app, which has to be updated.
@@ -62,7 +63,7 @@ enum TradeBlock {
 /// No method throws. After a failure trading is closed and [account] keeps its
 /// last value. A failure to write the file is retried at every tick; any other
 /// one, which would only repeat, when the app is resumed, when new market data
-/// arrives and by [retry].
+/// arrives and by [retry]. A damaged ledger is not opened again.
 class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   AccountController({
     required MarketController market,
@@ -225,7 +226,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         final archive = _archiveLedger;
         if (_disposed ||
             archive == null ||
-            _failure?.block != TradeBlock.ledgerDamaged) {
+            !_isDamaged) {
           return false;
         }
         try {
@@ -317,7 +318,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The writes of [ProgressStore]. They work whenever the ledger is open, also
   /// while trading is closed. The result is whether it is stored; listeners are
-  /// notified before it arrives. A failure does not close trading.
+  /// notified before it arrives. A failure does not close trading, unless it
+  /// shows that the ledger is damaged; nothing can be stored then.
   ///
   /// The last missing lesson raises the level before the result arrives.
   Future<bool> completeLesson(String id) =>
@@ -437,7 +439,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
     final failure = _failure;
     if (failure != null) {
-      if (!failure.retryable && !reopen) return;
+      if (!failure.retryable && !reopen || _isDamaged) return;
       if (reopen) await _closeLedger();
     } else if (!_isDue(snapshot, nowMs, flushCursor: flushAtMs != null)) {
       _publish(changed: false);
@@ -512,11 +514,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     return result;
   }
 
+  bool get _isDamaged => _failure?.block == TradeBlock.ledgerDamaged;
+
   /// The answer to an order that the ledger could not take.
-  OrderRejected get _refused =>
-      OrderRejected(_failure?.block == TradeBlock.ledgerDamaged
-          ? TradeError.ledgerDamaged
-          : TradeError.storage);
+  OrderRejected get _refused => OrderRejected(
+      _isDamaged ? TradeError.ledgerDamaged : TradeError.storage);
 
   // --------------------------------------------------------------- progress
 
@@ -525,12 +527,15 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     return _enqueue(() async {
       final ledger = _ledger;
       final before = _progress;
-      if (_disposed || ledger == null || before == null) return false;
+      if (_disposed || _isDamaged || ledger == null || before == null) {
+        return false;
+      }
       final store = ProgressStore(ledger);
       try {
         await write(store);
       } on Object catch (e, st) {
-        if (!isLedgerStorageFailure(e)) _report(e, st);
+        _failProgress(e, st);
+        _publish(changed: false);
         return false;
       }
       try {
@@ -539,15 +544,24 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         // It is in the ledger, whatever this says; the evaluation at the next
         // tick reads it again.
         _evaluatedAt = null;
-        if (!isLedgerStorageFailure(e)) _report(e, st);
+        _failProgress(e, st);
       }
       if (evaluate) {
         _evaluatedAt = null;
         await _evaluate();
       }
       _publish(changed: _progressChangedSince(before));
-      return true;
+      return !_isDamaged;
     });
+  }
+
+  /// Only damage closes trading. A failure to write the file is not reported.
+  void _failProgress(Object error, StackTrace stack) {
+    if (isLedgerDamaged(error)) {
+      _fail(error, stack);
+    } else if (!isLedgerStorageFailure(error)) {
+      _report(error, stack);
+    }
   }
 
   /// Queues an evaluation of the level if a market day has closed or there is
@@ -583,9 +597,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         : (snapshot, day);
   }
 
-  /// A failure leaves [progress] as it is and trading open. One to write the
-  /// file is tried again at the next tick, any other one at the next reason for
-  /// an evaluation.
+  /// A failure leaves [progress] as it is, and trading open unless the ledger
+  /// is damaged. One to write the file is tried again at the next tick, any
+  /// other one at the next reason for an evaluation.
   Future<void> _evaluate() async {
     final key = _evaluationKey;
     if (key == null) return;
@@ -595,7 +609,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     } on Object catch (e, st) {
       if (isLedgerStorageFailure(e)) return;
       _evaluatedAt = key;
-      _report(e, st);
+      _failProgress(e, st);
     }
   }
 

@@ -560,7 +560,7 @@ Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışı
 - Göç asla satır silmez; `cash_ledger`, `trades`, `dividend_payouts` satırları göçten önce ve sonra aynıdır (T-16).
 - Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz (`LedgerTooNew`), güncelleme istenir.
 - Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
-- **Yeniden başlama:** yalnız bozuk defterde (`isLedgerDamaged`: `SQLITE_CORRUPT`, `SQLITE_NOTADB`, `LedgerVersionMismatch`) ve oyuncu ikinci kez onaylayınca. `AccountController.startOver` bağlantıyı kapatır, `archiveLedger` dosyayı yanındaki `ledger-damaged-<n>` klasörüne taşır, sonra ilk açılıştaki gibi yeni defter kurulur. Önce `-shm`, `-wal` ve `-journal`, en son asıl dosya taşınır: yarıda kalırsa asıl dosya yerindedir, sonraki deneme aynı klasörde tamamlar ve yeni defterin yanında eski günlük kalmaz. Klasördeki hiçbir dosyanın üzerine yazılmaz.
+- **Yeniden başlama:** yalnız bozuk defterde (`isLedgerDamaged`: `SQLITE_CORRUPT`, `SQLITE_NOTADB`, `LedgerVersionMismatch`) ve oyuncu ikinci kez onaylayınca. Hasarı ders ya da seviye kaydı da ortaya çıkarabilir; bulununca, dosya yeniden açılabilse de yeniden başlayana ya da uygulama kapanana kadar hatırlanır. `AccountController.startOver` bağlantıyı kapatır, `archiveLedger` dosyayı yanındaki `ledger-damaged-<n>` klasörüne taşır, sonra ilk açılıştaki gibi yeni defter kurulur. Önce `-shm`, `-wal` ve `-journal`, en son asıl dosya taşınır: yarıda kalırsa asıl dosya yerindedir, sonraki deneme aynı klasörde tamamlar ve yeni defterin yanında eski günlük kalmaz. Klasördeki hiçbir dosyanın üzerine yazılmaz.
 
 ## 9. Defter test listesi
 

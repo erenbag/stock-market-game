@@ -853,8 +853,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startOverTitle => 'Start from the beginning?';
 
   @override
-  String get startOverBody =>
-      'You start again with 100,000 TL. The old account is kept on your phone, but the game will not open it.';
+  String startOverBody(String cash) {
+    return 'You start again with $cash TL. The old account is kept on your phone, but the game will not open it.';
+  }
 
   @override
   String get startOverCancel => 'Cancel';

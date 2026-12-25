@@ -849,8 +849,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get startOverTitle => 'Baştan başlansın mı?';
 
   @override
-  String get startOverBody =>
-      '100.000 TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.';
+  String startOverBody(String cash) {
+    return '$cash TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.';
+  }
 
   @override
   String get startOverCancel => 'Vazgeç';

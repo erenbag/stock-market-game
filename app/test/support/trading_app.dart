@@ -502,6 +502,16 @@ class TradingApp {
     await tester.pumpAndSettle();
   }
 
+  /// Makes the ledger one in which no lesson can be stored: the index of the
+  /// lessons is where another table is.
+  void damageLessons() {
+    sql('PRAGMA writable_schema = ON');
+    sql("UPDATE sqlite_master SET rootpage = (SELECT rootpage FROM "
+        "sqlite_master WHERE name = 'cash_ledger') "
+        "WHERE name = 'sqlite_autoindex_lesson_progress_1'");
+    sql('PRAGMA writable_schema = RESET');
+  }
+
   int get trades => _count('trades');
   int get stops => _count('stop_orders');
   int get fundOrders => _count('fund_orders');

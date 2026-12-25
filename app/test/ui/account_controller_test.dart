@@ -1579,6 +1579,83 @@ void main() {
       rig.reported.clear();
     });
 
+    /// A new ledger in which the page of [name], a table or an index, is
+    /// overwritten. It still opens.
+    Future<File> ledgerWithout(String name) async {
+      final temp = TempLedger.create();
+      final db = await temp.open();
+      await db.ensureInitialized(marketMs: ledgerStartMs);
+      final page = await db.value(
+          'SELECT rootpage FROM sqlite_master WHERE name = ?', [name]) as int;
+      await db.closeNow();
+      temp.file.openSync(mode: FileMode.append)
+        ..setPositionSync((page - 1) * 4096)
+        ..writeFromSync(List.filled(4096, 65))
+        ..closeSync();
+      return temp.file;
+    }
+
+    test('damage that only storing a lesson meets is a reason too', () async {
+      final rig = _Rig();
+      final file = await ledgerWithout('sqlite_autoindex_lesson_progress_1');
+      final account = onFile(rig, file);
+      account.start();
+      await rig.market.start();
+      await account.idle;
+      expect(account.canTrade(noon), isTrue);
+      final blocks = <TradeBlock?>[];
+      account.addListener(() => blocks.add(account.tradeBlock(noon)));
+
+      expect(await account.completeLesson('al-sat'), isFalse);
+      expect(blocks, [TradeBlock.ledgerDamaged]);
+      expect(rig.reported, hasLength(1));
+      expect(await account.startOver(), isTrue);
+      expect(await account.completeLesson('al-sat'), isTrue);
+      expect(account.progress!.lessonsDone.keys, ['al-sat']);
+      rig.reported.clear();
+    });
+
+    test('and so is damage that only the check of the level meets', () async {
+      final rig = _Rig();
+      final account = onFile(rig, await ledgerWithout('level_events'));
+      account.start();
+      await rig.market.start();
+      await account.idle;
+      expect(account.account!.cashKurus, 10000000);
+      expect(account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      expect(rig.reported, hasLength(1));
+      expect(await account.startOver(), isTrue);
+      await account.idle;
+      expect(account.canTrade(noon), isTrue);
+      expect(account.progress!.next, isNotNull);
+      rig.reported.clear();
+    });
+
+    test('damage is remembered after a resume and new market data', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.faults
+        ..failWhere = 'INTO "trades"'
+        ..failWhereWith = corrupt;
+      expect(await rig.buy(1), rejectedWith(TradeError.ledgerDamaged));
+      rig.faults.failWhere = null; // it would open and work again
+      await rig.pause();
+      await rig.resume();
+      expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      rig.source
+        ..cached = _market(hours: 5)
+        ..results.add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      await rig.account.retry();
+      expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      expect(rig.openAttempts, 1);
+
+      expect(await rig.account.startOver(), isTrue);
+      expect(rig.archived, hasLength(1));
+      expect(rig.account.canTrade(noon), isTrue);
+      rig.reported.clear();
+    });
+
     test('a healthy ledger is not touched', () async {
       final rig = _Rig();
       final file = TempLedger.create().file;

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/account_controller.dart';
 
 import '../support/trading_app.dart';
@@ -137,6 +138,43 @@ void main() {
     await _tap(tester, _confirm);
     expect(find.text('Ders tamamlandı · 1. seviyede 1/5 ders'), findsOneWidget);
     expect(app.account.progress!.lessonsDone.keys, ['komisyon']);
+  });
+
+  tradingTest('a lesson that meets the damage says so and has the button',
+      height: 2000, startLevel: 1, (tester, app) async {
+    await app.openLesson('komisyon');
+    app.damageLessons();
+    await tester.tap(find.text('100 TL'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isA<SqliteException>());
+    expect(app.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+    expect(
+        find.text('Ders tamamlandı olarak kaydedilemedi: hesap kaydın '
+            'bozulmuş.'),
+        findsOneWidget);
+    expect(find.textContaining('yer aç'), findsNothing);
+    await _tap(tester, _startOver);
+    await _tap(tester, _confirm);
+    expect(find.text('Ders tamamlandı · 1. seviyede 1/5 ders'), findsOneWidget);
+  });
+
+  tradingTest('the answer counts after a pause, also if the ledger would open',
+      (tester, app) async {
+    await app.buy(10);
+    await app.openPortfolio();
+    await app.damageLedger();
+    app.sql('ALTER TABLE gone RENAME TO market_cursor');
+    app.sql('PRAGMA user_version = 2');
+    await _tap(tester, _startOver);
+    for (final state in [AppLifecycleState.paused, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pumpAndSettle();
+      await app.account.idle;
+    }
+    await _tap(tester, _confirm);
+    expect(find.text(_reason), findsNothing);
+    expect(find.text('Nakit ₺100.000,00'), findsOneWidget);
+    expect(app.trades, 0);
   });
 
   tradingTest('a level reached again has its window again',
