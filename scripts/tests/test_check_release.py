@@ -330,6 +330,8 @@ def test_a_second_module_is_refused(run):
         (bundle_config(ENABLED, PAGES_4K), 1),
         (bundle_config(ENABLED), 1),
         (bundle_config(), 0),  # libraries are compressed and unpacked at install
+        (b"", 1),  # says nothing: bundletool then takes 4 KB
+        (field(2, b""), 1),
     ],
 )
 def test_alignment_of_the_libraries_inside_the_apk(run, config, expected):

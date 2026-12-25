@@ -218,7 +218,8 @@ def packing_problems(bundle):
     except (KeyError, IndexError, ValueError, TypeError):
         raise CheckError(f"{CONFIG} yok ya da okunamadi. Paketi yeniden derle.") from None
     # UncompressNativeLibraries: 1 enabled, 2 alignment (0 not set, 1 4 KB, 2 16 KB, 3 64 KB)
-    if settings.get(1) and settings.get(2, 0) < 2:
+    # Without the message bundletool stores the libraries uncompressed at 4 KB
+    if not libraries or (settings.get(1) and settings.get(2, 0) < 2):
         yield (
             f"{CONFIG}: .so dosyalari APK icinde 16 KB'ye hizalanmayacak. "
             "Android Gradle Plugin'i guncelle (8.5.1 ya da yenisi)."
