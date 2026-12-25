@@ -1,6 +1,6 @@
 # ADR-0012: Haberin etkisi haber anında, model geçiş anıyla değişir
 
-- **Durum:** Kabul edildi (motorda hazır, çizelge boş: canlı piyasa henüz eski modeldedir)
+- **Durum:** Kabul edildi. Canlı piyasa 2026-12-28 00.00 UTC'de (`LIVE_SCHEDULE`) yeni modele geçer; o ana kadar eski model geçerlidir.
 - **Tarih:** 2026-12-23
 
 ## Bağlam

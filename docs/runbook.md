@@ -251,7 +251,7 @@ Haber modeli, `engine/market_engine/news_v2.py` > `LIVE_SCHEDULE` satırındaki 
 
 **Geri dönüş**
 
-- Geçişten önce: satırı ileri al ya da sil (PR). Yayımlanmış veri değişmemiştir.
+- Geçişten **12 saatten fazla** önce: satırı ileri al ya da sil (PR). İlk geçiş (2026-12-28 00.00 UTC) için son an 2026-12-27 12.00 UTC'dir. O andan sonraki ilk `publish` geçişi yayımlar ve duruma yazar; satırı değiştirmek artık işe yaramaz, geçiş olmuş say.
 - Geçişten sonra: eski modele dönülmez; düzeltme yeni sürüm ve yeni geçiş anıyla yapılır.
 - Durum sürüm 3'ü getiren PR geri alınmaz (`git revert`): eski kod bu durumu okuyamaz, yayın durur.
 
