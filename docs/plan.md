@@ -36,7 +36,7 @@
 2. **Uygulama uzun süre kapalı / veri penceresi bitti:** son dosya geçmişteyse uygulama son fiyatta durur, "veri güncel değil" gösterir, çökmez; zarar kes ve temettü açılışta geriye dönük uygulanır. Test: Faz 4 ve Faz 5.
 3. **Actions gecikir ya da bir çalışma başarısız olur:** 6 saatte bir 12 saat üretildiği için en az 6 saat tampon var; motor bir önceki pencereyle çakışan kısmı aynı üretir (deterministik). Test: Faz 3 "iki ardışık çalışmanın çakışan tickleri eşit".
 4. **Fiyat sıfıra/negatife düşmesi, aşırı uçuş:** fiyat tabanı ve log-fiyat ortalamaya dönüşü. Test: Faz 2, 50 tohum × 1 yıl özellik testi.
-5. **Komisyon ve yuvarlama:** küçük alımlarda komisyon, kuruş yuvarlaması, eldekinden fazla satış, nakitten fazla alım. Test: Faz 5 `TradeService` sınır testleri.
+5. **Komisyon ve yuvarlama:** küçük alımlarda komisyon, kuruş yuvarlaması, eldekinden fazla satış, nakitten fazla alım. Test: Faz 5 `trade_math_test.dart` ve `stock_trade_test.dart` sınır testleri.
 
 ---
 
@@ -47,7 +47,7 @@ Ortak tanım; her fazın kendine özgü kısmı fazın başındaki "Kapı" satı
 - **Giriş kapısı:** o fazın ayrıntılı planı `docs/superpowers/plans/` altında yazılmış ve onaylanmış (`CLAUDE.md`); fazın issue'ları Hazır tanımını sağlıyor ([`surec.md`](surec.md)); önceki fazın çıkış kapısı geçilmiş.
 - **Çıkış kapısı:** işler Bitti tanımını sağlıyor (`surec.md`); faz sonunda denenebilir çıktı gösterilebiliyor; kod incelemesi ve doğrulama çıktısı var; `CHANGELOG.md` güncel ve sürüm etiketi atılmış; backlog birlikte gözden geçirilmiş; ilgili [güvenlik](guvenlik.md) maddeleri işaretli; faza özgü ek şart varsa "Kapı" satırında yazılı.
 
-Gereksinim numaraları [`gereksinimler.md`](gereksinimler.md), güvenlik maddeleri [`guvenlik.md`](guvenlik.md), veri tabloları [`veri-modeli.md`](veri-modeli.md) (taslak, Faz 5 planı onayında kesinleşir), test katmanları [`test-stratejisi.md`](test-stratejisi.md) içindedir.
+Gereksinim numaraları [`gereksinimler.md`](gereksinimler.md), güvenlik maddeleri [`guvenlik.md`](guvenlik.md), veri tabloları [`veri-modeli.md`](veri-modeli.md) (cihaz veritabanı 2026-12-23'te kesinleşti; Supabase bölümü Faz 7'ye kadar taslak), test katmanları [`test-stratejisi.md`](test-stratejisi.md) içindedir.
 
 ---
 
@@ -244,17 +244,22 @@ def test_load_config_rejects_missing_key(tmp_path):
 ## Faz 5: İşlem
 
 **Bitiş ölçütü:** 100.000 TL ile hisse ve fon alınıp satılıyor, komisyon kesiliyor, zarar kes tetikleniyor, temettü nakde ekleniyor; uygulama kapatılıp açılınca her şey yerinde.
-**Test yaklaşımı:** saf Dart alan modeli (`Portfolio`, `TradeService`) için kapsamlı birim testleri; yerel kayıt için gidiş-dönüş testi; zarar kes ve temettünün geriye dönük uygulanması için zaman yolculuğu testleri.
+**Test yaklaşımı:** saf Dart para hesabı ve alan modeli (`trade_math.dart`, `account.dart`) için kapsamlı birim testleri; yerel kayıt için gidiş-dönüş testi; zarar kes ve temettünün geriye dönük uygulanması için zaman yolculuğu testleri.
 
-- 5.1 Alan modeli: `Portfolio` (nakit, pozisyonlar, ortalama maliyet), `TradeService.buy/sell` (tam adet, komisyon = tutar × `commission_rate`, kuruşa yuvarlama), hata türleri (yetersiz nakit/adet).
-- 5.2 AL/SAT penceresi: eldeki adet, tutar + komisyon önizlemesi, risk göstergesi, büyük alımda "Emin misin?" (eşik: nakdin %50'si, öneri).
-- 5.3 Zarar kes: emir kaydı (adet + tetik fiyatı). Gerçek hayattaki gibi: fiyat tetiğe değince ya da altına inince emir piyasa emrine döner ve pozisyon (belirtilen adet) o tick'in fiyatından satılır; fiyat boşlukla tetiğin altına düştüyse satış daha düşük fiyattan olur (kayma). Uygulama kapalıyken tetiklendiyse açılışta, tetiklendiği tick'in fiyatıyla uygulanır. Test: boşluklu düşüşte satış fiyatı < tetik.
-- 5.4 Fonlar: günlük fiyattan alım-satım, risk değeri.
-- 5.5 Temettü: hak kullanım anında eldeki adet × tutar; açılışta kaçırılanlar uygulanır.
-- 5.6 Portföy ekranı: maliyet, kâr/zarar, dağılım.
-- 5.7 Yerel kayıt (öneri: `drift`/sqlite) + şema sürümü.
+- ✅ 5.1 Alan modeli: `AccountState` (nakit, pozisyonlar, ortalama maliyet, açık emirler), para hesabı `trade_math.dart`, emir `LedgerStore.tradeStock` (tam adet, komisyon = tutar × `commission_rate`, kuruşa yuvarlama), ret kodları `TradeError` ([#31](https://github.com/erenbag/stock-market-game/issues/31)).
+- ✅ 5.2 AL/SAT penceresi: eldeki adet, tutar + komisyon önizlemesi, risk göstergesi (alım sonrası portföydeki pay), pay %50'yi aşınca "Emin misin?" (`concentration_warn_share`; [#32](https://github.com/erenbag/stock-market-game/issues/32)).
+- ✅ 5.3 Zarar kes ([#33](https://github.com/erenbag/stock-market-game/issues/33)): emir kaydı (adet + tetik fiyatı). Gerçek hayattaki gibi: fiyat tetiğe değince ya da altına inince emir piyasa emrine döner ve pozisyon (belirtilen adet) o tick'in fiyatından satılır; fiyat boşlukla tetiğin altına düştüyse satış daha düşük fiyattan olur (kayma). Uygulama kapalıyken tetiklendiyse açılışta, tetiklendiği tick'in fiyatıyla uygulanır; tick dosyası yoksa saatlik, sonra günlük mumdan yaklaşık fiyatla. Hisse başına tek etkin emir; tam satış emri iptal eder. Test: boşluklu düşüşte satış fiyatı < tetik.
+- ✅ 5.4 Fonlar: emirden sonraki ilk günlük fiyattan alım-satım, bekleyen emir ve iptal, risk değeri ([ADR-0011](adr/0011-forward-priced-fund-orders.md), [#34](https://github.com/erenbag/stock-market-game/issues/34)).
+- ✅ 5.5 Temettü: hak kullanım anında eldeki adet × tutar; açılışta kaçırılanlar uygulanır ([#35](https://github.com/erenbag/stock-market-game/issues/35)).
+- ✅ 5.6 Portföy ekranı: maliyet, kâr/zarar, dağılım, bekleyen fon emirleri, son 20 hareket ([#36](https://github.com/erenbag/stock-market-game/issues/36)).
+- ✅ 5.7 Yerel kayıt (`drift`/SQLite) + şema sürümü ve göç öncesi yedek ([#37](https://github.com/erenbag/stock-market-game/issues/37)).
 
-Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (Faz 5 planı onayında kesinleşir; açık noktaları o planda karara bağlanır, özellikle uzun kapalılıkta zarar kes). Göç testleri (§8, `SchemaVerifier`) ve defter değişmezlik testleri (T-01...T-22, A-1...A-10) ayrı iş olarak planlanır; ayrı issue açılmaz, #31-#37'nin kabul ölçütüne girer.
+Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinleşti; uzun kapalılıkta zarar kes mum yedeğiyle bulunur). Göç testleri (§8, `SchemaVerifier`) ve defter değişmezlik testleri (T-01...T-30, A-1...A-13) #31-#37'nin kabul ölçütüdür.
+
+**Sonraki fazlara devreden kararlar** (gerekçe: [Faz 5 planı](superpowers/plans/2026-12-23-faz-5-islem.md) > Alan denetimi ve Kararlar):
+
+- Faz 6: temettü her seviyede ödenir; 2. seviyede neyin açılacağı (dersi ve gösterimi) Faz 6 planında sorulur. Seviye için geçmiş portföy değeri ayrı tabloda tutulmaz; `trades`, günlük mum ve NAV'dan kurulur. Takas süresi, stopaj, günlük fiyat sınırı ve seans saatleri oyunda yoktur; derslerde "Unutma: gerçek hayatta" notu olur.
+- Faz 7: Android yedeği kapalıdır, hesap gelince yeniden değerlendirilir ([`guvenlik.md`](guvenlik.md) > Yedekleme). "Sen yokken" özetinin verisi defterdedir. Piyasa sıfırlanırsa (`genesis --force`) uygulama eski portföyü yeni piyasaya uygular ve bunu fark edemez; yayından önce ele alınır.
 
 **Gereksinimler:** FR-04, 05, 06, 07, 08; NFR-13. **Güvenlik:** MASVS Faz 5 (depolama). **Yayın/işletme:** iç sürüm; şema sürümü ve göç yedeği (`VACUUM INTO`) cihazda.
 
@@ -267,7 +272,7 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (Faz 5 planı onayın
 
 - 6.1 Haber ekranı ve hisse ekranındaki Haber düğmesi (okunmamış noktası); haber metni `template_id` + `params`'tan ARB ile kurulur. Test: bilinmeyen `template_id` gelirse uygulama çökmez, genel bir metin gösterir.
 - 6.2 Ders içeriği (`app/assets/lessons/tr/*.json`; İngilizce sonra `en/`): 1-3. seviye konuları dokümandaki tabloya göre; ilk karşılaşmada geçilebilir pop-up; Eğitim sekmesinde tamamlanma oranı.
-- 6.3 Seviye: atlama şartı (portföy hedefi + süre + tek hisseye yığmama), unvan geri alınmaz; rakamlar `config/game.json`'a eklenir (geçici).
+- 6.3 Seviye: atlama şartı (portföy hedefi + süre + tek hisseye yığmama), unvan geri alınmaz; rakamlar `config/game.json`'a eklenir (geçici); yığmama ölçüsü Faz 5'teki `concentration_warn_share` ile aynıdır.
 - 6.4 Ofis değişimi: Ev masası → Küçük ofis → Büyük ofis görselleri; seviye kilitleri (zarar kes 2. seviyede, göstergeler 3. seviyede).
 - 6.5 Göstergeler (3. seviye): ortalama ve RSI uygulamada mumlardan hesaplanır (gösterge fiyat üretmez, kuralı bozmaz); şirket değer tablosu (F/K, PD/DD) motorun bilanço dosyasından.
 
@@ -304,7 +309,7 @@ Olasılık / etki: D düşük, O orta, Y yüksek. Her fazın çıkış kapısın
 | R4 | Python ya da kütüphane sürümü/işletim sistemi farkıyla belirlenimin bozulması | D | Y | Altın test, sabit Python 3.12 ve aynı runner türü; çapraz işletim sistemi denetimi ([#11](https://github.com/erenbag/stock-market-game/issues/11)) | 3 |
 | R5 | Yayınlanan dosyaların değiştirilmesi (imza yok) | D | Y | Dosya imzası ve uygulamada doğrulama ([#48](https://github.com/erenbag/stock-market-game/issues/48)); o zamana dek şema doğrulama | 3, 4 |
 | R6 | Pages boyut/trafik sınırları ya da Actions kotası | D | O | Eski pencereleri sil (3.2); NFR-04 boyut ölçümü; barındırma değiştirmek ADR-0002'yi günceller | 3 |
-| R7 | Uzun kapalılıkta zarar kes/temettü tetik fiyatı dosyada yok | O | O | Mum yedeği önerisi, Faz 5 planında karara bağlanır ([`veri-modeli.md`](veri-modeli.md) Açık noktalar 1) | 5 |
+| R7 | Uzun kapalılıkta zarar kes/temettü tetik fiyatı dosyada yok | O | O | Zarar kes için mum yedeği ([`veri-modeli.md`](veri-modeli.md) §7); temettü dosyada 400 gün durur | 5 |
 | R8 | Play politikası: finans temalı uygulama, yaş sınırı | O | Y | Gerçek para/tavsiye yok, 13+ (NFR-08); politika taraması ve gizlilik politikası ([#46](https://github.com/erenbag/stock-market-game/issues/46)) | 7 |
 | R9 | Kapalı test için 12 testçi bulunamaması (14 gün) | O | O | Erken davet listesi; 7.4 başında başlanır, takvime pay bırakılır | 7 |
 | R10 | Tek geliştirici: zaman darlığı, kapsam kayması, kişi bağımlılığı | Y | O | Kanban sınırı 2, kapsam kuralı ([`surec.md`](surec.md)); her şey yazılı ve depoda | tümü |

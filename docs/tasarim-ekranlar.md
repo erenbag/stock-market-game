@@ -1,4 +1,4 @@
-# Ekran tasarımları (Faz 4)
+# Ekran tasarımları (Faz 4 ve 5)
 
 Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3gGGPwVcMpL
 ("borsa-oyunu — Faz 4", bölüm "Faz 4 ekranları"). Çelişkide `docs/tasarim.md` esastır.
@@ -11,7 +11,7 @@ Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3
 | 2 · Monitör › Piyasa | "← Ofis", nakit; satır: ad, kod, mini çizgi, fiyat, ▲▼ % |
 | 3 · Monitör › Haber | "Haberler yakında" yer tutucusu (Faz 6) |
 | 4 · Monitör › Portföy | Toplam değer = başlangıç nakdi; "henüz hissen yok" (Faz 5) |
-| 5 · Hisse | Ad, kod · sektör, fiyat, bugünkü değişim, çizgi grafik, 1G/1H/1A/Tümü, soluk AL/SAT + "yakında", sağ üstte Haber |
+| 5 · Hisse | Ad, kod · sektör, fiyat, bugünkü değişim, çizgi grafik, 1G/1H/1A/Tümü, AL/SAT (Faz 4'te soluk + "yakında"; Faz 5'ten beri 9 ve 10. çerçeveyi açar, hisse yoksa SAT kapalıdır), sağ üstte Haber |
 | 6a · Eğitim | "Dersler yakında" |
 | 6b · Profil | Seviye, dil, "Kurgusal piyasa · yatırım tavsiyesi değildir", sürüm satırı |
 | 7 · Veri güncel değil | Piyasa + sarı bant (⚠ + son güncelleme saati), satırlar soluk |
@@ -19,6 +19,28 @@ Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3
 | 8b · İnternet yok | Önbellek yokken; "Tekrar dene" |
 
 Bileşenler: `StockRow` (Up/Down), `TabBar` (Ofis/Eğitim/Profil), `MonitorHeader` (Piyasa/Haber/Portföy), `StaleBanner`.
+
+## Faz 5 ekranları (360×800 dp)
+
+Figma: aynı dosya, bölüm "Faz 5 ekranları". Durum: **çizildi 2026-12-23, kullanıcı onayı bekliyor**;
+kullanıcının "beklemeden devam et" talimatıyla kod bu çizimlere göre yazılır, istenen değişiklik sonradan uygulanır.
+
+| Çerçeve | İçerik |
+|---|---|
+| 9 · AL penceresi | Fiyat, eldeki adet; − / + / "En çok"; tutar, komisyon, toplam, işlem sonrası nakit; portföydeki pay ve çubuk |
+| 10 · SAT penceresi | Fiyat, eldeki adet; − / + / "Tümü"; tutar, komisyon, eline geçecek, işlem sonrası nakit |
+| 11 · Yoğunlaşma uyarısı | "Emin misin?", alım sonrası pay; "Vazgeç" / "Yine de al" |
+| 12 · Sonuç mesajı | Gerçekleşen adet, fiyat ve toplam (istekten değil, sonuçtan) |
+| 13 · İşlem kapalı | Neden bandı, kapalı düğme |
+| 14 · Zarar kes penceresi | Tetik fiyatı, adet, şimdiki fiyattan uzaklık; notlar: daha aşağıdan satılabilir, uygulama kapalıyken de geçerli, tetiklenince en çok kaç adet satılır (yeni alım bu sayıyı artırmaz). Emir varsa (çizilmedi) pencere emri ve "Zarar kesi iptal et" düğmesini gösterir |
+| 15 · Piyasa › Fon | Listenin üstünde Hisse / Fon seçimi; satır: ad, kod · Risk x/7, NAV (4 ondalık), son gün değişimi |
+| 16 · Fon ekranı | NAV, son gün değişimi, 1H/1A/Tümü (günde tek fiyat olduğundan 1G yok), bekleyen emir kartı, AL/SAT |
+| 17 · Fon emri penceresi | AL: tutar ve hızlı tutarlar, komisyon, ayrılacak nakit, yaklaşık pay. SAT (çizilmedi): pay, "Tümünü sat", yaklaşık tutar ve ele geçecek; geriye yarım kuruştan az değerde pay kalacaksa tamamı satılır ve pencere bunu söyler. İkisinde de gerçekleşme zamanı, telefonun saat dilimiyle |
+| 18 · Portföy (dolu) | Toplam değer ve getiri, nakit, dağılım çubuğu, varlıklar (adet, ortalama maliyet, değer, kâr/zarar, portföydeki pay), hisse satırında "Zarar kes koy" ya da etkin emir ("Zarar kes ₺40,00 · 500 adet"); ikisi de zarar kes penceresini açar |
+| 19 · Portföy (emirler, hareketler) | "Bekleyen fon emirleri" (fon ekranındaki kart, "Emri iptal et"), son 20 hareket. Çizimden fark: zarar kes burada değil hisse satırında görünür ve oradan iptal edilir |
+| 20 · Portföy (boş) | Toplam değer, ilk alıma yönlendirme |
+
+Monitör başlığında nakdin üstünde "Portföy ▲ %x · Nakit" yazar (`docs/tasarim.md` > Ekranlar ve akış).
 
 ## Belirteçler (`app/lib/ui/theme.dart`)
 

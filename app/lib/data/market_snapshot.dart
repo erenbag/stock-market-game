@@ -11,6 +11,7 @@ class MarketSnapshot {
     required this.candles1d,
     required this.news,
     required this.funds,
+    required this.corporate,
   });
 
   final Manifest manifest;
@@ -23,4 +24,5 @@ class MarketSnapshot {
   final Candles candles1d;
   final List<NewsItem> news;
   final FundNav funds;
+  final Corporate corporate;
 }

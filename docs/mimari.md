@@ -22,8 +22,12 @@ flowchart LR
     end
     E -->|6 saatlik pencereler + manifest| P[(GitHub Pages)]
     subgraph Tel[Telefon]
-        I[İndirme ve saat kırpma] --> D[(Yerel SQLite, drift)]
-        D --> UI[Ekranlar]
+        I[İndirme ve doğrulama] --> C[(Dosya önbelleği)]
+        C -->|saate göre kırpılmış fiyat| UI[Ekranlar]
+        C -->|fiyat ve olaylar| A[AccountController]
+        UI -->|emir| A
+        A <--> D[(Defter: SQLite, drift)]
+        A -->|AccountState| UI
     end
     P --> I
     D -.->|Faz 7: yedek, RLS ile| S[(Supabase: Auth + Postgres)]
@@ -42,19 +46,29 @@ Akış: motor durumu okur, ilerler, pencereleri yazar (ADR-0001, 0003, 0004); Pa
 
 **Güven sınırları:** (1) Pages/internet: içerik herkese açık kabul edilir, gizli bir şey konmaz. (2) Telefon: kullanıcı tarafından değiştirilebilir; oyunun adaleti buna dayanmaz, sıralama gelince bu sınır yeniden ele alınır. (3) Supabase: istemci doğrudan yazar, bu yüzden her tabloda RLS ve test zorunludur. (4) Actions: anahtar yalnızca burada bulunur.
 
-## Uygulama katmanları (Faz 4)
+## Uygulama katmanları (Faz 4 ve 5)
 
-`app/lib/` üç katmandan oluşur; fiyat hesabı yoktur, uygulama yalnızca imzalı dosyaları okur ve gösterir. Yalnızca "şimdi"ye kadar kısmi mum kurmak serbesttir (ADR-0006).
+`app/lib/` üç katmandan (`data`, `domain`, `ui`) ve bunları bağlayan iki denetleyiciden oluşur; fiyat hesabı yoktur, uygulama yalnızca imzalı dosyaları okur ve gösterir. Yalnızca "şimdi"ye kadar kısmi mum kurmak serbesttir (ADR-0006).
 
 | Katman | Dosyalar | Görevi |
 | --- | --- | --- |
 | `lib/data` | `schema.dart`, `site_verifier.dart`, `server_clock.dart`, `market_repository.dart`, `market_source.dart` | Şema v1 ayrıştırma ve sınırlar; Ed25519 imza, SHA-256 özet ve yol izin listesi doğrulaması; HTTP `Date` başlığından sunucu saati farkı; yalnızca HTTPS, yönlendirmesiz indirme ve doğrulanmadan önbelleğe girmeyen atomik disk önbelleği; denetleyiciye bakan arayüz |
-| `lib/domain` | `market_playback.dart`, `chart_series.dart`, `money.dart`, `ticker.dart`, `time_format.dart` | Saf Dart, Flutter'a bağımlı değil: "şimdi"ye göre tick fiyatı, günlük değişim (21:00 UTC gün sınırı) ve grafik serisi; kuruş biçimi; 10 sn'lik tick yayını; saat biçimi |
+| `lib/data/ledger` | `ledger.drift`, `ledger_database.dart`, `ledger_store.dart`, `ledger_rows.dart`, `ledger_catch_up.dart`, `ledger_backup.dart`, `audit.dart` | Defter (Faz 5): tablolar ve tetikleyiciler, açılış ve şema sürümü; emirler ve piyasa olayları tek transaction'da; göç öncesi yedek; A-1…A-13 denetimleri ([`veri-modeli.md`](veri-modeli.md)) |
+| `lib/domain` (piyasa) | `market_playback.dart`, `chart_series.dart`, `money.dart`, `ticker.dart`, `time_format.dart` | "Şimdi"ye göre tick fiyatı, günlük değişim (21:00 UTC gün sınırı) ve grafik serisi; kuruş biçimi; 10 sn'lik tick yayını; saat biçimi |
+| `lib/domain` (hesap) | `account.dart`, `trade_math.dart`, `market_events.dart`, `catch_up_result.dart`, `trade_preview.dart`, `fund_order_preview.dart`, `portfolio_view.dart`, `movement.dart` | Hesap modeli ve ret kodları; tamsayı para hesabı; sıradaki temettü, fon emri ya da zarar kes; pencere önizlemeleri; portföy değeri ve dağılımı (Faz 5) |
 | `lib/market_controller.dart` | | `ChangeNotifier`: kaynağı yükler, 30 dakikada bir ve uygulama öne gelince yeniler, bayat/boş durumu bildirir |
-| `lib/ui` | `app_shell`, `office`, `monitor`, `stock`, `profile`, `education`, `theme` (+ `widgets`) | Alt sekmeler, ofis, monitör (Piyasa/Haber/Portföy), hisse ekranı ve grafik, profil, eğitim yer tutucusu, tema; ekran metni ARB'den |
+| `lib/account_controller.dart` | | `ChangeNotifier`: ilk kareden ve ilk yenileme denemesinden sonra defteri (`lib/data/ledger`) açar, her tick'te piyasa olaylarını uygular, emirleri tek sırada çalıştırır; işlemin neden kapalı olduğunu kod olarak verir (Faz 5) |
+| `lib/ui` | `app_shell`, `office`, `monitor`, `stock`, `fund`, `trade`, `profile`, `education`, `theme` (+ `widgets`) | Alt sekmeler, ofis, monitör (Piyasa/Haber/Portföy), hisse ve fon ekranı, grafik, emir pencereleri (AL/SAT, zarar kes, fon), profil, eğitim yer tutucusu, tema; ekran metni ARB'den |
 
-Durum yönetimi ek paket olmadan `ChangeNotifier` + `ListenableBuilder` ile, grafik `CustomPainter` ile yapılır. "Şimdi" her yerde `ServerClock.now()`'dur; `DateTime.now()` yalnızca orada geçer.
+### İşlem akışı (Faz 5)
+
+1. `MarketController` veriyi yerleştirir; `AccountController` ilk kareden sonra defteri açar. Sunucu saati hiç görülmediyse ya da uygulama öne geldikten sonra yenileme bitmediyse deftere dokunmaz.
+2. Yeni veride, her tick'te ve her emirden önce, son işlenen andan (`market_cursor`) şimdiki tick'e kadarki temettü, fon emri ve zarar kesler zaman sırasıyla tek transaction'da uygulanır.
+3. Emir penceresi açılırken bir emir kimliği üretir; onay `AccountController` sırasından `LedgerStore`'a gider. Fiyat o anki tick'ten okunur; aynı kimlik ikinci kez uygulanmaz. Fon emri bir sonraki günlük fiyatı bekler (0011).
+4. Ekranlar değişmez `AccountState`'i ve işlemin neden kapalı olduğunu (`TradeBlock`) okur; metin ARB'den gelir.
+
+Durum yönetimi ek paket olmadan `ChangeNotifier` + `ListenableBuilder` ile, grafik `CustomPainter` ile yapılır. "Şimdi" her yerde `ServerClock.nowMs()`'tir; `DateTime.now()` yalnızca orada geçer.
 
 ## Kararlar (ADR)
 
-0001 statik dosya ve zamanlanmış motor; 0002 GitHub Pages; 0003 repoda şifreli durum; 0004 sayaç tabanlı RNG; 0005 kuruş tamsayı; 0006 gelecek veri dosyada, istemci kırpar; 0007 cihazda SQLite (drift); 0008 Supabase (Firebase yerine); 0009 Kanban, TDD, kısa dallar; [0010](adr/0010-crash-reporting.md) çökme raporu yalnızca Play Console vitals (Kabul edildi, 2026-12-18); [0012](adr/0012-news-effect-at-once.md) haberin etkisi haber anında, model geçiş anıyla değişir (Kabul edildi, 2026-12-23). Ayrıntı: `docs/adr/`.
+0001 statik dosya ve zamanlanmış motor; 0002 GitHub Pages; 0003 repoda şifreli durum; 0004 sayaç tabanlı RNG; 0005 kuruş tamsayı; 0006 gelecek veri dosyada, istemci kırpar; 0007 cihazda SQLite (drift); 0008 Supabase (Firebase yerine); 0009 Kanban, TDD, kısa dallar; [0010](adr/0010-crash-reporting.md) çökme raporu yalnızca Play Console vitals (Kabul edildi, 2026-12-18); [0011](adr/0011-forward-priced-fund-orders.md) fon emri bir sonraki günlük fiyattan (2026-12-23); [0012](adr/0012-news-effect-at-once.md) haberin etkisi haber anında, model geçiş anıyla değişir (Kabul edildi, 2026-12-23). Ayrıntı: `docs/adr/`.

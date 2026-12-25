@@ -82,7 +82,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get portfolioEmpty =>
-      'Henüz hissen yok. Piyasa sekmesinden bir hisseye bakabilirsin.';
+      'Henüz hissen yok. Piyasa\'dan bir hisse ya da fon seçip ilk alımını yap.';
 
   @override
   String changeUp(String percent) {
@@ -128,13 +128,578 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stockSell => 'SAT';
 
   @override
-  String get stockBuySemantics => 'Al, yakında';
+  String get stockBuySemantics => 'Al';
 
   @override
-  String get stockSellSemantics => 'Sat, yakında';
+  String get stockSellSemantics => 'Sat';
 
   @override
-  String get stockTradeSoon => 'Alım satım yakında açılacak';
+  String get stockSellNone => 'Elinde bu hisseden yok.';
+
+  @override
+  String tradeBuyTitle(String company) {
+    return '$company al';
+  }
+
+  @override
+  String tradeSellTitle(String company) {
+    return '$company sat';
+  }
+
+  @override
+  String tradePriceHeld(String price, String qty) {
+    return 'Fiyat $price · Elinde $qty adet';
+  }
+
+  @override
+  String get tradeQty => 'Adet';
+
+  @override
+  String get tradeQtyLess => 'Adedi azalt';
+
+  @override
+  String get tradeQtyMore => 'Adedi artır';
+
+  @override
+  String get tradeQtyLessHint => '10 azalt';
+
+  @override
+  String get tradeQtyMoreHint => '10 artır';
+
+  @override
+  String get tradeMax => 'En çok';
+
+  @override
+  String tradeMaxSemantics(String qty) {
+    return 'En çok, $qty adet';
+  }
+
+  @override
+  String get tradeAll => 'Tümü';
+
+  @override
+  String tradeAllSemantics(String qty) {
+    return 'Tümü, $qty adet';
+  }
+
+  @override
+  String get tradeGross => 'Tutar';
+
+  @override
+  String get tradeCommission => 'Komisyon (binde 1)';
+
+  @override
+  String get tradeTotal => 'Toplam';
+
+  @override
+  String get tradeProceeds => 'Eline geçecek';
+
+  @override
+  String get tradeCashAfter => 'İşlem sonrası nakit';
+
+  @override
+  String get tradeReserved => 'Fon emrine ayrılan nakit';
+
+  @override
+  String get tradeAvailableAfter => 'İşlem sonrası kullanılabilir nakit';
+
+  @override
+  String get tradeShare => 'Portföydeki payı';
+
+  @override
+  String tradeBought(String qty, String price, String total) {
+    return '$qty adet alındı · fiyat $price · toplam $total';
+  }
+
+  @override
+  String tradeSold(String qty, String price, String total) {
+    return '$qty adet satıldı · fiyat $price · eline geçen $total';
+  }
+
+  @override
+  String tradeNotDone(String reason) {
+    return 'İşlem yapılmadı. $reason';
+  }
+
+  @override
+  String get concentrationTitle => 'Emin misin?';
+
+  @override
+  String concentrationBody(String qty, String share, String company) {
+    return '$qty adet alırsan portföyünün $share kadarı tek hissede olacak: $company.';
+  }
+
+  @override
+  String get concentrationNote =>
+      'Bu hisse düşerse portföyünün yarısından fazlası birlikte düşer.';
+
+  @override
+  String get concentrationCancel => 'Vazgeç';
+
+  @override
+  String get concentrationConfirm => 'Yine de al';
+
+  @override
+  String get blockLoading =>
+      'Piyasa ve hesabın hazırlanıyor. Birkaç saniye bekle.';
+
+  @override
+  String get blockClockUnsynced =>
+      'Doğru saat henüz alınamadı. İnternete bağlanınca işlem açılır.';
+
+  @override
+  String get blockStorage =>
+      'Hesap kaydına ulaşılamıyor. Kaydın silinmedi. Telefonunda yer aç, sonra tekrar dene.';
+
+  @override
+  String get blockAppOutdated =>
+      'Hesap kaydın uygulamanın daha yeni bir sürümüne ait. İşlem yapmak için uygulamayı güncelle.';
+
+  @override
+  String get blockClockBehind =>
+      'Saat düzeltildi ve son işlemlerinin gerisinde kaldı. İşlem, saat yetişince kendiliğinden açılır.';
+
+  @override
+  String get blockDataEnded =>
+      'İndirilen piyasa verisi bitti. İnternete bağlanınca işlem yeniden açılır.';
+
+  @override
+  String get blockPricesMissing =>
+      'Zarar kes emri olan bir hissenin fiyatları eksik. İnternete bağlan; fiyatlar gelince işlem açılır.';
+
+  @override
+  String get errorInsufficientCash =>
+      'Kullanılabilir nakdin yetmiyor. Daha az adet ya da tutar seç.';
+
+  @override
+  String get errorInsufficientQty => 'Elinde bu kadar yok. Daha az adet seç.';
+
+  @override
+  String get errorInvalidQty => 'Sıfırdan büyük bir sayı yaz.';
+
+  @override
+  String get errorAmountTooSmall =>
+      'Bu tutar çok küçük. Daha büyük bir tutar yaz.';
+
+  @override
+  String get errorNoPrice => 'Şu an fiyat yok. Biraz sonra tekrar dene.';
+
+  @override
+  String get errorEventsPending =>
+      'Piyasa hareketleri hesabına işleniyor. Birkaç saniye sonra tekrar dene.';
+
+  @override
+  String get errorClockBehind =>
+      'Saat düzeltiliyor. Birkaç saniye sonra tekrar dene.';
+
+  @override
+  String get errorTriggerNotBelowPrice =>
+      'Zarar kes fiyatı şimdiki fiyattan düşük olmalı. Daha düşük bir fiyat yaz.';
+
+  @override
+  String get errorStopExists =>
+      'Bu hissede zaten bir zarar kes emri var. Yenisi için önce onu iptal et.';
+
+  @override
+  String get windowClose => 'Pencereyi kapat';
+
+  @override
+  String get errorAlreadyClosed =>
+      'Bu emir zaten kapanmış. Yapman gereken bir şey yok.';
+
+  @override
+  String get errorOverflow => 'Bu sayı çok büyük. Daha küçük bir sayı yaz.';
+
+  @override
+  String get errorStorage =>
+      'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.';
+
+  @override
+  String get marketStocks => 'Hisse';
+
+  @override
+  String get marketFunds => 'Fon';
+
+  @override
+  String fundRisk(String risk) {
+    return 'Risk $risk/7';
+  }
+
+  @override
+  String fundRiskSemantics(String risk) {
+    return 'risk 7 üzerinden $risk';
+  }
+
+  @override
+  String fundDailyNote(String time) {
+    return 'Fon fiyatı günde bir kez, saat $time olunca yenilenir.';
+  }
+
+  @override
+  String get fundLastDay => 'son gün';
+
+  @override
+  String get fundLoading => 'Fon yükleniyor…';
+
+  @override
+  String get fundNotFound => 'Fon bulunamadı';
+
+  @override
+  String get fundSellNone => 'Elinde bu fondan yok.';
+
+  @override
+  String get fundSellAllPending =>
+      'Elindeki payların tamamı bekleyen satış emrinde.';
+
+  @override
+  String fundPendingBuy(String amount) {
+    return 'Bekleyen alış · $amount';
+  }
+
+  @override
+  String fundPendingSell(String units) {
+    return 'Bekleyen satış · $units pay';
+  }
+
+  @override
+  String fundPendingBuyNote(String time, String reserved) {
+    return '$time fiyatıyla gerçekleşir. $reserved ayrıldı.';
+  }
+
+  @override
+  String fundPendingSellNote(String time) {
+    return '$time fiyatıyla gerçekleşir. Bu paylar o zamana kadar yeniden satılamaz.';
+  }
+
+  @override
+  String get fundCancelOrder => 'Emri iptal et';
+
+  @override
+  String get fundCancelled => 'Emir iptal edildi.';
+
+  @override
+  String get fundAlreadyFilled => 'Bu emir gerçekleşti, artık iptal edilemez.';
+
+  @override
+  String fundPriceHeld(String price, String units) {
+    return 'Son fiyat $price · Elinde $units pay';
+  }
+
+  @override
+  String get fundUnits => 'Pay';
+
+  @override
+  String fundMaxSemantics(String amount) {
+    return 'En çok, $amount';
+  }
+
+  @override
+  String get fundSellAll => 'Tümünü sat';
+
+  @override
+  String fundSellAllSemantics(String units) {
+    return 'Tümünü sat, $units pay';
+  }
+
+  @override
+  String get fundCashToReserve => 'Ayrılacak nakit';
+
+  @override
+  String get fundApproxUnits => 'Yaklaşık pay';
+
+  @override
+  String get fundUnitsAvailable => 'Satılabilir pay';
+
+  @override
+  String get fundApproxGross => 'Yaklaşık tutar';
+
+  @override
+  String get fundApproxProceeds => 'Eline yaklaşık geçecek';
+
+  @override
+  String fundNextPrice(String time) {
+    return 'Emrin bir sonraki günlük fiyatla gerçekleşir: $time. O zamana kadar iptal edebilirsin.';
+  }
+
+  @override
+  String fundRoundedToAll(String units) {
+    return 'Kalan pay satılamayacak kadar az olurdu. Bu yüzden $units payın tamamı satılacak.';
+  }
+
+  @override
+  String get fundBuyOrder => 'Alış emri ver';
+
+  @override
+  String get fundSellOrder => 'Satış emri ver';
+
+  @override
+  String fundBuyQueued(String amount, String time) {
+    return 'Alış emrin bekliyor: $amount. $time fiyatıyla gerçekleşecek.';
+  }
+
+  @override
+  String fundSellQueued(String units, String time) {
+    return 'Satış emrin bekliyor: $units pay. $time fiyatıyla gerçekleşecek.';
+  }
+
+  @override
+  String get fundOrderFilled => 'Emrin gerçekleşti.';
+
+  @override
+  String fundAmountFormat(String example) {
+    return 'Tutarı $example gibi yaz; kuruş en çok 2 hanedir.';
+  }
+
+  @override
+  String fundUnitsFormat(String example) {
+    return 'Payı $example gibi yaz; ondalık kısım en çok 6 hanedir.';
+  }
+
+  @override
+  String fundErrorUnits(String units) {
+    return 'En çok $units pay satabilirsin. Daha az pay yaz.';
+  }
+
+  @override
+  String get fundErrorSaleTooSmall =>
+      'Bu kadar az pay satılamaz. Daha çok pay yaz.';
+
+  @override
+  String fundErrorAllTooSmall(String units) {
+    return 'Satabileceğin $units pay, şimdiki fiyattan satılamayacak kadar az.';
+  }
+
+  @override
+  String fundErrorNoPrice(String time) {
+    return 'Bu fonun şu an fiyatı yok. Sonraki fiyat: $time. Emrini ondan sonra verebilirsin.';
+  }
+
+  @override
+  String monitorCaption(String change) {
+    return 'Portföy $change · Nakit';
+  }
+
+  @override
+  String monitorSummarySemantics(String change, String cash) {
+    return 'Portföy başlangıçtan beri $change, nakit $cash';
+  }
+
+  @override
+  String get portfolioSinceStart => 'başlangıçtan beri';
+
+  @override
+  String portfolioCash(String amount) {
+    return 'Nakit $amount';
+  }
+
+  @override
+  String portfolioReserved(String amount) {
+    return '$amount fon emrine ayrıldı';
+  }
+
+  @override
+  String get portfolioAllocation => 'Dağılım';
+
+  @override
+  String get portfolioHoldings => 'Varlıkların';
+
+  @override
+  String get portfolioPending => 'Bekleyen fon emirleri';
+
+  @override
+  String get portfolioDividendNote =>
+      'Temettüler nakde eklenir; hissenin kâr/zararına katılmaz.';
+
+  @override
+  String get portfolioMovements => 'Son hareketler';
+
+  @override
+  String get portfolioNothingHeld => 'Şu an elinde hisse ya da fon yok.';
+
+  @override
+  String get portfolioToMarket => 'Piyasa\'ya git';
+
+  @override
+  String portfolioStockQty(String qty, String cost) {
+    return '$qty adet · ort. $cost';
+  }
+
+  @override
+  String portfolioFundQty(String units, String cost) {
+    return '$units pay · ort. $cost';
+  }
+
+  @override
+  String portfolioShare(String share) {
+    return 'Portföydeki payı $share';
+  }
+
+  @override
+  String portfolioStockSemantics(
+    String name,
+    String qty,
+    String cost,
+    String value,
+    String profit,
+    String share,
+  ) {
+    return '$name, $qty adet, ortalama maliyet $cost, değeri $value, $profit, portföydeki payı $share';
+  }
+
+  @override
+  String portfolioFundSemantics(
+    String name,
+    String units,
+    String cost,
+    String value,
+    String profit,
+    String share,
+  ) {
+    return '$name, $units pay, ortalama maliyet $cost, değeri $value, $profit, portföydeki payı $share';
+  }
+
+  @override
+  String profitUp(String amount, String percent) {
+    return 'kâr $amount, $percent';
+  }
+
+  @override
+  String profitDown(String amount, String percent) {
+    return 'zarar $amount, $percent';
+  }
+
+  @override
+  String get profitNone => 'kâr ya da zarar yok';
+
+  @override
+  String get profitUnknown => 'kâr ya da zarar bilinmiyor';
+
+  @override
+  String get moveStockBuy => 'Hisse alışı';
+
+  @override
+  String get moveStockSale => 'Hisse satışı';
+
+  @override
+  String get moveStopSale => 'Zarar kes satışı';
+
+  @override
+  String get moveFundBuy => 'Fon alışı';
+
+  @override
+  String get moveFundSale => 'Fon satışı';
+
+  @override
+  String get moveDividend => 'Temettü';
+
+  @override
+  String moveShares(String qty) {
+    return '$qty adet';
+  }
+
+  @override
+  String moveUnits(String units) {
+    return '$units pay';
+  }
+
+  @override
+  String movePrice(String price) {
+    return 'fiyat $price';
+  }
+
+  @override
+  String moveCashIn(String amount) {
+    return 'nakde $amount girdi';
+  }
+
+  @override
+  String moveCashOut(String amount) {
+    return 'nakitten $amount çıktı';
+  }
+
+  @override
+  String get stopPlace => 'Zarar kes koy';
+
+  @override
+  String stopActive(String price, String qty) {
+    return 'Zarar kes $price · $qty adet';
+  }
+
+  @override
+  String stopActiveSemantics(String price, String qty, String name) {
+    return 'Zarar kes $price, $qty adet, $name';
+  }
+
+  @override
+  String stopTitle(String company) {
+    return 'Zarar kes · $company';
+  }
+
+  @override
+  String get stopTrigger => 'Fiyat buraya inince sat';
+
+  @override
+  String get stopTriggerPrice => 'Zarar kes fiyatı';
+
+  @override
+  String get stopPriceLess => 'Fiyatı azalt';
+
+  @override
+  String get stopPriceMore => 'Fiyatı artır';
+
+  @override
+  String stopPriceLessHint(String amount) {
+    return '$amount azalt';
+  }
+
+  @override
+  String stopPriceMoreHint(String amount) {
+    return '$amount artır';
+  }
+
+  @override
+  String stopPriceFormat(String example) {
+    return 'Fiyatı $example gibi yaz; kuruş en çok 2 hanedir.';
+  }
+
+  @override
+  String get stopDistance => 'Şimdiki fiyattan';
+
+  @override
+  String get stopNotePrice =>
+      'Fiyat bu düzeye ya da altına inince hisseler o anki piyasa fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.';
+
+  @override
+  String get stopNoteClosed =>
+      'Uygulama kapalıyken de geçerlidir: satış, uygulamayı bir sonraki açışında hesabına işlenir.';
+
+  @override
+  String stopNoteQty(String qty) {
+    return 'Emir tetiklenince elindeki hisselerden en çok $qty adet satılır. Yeni hisse alman bu sayıyı artırmaz.';
+  }
+
+  @override
+  String get stopReplaceNote =>
+      'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.';
+
+  @override
+  String get stopCancel => 'Zarar kesi iptal et';
+
+  @override
+  String stopPlaced(String price, String qty) {
+    return 'Zarar kes kondu: $price, $qty adet.';
+  }
+
+  @override
+  String get stopCancelled => 'Zarar kes iptal edildi.';
+
+  @override
+  String get stopFired =>
+      'Zarar kes çalıştı ve satış yapıldı. Ayrıntısı Son hareketler\'de.';
+
+  @override
+  String get tradeCancelsStop =>
+      'Elindeki hisselerin tamamını satınca bu hissedeki zarar kes emri iptal olur.';
 
   @override
   String get stockNotFound => 'Hisse bulunamadı';
@@ -161,7 +726,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get learnBody =>
-      'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Şimdilik piyasayı izleyebilirsin.';
+      'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.';
 
   @override
   String get profileLevelLabel => 'Seviye';

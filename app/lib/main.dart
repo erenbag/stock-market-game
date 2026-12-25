@@ -1,19 +1,24 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'account_controller.dart';
 import 'app_scope.dart';
 import 'app_version.dart';
 import 'config/game_config.g.dart';
+import 'data/ledger/ledger_database.dart';
 import 'data/market_repository.dart';
 import 'data/server_clock.dart';
 import 'data/site_verifier.dart';
 import 'l10n/app_localizations.dart';
 import 'market_controller.dart';
 import 'ui/app_shell.dart';
+import 'ui/fund/fund_screen.dart';
 import 'ui/stock/stock_screen.dart';
 import 'ui/theme.dart';
 
@@ -22,19 +27,45 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final supportDir = await getApplicationSupportDirectory();
   final version = await loadAppVersion();
-  // Exactly one MarketRepository for the whole app: its refresh() is
-  // single-flight per instance, so a second instance would break that.
-  final repository = MarketRepository(
-    client: http.Client(),
-    cacheDir: supportDir,
-    verifier: SiteVerifier(GameConfig.dataPublicKey),
-    clock: ServerClock(),
-    userAgent: version.userAgent,
-  );
-  final controller = MarketController(source: repository);
-  runApp(StockGameApp(controller: controller));
+  final (:market, :account) = composeApp(
+      supportDir: supportDir, client: http.Client(), version: version);
+  runApp(StockGameApp(controller: market, account: account));
   // Not awaited: the first frame never waits for the network.
-  unawaited(controller.start());
+  unawaited(market.start());
+  // Nor for the database (NFR-02).
+  unawaited(WidgetsBinding.instance.waitUntilFirstFrameRasterized
+      .then((_) => account.start()));
+}
+
+/// Builds the two controllers of the app; neither is started. [supportDir] is
+/// the app's private directory: it holds the market cache and the ledger.
+///
+/// There is exactly one [MarketRepository] and one ledger connection for the
+/// whole app: refreshes are single-flight per repository, and a second
+/// connection could write behind the first one's back. Tests pass the
+/// [publicKey] of their own signed files and a [clock].
+({MarketController market, AccountController account}) composeApp({
+  required Directory supportDir,
+  required http.Client client,
+  required AppVersion version,
+  String publicKey = GameConfig.dataPublicKey,
+  ServerClock? clock,
+}) {
+  final market = MarketController(
+    source: MarketRepository(
+      client: client,
+      cacheDir: supportDir,
+      verifier: SiteVerifier(publicKey),
+      clock: clock ?? ServerClock(),
+      userAgent: version.userAgent,
+    ),
+  );
+  final ledgerFile = File(p.join(supportDir.path, 'ledger.sqlite'));
+  final account = AccountController(
+    market: market,
+    openLedger: () => LedgerDatabase.open(ledgerFile),
+  );
+  return (market: market, account: account);
 }
 
 class StockGameApp extends StatelessWidget {
@@ -42,16 +73,26 @@ class StockGameApp extends StatelessWidget {
     super.key,
     this.locale = const Locale('tr'),
     required this.controller,
+    this.account,
+    this.toLocal,
   });
 
   /// First release ships in Turkish; tests pass other locales.
   final Locale locale;
   final MarketController controller;
 
+  /// Null only in tests of screens without an account.
+  final AccountController? account;
+
+  /// The time zone; tests pass their own, see [AppScope.toLocal].
+  final ToLocal? toLocal;
+
   @override
   Widget build(BuildContext context) {
     return AppScope(
       controller: controller,
+      account: account,
+      toLocal: toLocal ?? deviceLocalTime,
       child: MaterialApp(
         title: GameConfig.gameName,
         theme: buildAppTheme(),
@@ -63,16 +104,16 @@ class StockGameApp extends StatelessWidget {
         ],
         home: const AppShell(),
         onGenerateRoute: (settings) {
-          if (settings.name == StockScreen.routeName) {
-            final id = settings.arguments;
-            if (id is String) {
-              return MaterialPageRoute<void>(
-                settings: settings,
-                builder: (_) => StockScreen(companyId: id),
-              );
-            }
-          }
-          return null;
+          final id = settings.arguments;
+          if (id is! String) return null;
+          final screen = switch (settings.name) {
+            StockScreen.routeName => StockScreen(companyId: id),
+            FundScreen.routeName => FundScreen(fundId: id),
+            _ => null,
+          };
+          if (screen == null) return null;
+          return MaterialPageRoute<void>(
+              settings: settings, builder: (_) => screen);
         },
       ),
     );

@@ -10,10 +10,10 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 - Engine test suite runs in parallel (`pytest-xdist`, one worker per test file); same tests and coverage gate.
 - Engine: daily candles (`candles/1d`) now start at the market day boundary, 21:00 UTC (00:00 Istanbul), set by the new `market_day_start_utc_hour` in `config/game.json`; fund NAV time derives from the same value (unchanged, 21:00 UTC). 1m and 1h candles stay UTC-aligned. Changing the value needs a new genesis (market reset; see runbook 13.1). `GameConfig.marketDayStartUtcHour` is generated for the app.
 - Engine: `corporate.json` keeps dividends for 400 days after the announcement (news and earnings stay at 30 days), so a player returning after a long absence can still collect them.
-- Config: new `concentration_warn_share` in `config/game.json`. The app's generated config now holds integers, `GameConfig.commissionPpm` and `GameConfig.concentrationWarnBp`; `GameConfig.commissionRate` is removed. `sync_config` rejects values with no exact integer form.
 
 ### Fixed
 - Engine: a dividend whose amount rounds to 0 kuruş is no longer emitted (#47).
+- Config: the engine and `sync_config` reject a `commission_rate` outside 0 <= rate < 1.
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
 
 Phase 6a: new news model, to be tagged `engine-v0.4.0`. It goes live at 2026-12-28T00:00:00Z (`LIVE_SCHEDULE`); prices before that moment do not change (ADR-0012).
@@ -40,6 +40,37 @@ Phase 2b: process, quality and security docs.
 ### Changed
 - GitHub Actions pinned to commit SHAs, with least-privilege permissions and concurrency groups.
 - Repository settings: branch protection on `main`, CodeQL and private vulnerability reporting enabled.
+
+## [app-v0.3.0] - 2026-12-23
+
+Phase 5: trading (stocks, funds, stop-loss, dividends, portfolio; [PR #80](https://github.com/erenbag/stock-market-game/pull/80)).
+
+### Added
+- App: the Portfolio tab (#35, #36, #37): total value and return since the start, cash and what is set aside, allocation as a bar and as text, holdings with average cost, value, profit and share, waiting fund orders with cancel, and the last 20 movements, dividends and stop-loss sales made while away included. Values follow the live price; one unknown price makes the total a dash, never a partial sum. The monitor header shows the return above the cash.
+- App: stop-loss sheet (#33), opened from a stock in the portfolio: price level and quantity, what the order does and does not do, and cancelling the active order. Selling a whole holding says that its stop-loss is cancelled too.
+- App: when the saved account cannot be reached, a "Try again" button opens it again without restarting the app (#37).
+- App: funds (#34): a Stocks | Funds choice above the market list, seven funds with risk, daily price and last change, a fund screen with chart and waiting orders, and an order sheet that takes an amount to buy or units to sell. It says that the order is filled at the next daily price and when that is in the phone's time zone; a waiting order can be cancelled. A sale that would leave less than half a kuruş becomes a sale of everything, and the sheet says so.
+- App: buy and sell sheet on the stock screen (#31, #32): quantity with "max"/"all", amount, commission, total and cash afterwards at the live price, the share of the portfolio after a buy and an "Are you sure?" question above the limit. The result shows the trade as it was booked; a closed market or a refused order says why, in Turkish and English. The monitor header shows the real balance.
+- App: the ledger is connected to the running app: it opens after the first frame, dividends, fund orders and stop-losses are applied as the market moves, and a failure closes trading with a reason instead of touching the file (#37).
+- App: a schema migration of the ledger first writes a checked backup next to the file and does not start without it (#37). There is only schema v1 so far, so no migration runs yet. A backup whose ledger is gone is kept under another name and never deleted.
+- Tests: the ledger survives a writer process killed at 20 moments and 1,000 random operations with injected failures (#37). CI checks the line coverage of `lib/domain/` (96%) and `lib/data/ledger/` (95%) with `scripts/check_dart_coverage.py`.
+- App: stop-loss orders, fund orders filled at the next NAV, and their cancellation (#33, #34); dividends, fund fills and stop-losses that came due while the app was closed are applied in time order in one transaction (#35).
+- App: buying and selling a stock as one atomic ledger transaction, with rejections returned as codes; repeated orders apply once and selling a whole holding cancels its stop order (#31).
+- App: on-device ledger database (SQLite via drift): append-only tables, triggers, audits A-1 to A-13 and first-run setup (#37). CI checks that the generated drift code and the v1 schema dump are current.
+
+### Changed
+- App version is now `0.3.0+3`.
+- App: with large text the tab names of the monitor shrink instead of being cut.
+- App: the Learn tab says that you can trade while the lessons are being made.
+- App: Android cloud backup and device-to-device transfer of game data are turned off until the Phase 7 account sync.
+- Data model for the on-device database is final (`docs/veri-modeli.md`); fund orders fill at the next daily NAV (ADR-0011).
+- App: added `drift`, `sqlite3` and `path` (dev: `drift_dev`, `build_runner`).
+- App: integer money math for trading and the account model, with rounding vectors shared with the engine tests in `engine/tests/vectors/`.
+- Config: new `concentration_warn_share` in `config/game.json`. The app's generated config now holds integers, `GameConfig.commissionPpm` and `GameConfig.concentrationWarnBp`; `GameConfig.commissionRate` is removed. `sync_config` rejects values with no exact integer form.
+
+### Fixed
+- App: a pause before the ledger has started no longer lets events be applied with an unchecked clock on resume.
+- App: prices and the stale-data banner follow new market data as soon as a refresh has replaced the cache; until now they kept using the old data until the app was restarted.
 
 ## [app-v0.2.0] - 2026-12-18
 
@@ -112,7 +143,8 @@ Phase 1: setup ([PR #1](https://github.com/erenbag/stock-market-game/pull/1)).
 - `scripts/sync_config.py` (generates app config from `config/game.json`, `--check` mode).
 - CI workflow (`.github/workflows/ci.yml`).
 
-[Unreleased]: https://github.com/erenbag/stock-market-game/compare/app-v0.2.0...HEAD
+[Unreleased]: https://github.com/erenbag/stock-market-game/compare/app-v0.3.0...HEAD
+[app-v0.3.0]: https://github.com/erenbag/stock-market-game/compare/app-v0.2.0...app-v0.3.0
 [app-v0.2.0]: https://github.com/erenbag/stock-market-game/compare/app-v0.1.0...app-v0.2.0
 [engine-v0.3.0]: https://github.com/erenbag/stock-market-game/compare/engine-v0.2.0...engine-v0.3.0
 [engine-v0.2.0]: https://github.com/erenbag/stock-market-game/compare/engine-v0.1.0...engine-v0.2.0

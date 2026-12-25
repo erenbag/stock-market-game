@@ -130,6 +130,50 @@ void main() {
     });
   });
 
+  group('corporate', () {
+    Map<String, dynamic> dividend() => {
+          'company_id': 'A',
+          'announce_ms': 1798524000000,
+          'ex_ms': 1798696800000,
+          'amount_per_share_kurus': 85,
+        };
+    Map<String, dynamic> file(Object? dividends) =>
+        {'earnings': <Object?>[], 'dividends': dividends};
+
+    test('dividends parse, unknown fields are ignored', () {
+      final c = Corporate.fromJson(
+          file([dividend()..['future'] = 'x'])..['future'] = 1);
+      expect(c.dividends, hasLength(1));
+      expect(c.dividends.single.companyId, 'A');
+      expect(c.dividends.single.exMs, 1798696800000);
+      expect(c.dividends.single.amountPerShareKurus, 85);
+    });
+    test('a zero amount is allowed', () {
+      final c = Corporate.fromJson(
+          file([dividend()..['amount_per_share_kurus'] = 0]));
+      expect(c.dividends.single.amountPerShareKurus, 0);
+    });
+    test('the published fixture parses', () {
+      expect(Corporate.fromJson(_json(files['corporate.json']!)).dividends,
+          isEmpty);
+    });
+    for (final (name, bad) in <(String, Object?)>[
+      ('not an object', <Object?>[]),
+      ('no dividends', {'earnings': <Object?>[]}),
+      ('dividends not a list', file(<String, Object?>{})),
+      ('dividend not an object', file([1])),
+      ('company_id not a string', file([dividend()..['company_id'] = 1])),
+      ('ex_ms a double', file([dividend()..['ex_ms'] = 1.0])),
+      ('ex_ms missing', file([dividend()..remove('ex_ms')])),
+      ('amount a double', file([dividend()..['amount_per_share_kurus'] = 8.5])),
+      ('amount negative', file([dividend()..['amount_per_share_kurus'] = -1])),
+    ]) {
+      test('rejected: $name', () {
+        expect(() => Corporate.fromJson(bad), throwsA(isA<SchemaException>()));
+      });
+    }
+  });
+
   Matcher capError(String part) => throwsA(isA<IntegrityException>()
       .having((e) => e.message, 'message', contains(part)));
 

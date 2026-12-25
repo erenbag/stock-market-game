@@ -7,6 +7,8 @@ MarketSnapshot handSnapshot({
   Map<String, List<Candle>> c1m = const {},
   Map<String, List<Candle>> c1h = const {},
   Map<String, List<Candle>> c1d = const {},
+  Map<String, List<(int, int)>> navs = const {},
+  List<DividendRecord> dividends = const [],
 }) {
   return MarketSnapshot(
     manifest: const Manifest(
@@ -22,6 +24,7 @@ MarketSnapshot handSnapshot({
     candles1h: Candles(c1h),
     candles1d: Candles(c1d),
     news: const [],
-    funds: const FundNav({}),
+    funds: FundNav(navs),
+    corporate: Corporate(dividends: dividends),
   );
 }

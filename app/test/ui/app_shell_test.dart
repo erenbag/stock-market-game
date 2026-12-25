@@ -9,6 +9,7 @@ import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/monitor/monitor_screen.dart';
 
 import '../support/fake_market_source.dart';
+import '../support/trading_app.dart';
 import '../support/hand_snapshot.dart';
 
 Future<MarketController> pumpApp(
@@ -20,7 +21,10 @@ Future<MarketController> pumpApp(
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final controller = MarketController(source: source ?? FakeSource());
   addTearDown(controller.dispose);
-  await tester.pumpWidget(StockGameApp(controller: controller, locale: locale));
+  await tester.pumpWidget(StockGameApp(
+      controller: controller,
+      account: idleAccount(controller),
+      locale: locale));
   await tester.pumpAndSettle();
   return controller;
 }
@@ -63,8 +67,8 @@ void main() {
       expect(find.text('Piyasa'), findsOneWidget);
       expect(find.text('Haber'), findsOneWidget);
       expect(find.text('Portföy'), findsOneWidget);
-      expect(find.text('Nakit'), findsOneWidget);
-      expect(find.text('₺100.000,00'), findsWidgets);
+      expect(find.text('Portföy — · Nakit'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget); // no account yet
 
       await tester.tap(find.text('← Ofis'));
       await tester.pumpAndSettle();
@@ -89,9 +93,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Haberler yakında'), findsOneWidget);
       await tester.tap(find.text('Portföy'));
-      await tester.pumpAndSettle();
-      expect(find.text('Toplam değer'), findsOneWidget);
-      expect(find.textContaining('Henüz hissen yok'), findsOneWidget);
+      // No market data yet: a spinner, which never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Haberler yakında'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Toplam değer'), findsNothing);
     });
 
     test('monitor transition is at most 250 ms', () {
@@ -107,8 +114,7 @@ void main() {
       expect(find.text('Market'), findsOneWidget);
       expect(find.text('News'), findsOneWidget);
       expect(find.text('Portfolio'), findsOneWidget);
-      expect(find.text('Cash'), findsOneWidget);
-      expect(find.text('₺100,000.00'), findsWidgets);
+      expect(find.text('Portfolio — · Cash'), findsOneWidget);
     });
   });
 

@@ -18,7 +18,14 @@ String changeSemantics(AppLocalizations l10n, int? bp, String locale) {
   return bp > 0 ? l10n.changeUp(pct) : l10n.changeDown(pct);
 }
 
-/// Daily change as arrow + percent. Colour is never the only signal: the
+/// A change as arrow and percent, without the arrow when flat.
+String changeText(int? bp, String locale) => switch (bp) {
+      null => '—',
+      0 => formatBp(0, locale),
+      _ => '${bp > 0 ? '▲' : '▼'} ${formatBp(bp, locale)}',
+    };
+
+/// A change as arrow + percent. Colour is never the only signal: the
 /// arrow carries the direction too.
 class ChangeLabel extends StatelessWidget {
   const ChangeLabel({super.key, required this.bp, this.excludeSemantics = false});
@@ -33,16 +40,8 @@ class ChangeLabel extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final value = bp;
-    final String text;
-    if (value == null) {
-      text = '—';
-    } else if (value == 0) {
-      text = formatBp(0, locale);
-    } else {
-      text = '${value > 0 ? '▲' : '▼'} ${formatBp(value, locale)}';
-    }
     final label = Text(
-      text,
+      changeText(value, locale),
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w500,

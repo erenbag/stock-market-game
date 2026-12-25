@@ -30,6 +30,13 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _timer;
   Future<void>? _inFlight;
 
+  /// Done when the cache has been read. No refresh may run before that.
+  final _loaded = Completer<void>();
+  bool _paused = false;
+
+  /// The running refresh started before or during the last pause.
+  bool _inFlightIsOld = false;
+
   /// True while a refresh is running (the retry button disables itself).
   bool get refreshing => _inFlight != null;
 
@@ -38,6 +45,21 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Server time (ms) of the last successful refresh; null before the first.
   int? get lastRefresh => _lastRefresh;
+
+  /// True once the first refresh attempt has finished and there is market data:
+  /// the refresh worked, or it failed and the cache is used. It stays true.
+  ///
+  /// The attempt is what matters, because it corrects the clock: until then
+  /// [nowMs] rests on the offset saved by an earlier run. After a failed one
+  /// (offline start) it still does. A device clock that was moved ahead since
+  /// then makes [nowMs] too late; the ledger's cursor then goes forward too
+  /// far, but never past the last published tick, and trading is closed as
+  /// `clockBehind` from the moment the clock is corrected until the real time
+  /// reaches the cursor.
+  bool get settled => _settled && _snapshot != null;
+
+  /// Whether a server time was seen, now or in an earlier run.
+  bool get clockSynced => _source.clock.synced;
 
   /// Server-estimated "now" in epoch ms.
   int nowMs() => _source.clock.nowMs();
@@ -55,6 +77,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> start() async {
     if (_started || _disposed) return;
     _started = true;
+    WidgetsBinding.instance.addObserver(this);
     MarketSnapshot? cached;
     try {
       cached = await _source.loadCached();
@@ -65,7 +88,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     if (_disposed) return;
     _setSnapshot(cached);
     // Only now: a resume or timer refresh must not race the initial load.
-    WidgetsBinding.instance.addObserver(this);
+    _loaded.complete();
     _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
     await refreshNow();
   }
@@ -79,18 +102,32 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
       if (!_disposed) notifyListeners();
     });
     _inFlight = run;
+    _inFlightIsOld = _paused;
     if (!_disposed) notifyListeners();
     return run;
   }
 
+  /// Completes when a refresh that started after the last resume has ended, well
+  /// or not, so that the clock has had its chance to be corrected. The device
+  /// clock may have been changed while the app was paused; a refresh from
+  /// before that has read the old one, so it is waited for and followed by
+  /// another. Calls share one refresh.
+  Future<void> refreshAfterResume() async {
+    _paused = false;
+    if (!_loaded.isCompleted) await _loaded.future;
+    if (_inFlight case final running? when _inFlightIsOld) await running;
+    if (!_disposed) await refreshNow();
+  }
+
   Future<void> _refresh() async {
+    var latest = _snapshot;
     try {
       final result = await _source.refresh();
       if (_disposed) return;
       if (result.status == RefreshStatus.updated) {
         final fresh = await _source.loadCached();
         if (_disposed) return;
-        if (fresh != null) _snapshot = fresh;
+        if (fresh != null) latest = fresh;
         _lastRefresh = nowMs();
       } else if (result.status == RefreshStatus.unchanged) {
         _lastRefresh = nowMs();
@@ -101,7 +138,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_disposed) return;
     _settled = true;
-    _setSnapshot(_snapshot);
+    _setSnapshot(latest);
   }
 
   void _report(Object error, StackTrace stack) {
@@ -112,6 +149,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     ));
   }
 
+  /// The only place that sets [snapshot] and [playback], which belong together.
   void _setSnapshot(MarketSnapshot? snapshot) {
     if (_disposed) return;
     if (!identical(snapshot, _snapshot) || _playback == null) {
@@ -123,7 +161,12 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(refreshNow());
+    if (state == AppLifecycleState.paused) {
+      _paused = true;
+      _inFlightIsOld = true;
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(refreshAfterResume());
+    }
   }
 
   @override

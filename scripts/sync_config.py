@@ -67,6 +67,13 @@ def _scaled_int(config: dict, key: str, scale: int) -> int:
     return int(scaled)
 
 
+def _commission_ppm(config: dict) -> int:
+    ppm = _scaled_int(config, "commission_rate", 1_000_000)
+    if not 0 <= ppm < 1_000_000:
+        raise ValueError("config key commission_rate must be at least 0 and below 1")
+    return ppm
+
+
 def _concentration_bp(config: dict) -> int:
     bp = _scaled_int(config, "concentration_warn_share", 10_000)
     if not 0 < bp <= 10_000:
@@ -86,7 +93,7 @@ def _render_dart(config: dict) -> str:
         "  /// Starting cash in kuru\u015f (1 TL = 100 kuru\u015f); the unit the app's money formatting expects.\n"
         f"  static const int startingCashKurus = {int(config['starting_cash']) * 100};\n"
         "  /// Commission in parts per million of the trade amount.\n"
-        f"  static const int commissionPpm = {_scaled_int(config, 'commission_rate', 1_000_000)};\n"
+        f"  static const int commissionPpm = {_commission_ppm(config)};\n"
         f"  static const int tickSeconds = {int(config['tick_seconds'])};\n"
         f"  static const int windowHours = {int(config['window_hours'])};\n"
         f"  static const double signalAccuracy = {float(config['signal_accuracy'])!r};\n"

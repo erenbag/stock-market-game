@@ -107,8 +107,8 @@ def test_types_derive_from_dataclass(monkeypatch):
 
 
 def test_int_for_float_field_is_coerced(tmp_path):
-    cfg = load_config(_write(tmp_path, {**VALID, "commission_rate": 1}))
-    assert cfg.commission_rate == 1.0
+    cfg = load_config(_write(tmp_path, {**VALID, "commission_rate": 0}))
+    assert cfg.commission_rate == 0.0
     assert type(cfg.commission_rate) is float
 
 
@@ -148,10 +148,33 @@ def test_load_config_accepts_market_day_start_hour_bounds(tmp_path, ok):
     assert cfg.market_day_start_utc_hour == ok
 
 
-@pytest.mark.parametrize("bad", [0, -0.1, 1.01, float("nan"), True, "0.5", None])
-def test_load_config_rejects_bad_concentration_warn_share(tmp_path, bad):
-    with pytest.raises(ValueError, match="concentration_warn_share"):
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (0, "must be above 0 and at most 1"),
+        (-0.1, "must be above 0 and at most 1"),
+        (1.01, "must be above 0 and at most 1"),
+        (float("nan"), "must be above 0 and at most 1"),
+        (True, "must be float"),
+        ("0.5", "must be float"),
+        (None, "must be float"),
+    ],
+)
+def test_load_config_rejects_bad_concentration_warn_share(tmp_path, bad, reason):
+    with pytest.raises(ValueError, match=f"concentration_warn_share {reason}"):
         load_config(_write(tmp_path, {**VALID, "concentration_warn_share": bad}))
+
+
+@pytest.mark.parametrize("bad", [-0.001, -1, 1, 1.5, float("nan"), float("inf")])
+def test_load_config_rejects_commission_rate_out_of_range(tmp_path, bad):
+    with pytest.raises(ValueError, match="commission_rate must be at least 0 and below 1"):
+        load_config(_write(tmp_path, {**VALID, "commission_rate": bad}))
+
+
+@pytest.mark.parametrize("ok", [0, 0.001, 0.999999])
+def test_load_config_accepts_commission_rate_bounds(tmp_path, ok):
+    cfg = load_config(_write(tmp_path, {**VALID, "commission_rate": ok}))
+    assert cfg.commission_rate == ok
 
 
 @pytest.mark.parametrize("ok", [0.0001, 1])

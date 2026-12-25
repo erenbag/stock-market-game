@@ -230,7 +230,7 @@ abstract class AppLocalizations {
   /// No description provided for @portfolioEmpty.
   ///
   /// In tr, this message translates to:
-  /// **'Henüz hissen yok. Piyasa sekmesinden bir hisseye bakabilirsin.'**
+  /// **'Henüz hissen yok. Piyasa\'dan bir hisse ya da fon seçip ilk alımını yap.'**
   String get portfolioEmpty;
 
   /// No description provided for @changeUp.
@@ -314,20 +314,880 @@ abstract class AppLocalizations {
   /// No description provided for @stockBuySemantics.
   ///
   /// In tr, this message translates to:
-  /// **'Al, yakında'**
+  /// **'Al'**
   String get stockBuySemantics;
 
   /// No description provided for @stockSellSemantics.
   ///
   /// In tr, this message translates to:
-  /// **'Sat, yakında'**
+  /// **'Sat'**
   String get stockSellSemantics;
 
-  /// No description provided for @stockTradeSoon.
+  /// No description provided for @stockSellNone.
   ///
   /// In tr, this message translates to:
-  /// **'Alım satım yakında açılacak'**
-  String get stockTradeSoon;
+  /// **'Elinde bu hisseden yok.'**
+  String get stockSellNone;
+
+  /// No description provided for @tradeBuyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} al'**
+  String tradeBuyTitle(String company);
+
+  /// No description provided for @tradeSellTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} sat'**
+  String tradeSellTitle(String company);
+
+  /// No description provided for @tradePriceHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyat {price} · Elinde {qty} adet'**
+  String tradePriceHeld(String price, String qty);
+
+  /// No description provided for @tradeQty.
+  ///
+  /// In tr, this message translates to:
+  /// **'Adet'**
+  String get tradeQty;
+
+  /// No description provided for @tradeQtyLess.
+  ///
+  /// In tr, this message translates to:
+  /// **'Adedi azalt'**
+  String get tradeQtyLess;
+
+  /// No description provided for @tradeQtyMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Adedi artır'**
+  String get tradeQtyMore;
+
+  /// No description provided for @tradeQtyLessHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'10 azalt'**
+  String get tradeQtyLessHint;
+
+  /// No description provided for @tradeQtyMoreHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'10 artır'**
+  String get tradeQtyMoreHint;
+
+  /// No description provided for @tradeMax.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok'**
+  String get tradeMax;
+
+  /// No description provided for @tradeMaxSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok, {qty} adet'**
+  String tradeMaxSemantics(String qty);
+
+  /// No description provided for @tradeAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümü'**
+  String get tradeAll;
+
+  /// No description provided for @tradeAllSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümü, {qty} adet'**
+  String tradeAllSemantics(String qty);
+
+  /// No description provided for @tradeGross.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tutar'**
+  String get tradeGross;
+
+  /// No description provided for @tradeCommission.
+  ///
+  /// In tr, this message translates to:
+  /// **'Komisyon (binde 1)'**
+  String get tradeCommission;
+
+  /// No description provided for @tradeTotal.
+  ///
+  /// In tr, this message translates to:
+  /// **'Toplam'**
+  String get tradeTotal;
+
+  /// No description provided for @tradeProceeds.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eline geçecek'**
+  String get tradeProceeds;
+
+  /// No description provided for @tradeCashAfter.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem sonrası nakit'**
+  String get tradeCashAfter;
+
+  /// No description provided for @tradeReserved.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon emrine ayrılan nakit'**
+  String get tradeReserved;
+
+  /// No description provided for @tradeAvailableAfter.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem sonrası kullanılabilir nakit'**
+  String get tradeAvailableAfter;
+
+  /// No description provided for @tradeShare.
+  ///
+  /// In tr, this message translates to:
+  /// **'Portföydeki payı'**
+  String get tradeShare;
+
+  /// No description provided for @tradeBought.
+  ///
+  /// In tr, this message translates to:
+  /// **'{qty} adet alındı · fiyat {price} · toplam {total}'**
+  String tradeBought(String qty, String price, String total);
+
+  /// No description provided for @tradeSold.
+  ///
+  /// In tr, this message translates to:
+  /// **'{qty} adet satıldı · fiyat {price} · eline geçen {total}'**
+  String tradeSold(String qty, String price, String total);
+
+  /// No description provided for @tradeNotDone.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem yapılmadı. {reason}'**
+  String tradeNotDone(String reason);
+
+  /// No description provided for @concentrationTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emin misin?'**
+  String get concentrationTitle;
+
+  /// No description provided for @concentrationBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'{qty} adet alırsan portföyünün {share} kadarı tek hissede olacak: {company}.'**
+  String concentrationBody(String qty, String share, String company);
+
+  /// No description provided for @concentrationNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu hisse düşerse portföyünün yarısından fazlası birlikte düşer.'**
+  String get concentrationNote;
+
+  /// No description provided for @concentrationCancel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Vazgeç'**
+  String get concentrationCancel;
+
+  /// No description provided for @concentrationConfirm.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yine de al'**
+  String get concentrationConfirm;
+
+  /// No description provided for @blockLoading.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa ve hesabın hazırlanıyor. Birkaç saniye bekle.'**
+  String get blockLoading;
+
+  /// No description provided for @blockClockUnsynced.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğru saat henüz alınamadı. İnternete bağlanınca işlem açılır.'**
+  String get blockClockUnsynced;
+
+  /// No description provided for @blockStorage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap kaydına ulaşılamıyor. Kaydın silinmedi. Telefonunda yer aç, sonra tekrar dene.'**
+  String get blockStorage;
+
+  /// No description provided for @blockAppOutdated.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap kaydın uygulamanın daha yeni bir sürümüne ait. İşlem yapmak için uygulamayı güncelle.'**
+  String get blockAppOutdated;
+
+  /// No description provided for @blockClockBehind.
+  ///
+  /// In tr, this message translates to:
+  /// **'Saat düzeltildi ve son işlemlerinin gerisinde kaldı. İşlem, saat yetişince kendiliğinden açılır.'**
+  String get blockClockBehind;
+
+  /// No description provided for @blockDataEnded.
+  ///
+  /// In tr, this message translates to:
+  /// **'İndirilen piyasa verisi bitti. İnternete bağlanınca işlem yeniden açılır.'**
+  String get blockDataEnded;
+
+  /// No description provided for @blockPricesMissing.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes emri olan bir hissenin fiyatları eksik. İnternete bağlan; fiyatlar gelince işlem açılır.'**
+  String get blockPricesMissing;
+
+  /// No description provided for @errorInsufficientCash.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanılabilir nakdin yetmiyor. Daha az adet ya da tutar seç.'**
+  String get errorInsufficientCash;
+
+  /// No description provided for @errorInsufficientQty.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elinde bu kadar yok. Daha az adet seç.'**
+  String get errorInsufficientQty;
+
+  /// No description provided for @errorInvalidQty.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıfırdan büyük bir sayı yaz.'**
+  String get errorInvalidQty;
+
+  /// No description provided for @errorAmountTooSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu tutar çok küçük. Daha büyük bir tutar yaz.'**
+  String get errorAmountTooSmall;
+
+  /// No description provided for @errorNoPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şu an fiyat yok. Biraz sonra tekrar dene.'**
+  String get errorNoPrice;
+
+  /// No description provided for @errorEventsPending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa hareketleri hesabına işleniyor. Birkaç saniye sonra tekrar dene.'**
+  String get errorEventsPending;
+
+  /// No description provided for @errorClockBehind.
+  ///
+  /// In tr, this message translates to:
+  /// **'Saat düzeltiliyor. Birkaç saniye sonra tekrar dene.'**
+  String get errorClockBehind;
+
+  /// No description provided for @errorTriggerNotBelowPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes fiyatı şimdiki fiyattan düşük olmalı. Daha düşük bir fiyat yaz.'**
+  String get errorTriggerNotBelowPrice;
+
+  /// No description provided for @errorStopExists.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu hissede zaten bir zarar kes emri var. Yenisi için önce onu iptal et.'**
+  String get errorStopExists;
+
+  /// No description provided for @windowClose.
+  ///
+  /// In tr, this message translates to:
+  /// **'Pencereyi kapat'**
+  String get windowClose;
+
+  /// No description provided for @errorAlreadyClosed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu emir zaten kapanmış. Yapman gereken bir şey yok.'**
+  String get errorAlreadyClosed;
+
+  /// No description provided for @errorOverflow.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu sayı çok büyük. Daha küçük bir sayı yaz.'**
+  String get errorOverflow;
+
+  /// No description provided for @errorStorage.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.'**
+  String get errorStorage;
+
+  /// No description provided for @marketStocks.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisse'**
+  String get marketStocks;
+
+  /// No description provided for @marketFunds.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon'**
+  String get marketFunds;
+
+  /// No description provided for @fundRisk.
+  ///
+  /// In tr, this message translates to:
+  /// **'Risk {risk}/7'**
+  String fundRisk(String risk);
+
+  /// No description provided for @fundRiskSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'risk 7 üzerinden {risk}'**
+  String fundRiskSemantics(String risk);
+
+  /// No description provided for @fundDailyNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon fiyatı günde bir kez, saat {time} olunca yenilenir.'**
+  String fundDailyNote(String time);
+
+  /// No description provided for @fundLastDay.
+  ///
+  /// In tr, this message translates to:
+  /// **'son gün'**
+  String get fundLastDay;
+
+  /// No description provided for @fundLoading.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon yükleniyor…'**
+  String get fundLoading;
+
+  /// No description provided for @fundNotFound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon bulunamadı'**
+  String get fundNotFound;
+
+  /// No description provided for @fundSellNone.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elinde bu fondan yok.'**
+  String get fundSellNone;
+
+  /// No description provided for @fundSellAllPending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elindeki payların tamamı bekleyen satış emrinde.'**
+  String get fundSellAllPending;
+
+  /// No description provided for @fundPendingBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen alış · {amount}'**
+  String fundPendingBuy(String amount);
+
+  /// No description provided for @fundPendingSell.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen satış · {units} pay'**
+  String fundPendingSell(String units);
+
+  /// No description provided for @fundPendingBuyNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'{time} fiyatıyla gerçekleşir. {reserved} ayrıldı.'**
+  String fundPendingBuyNote(String time, String reserved);
+
+  /// No description provided for @fundPendingSellNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'{time} fiyatıyla gerçekleşir. Bu paylar o zamana kadar yeniden satılamaz.'**
+  String fundPendingSellNote(String time);
+
+  /// No description provided for @fundCancelOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emri iptal et'**
+  String get fundCancelOrder;
+
+  /// No description provided for @fundCancelled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emir iptal edildi.'**
+  String get fundCancelled;
+
+  /// No description provided for @fundAlreadyFilled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu emir gerçekleşti, artık iptal edilemez.'**
+  String get fundAlreadyFilled;
+
+  /// No description provided for @fundPriceHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son fiyat {price} · Elinde {units} pay'**
+  String fundPriceHeld(String price, String units);
+
+  /// No description provided for @fundUnits.
+  ///
+  /// In tr, this message translates to:
+  /// **'Pay'**
+  String get fundUnits;
+
+  /// No description provided for @fundMaxSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok, {amount}'**
+  String fundMaxSemantics(String amount);
+
+  /// No description provided for @fundSellAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümünü sat'**
+  String get fundSellAll;
+
+  /// No description provided for @fundSellAllSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümünü sat, {units} pay'**
+  String fundSellAllSemantics(String units);
+
+  /// No description provided for @fundCashToReserve.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ayrılacak nakit'**
+  String get fundCashToReserve;
+
+  /// No description provided for @fundApproxUnits.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yaklaşık pay'**
+  String get fundApproxUnits;
+
+  /// No description provided for @fundUnitsAvailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satılabilir pay'**
+  String get fundUnitsAvailable;
+
+  /// No description provided for @fundApproxGross.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yaklaşık tutar'**
+  String get fundApproxGross;
+
+  /// No description provided for @fundApproxProceeds.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eline yaklaşık geçecek'**
+  String get fundApproxProceeds;
+
+  /// No description provided for @fundNextPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emrin bir sonraki günlük fiyatla gerçekleşir: {time}. O zamana kadar iptal edebilirsin.'**
+  String fundNextPrice(String time);
+
+  /// No description provided for @fundRoundedToAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kalan pay satılamayacak kadar az olurdu. Bu yüzden {units} payın tamamı satılacak.'**
+  String fundRoundedToAll(String units);
+
+  /// No description provided for @fundBuyOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Alış emri ver'**
+  String get fundBuyOrder;
+
+  /// No description provided for @fundSellOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satış emri ver'**
+  String get fundSellOrder;
+
+  /// No description provided for @fundBuyQueued.
+  ///
+  /// In tr, this message translates to:
+  /// **'Alış emrin bekliyor: {amount}. {time} fiyatıyla gerçekleşecek.'**
+  String fundBuyQueued(String amount, String time);
+
+  /// No description provided for @fundSellQueued.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satış emrin bekliyor: {units} pay. {time} fiyatıyla gerçekleşecek.'**
+  String fundSellQueued(String units, String time);
+
+  /// No description provided for @fundOrderFilled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emrin gerçekleşti.'**
+  String get fundOrderFilled;
+
+  /// No description provided for @fundAmountFormat.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tutarı {example} gibi yaz; kuruş en çok 2 hanedir.'**
+  String fundAmountFormat(String example);
+
+  /// No description provided for @fundUnitsFormat.
+  ///
+  /// In tr, this message translates to:
+  /// **'Payı {example} gibi yaz; ondalık kısım en çok 6 hanedir.'**
+  String fundUnitsFormat(String example);
+
+  /// No description provided for @fundErrorUnits.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok {units} pay satabilirsin. Daha az pay yaz.'**
+  String fundErrorUnits(String units);
+
+  /// No description provided for @fundErrorSaleTooSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu kadar az pay satılamaz. Daha çok pay yaz.'**
+  String get fundErrorSaleTooSmall;
+
+  /// No description provided for @fundErrorAllTooSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satabileceğin {units} pay, şimdiki fiyattan satılamayacak kadar az.'**
+  String fundErrorAllTooSmall(String units);
+
+  /// No description provided for @fundErrorNoPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu fonun şu an fiyatı yok. Sonraki fiyat: {time}. Emrini ondan sonra verebilirsin.'**
+  String fundErrorNoPrice(String time);
+
+  /// No description provided for @monitorCaption.
+  ///
+  /// In tr, this message translates to:
+  /// **'Portföy {change} · Nakit'**
+  String monitorCaption(String change);
+
+  /// No description provided for @monitorSummarySemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Portföy başlangıçtan beri {change}, nakit {cash}'**
+  String monitorSummarySemantics(String change, String cash);
+
+  /// No description provided for @portfolioSinceStart.
+  ///
+  /// In tr, this message translates to:
+  /// **'başlangıçtan beri'**
+  String get portfolioSinceStart;
+
+  /// No description provided for @portfolioCash.
+  ///
+  /// In tr, this message translates to:
+  /// **'Nakit {amount}'**
+  String portfolioCash(String amount);
+
+  /// No description provided for @portfolioReserved.
+  ///
+  /// In tr, this message translates to:
+  /// **'{amount} fon emrine ayrıldı'**
+  String portfolioReserved(String amount);
+
+  /// No description provided for @portfolioAllocation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dağılım'**
+  String get portfolioAllocation;
+
+  /// No description provided for @portfolioHoldings.
+  ///
+  /// In tr, this message translates to:
+  /// **'Varlıkların'**
+  String get portfolioHoldings;
+
+  /// No description provided for @portfolioPending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen fon emirleri'**
+  String get portfolioPending;
+
+  /// No description provided for @portfolioDividendNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Temettüler nakde eklenir; hissenin kâr/zararına katılmaz.'**
+  String get portfolioDividendNote;
+
+  /// No description provided for @portfolioMovements.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son hareketler'**
+  String get portfolioMovements;
+
+  /// No description provided for @portfolioNothingHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şu an elinde hisse ya da fon yok.'**
+  String get portfolioNothingHeld;
+
+  /// No description provided for @portfolioToMarket.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa\'ya git'**
+  String get portfolioToMarket;
+
+  /// No description provided for @portfolioStockQty.
+  ///
+  /// In tr, this message translates to:
+  /// **'{qty} adet · ort. {cost}'**
+  String portfolioStockQty(String qty, String cost);
+
+  /// No description provided for @portfolioFundQty.
+  ///
+  /// In tr, this message translates to:
+  /// **'{units} pay · ort. {cost}'**
+  String portfolioFundQty(String units, String cost);
+
+  /// No description provided for @portfolioShare.
+  ///
+  /// In tr, this message translates to:
+  /// **'Portföydeki payı {share}'**
+  String portfolioShare(String share);
+
+  /// No description provided for @portfolioStockSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'{name}, {qty} adet, ortalama maliyet {cost}, değeri {value}, {profit}, portföydeki payı {share}'**
+  String portfolioStockSemantics(
+    String name,
+    String qty,
+    String cost,
+    String value,
+    String profit,
+    String share,
+  );
+
+  /// No description provided for @portfolioFundSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'{name}, {units} pay, ortalama maliyet {cost}, değeri {value}, {profit}, portföydeki payı {share}'**
+  String portfolioFundSemantics(
+    String name,
+    String units,
+    String cost,
+    String value,
+    String profit,
+    String share,
+  );
+
+  /// No description provided for @profitUp.
+  ///
+  /// In tr, this message translates to:
+  /// **'kâr {amount}, {percent}'**
+  String profitUp(String amount, String percent);
+
+  /// No description provided for @profitDown.
+  ///
+  /// In tr, this message translates to:
+  /// **'zarar {amount}, {percent}'**
+  String profitDown(String amount, String percent);
+
+  /// No description provided for @profitNone.
+  ///
+  /// In tr, this message translates to:
+  /// **'kâr ya da zarar yok'**
+  String get profitNone;
+
+  /// No description provided for @profitUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'kâr ya da zarar bilinmiyor'**
+  String get profitUnknown;
+
+  /// No description provided for @moveStockBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisse alışı'**
+  String get moveStockBuy;
+
+  /// No description provided for @moveStockSale.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisse satışı'**
+  String get moveStockSale;
+
+  /// No description provided for @moveStopSale.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes satışı'**
+  String get moveStopSale;
+
+  /// No description provided for @moveFundBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon alışı'**
+  String get moveFundBuy;
+
+  /// No description provided for @moveFundSale.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon satışı'**
+  String get moveFundSale;
+
+  /// No description provided for @moveDividend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Temettü'**
+  String get moveDividend;
+
+  /// No description provided for @moveShares.
+  ///
+  /// In tr, this message translates to:
+  /// **'{qty} adet'**
+  String moveShares(String qty);
+
+  /// No description provided for @moveUnits.
+  ///
+  /// In tr, this message translates to:
+  /// **'{units} pay'**
+  String moveUnits(String units);
+
+  /// No description provided for @movePrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'fiyat {price}'**
+  String movePrice(String price);
+
+  /// No description provided for @moveCashIn.
+  ///
+  /// In tr, this message translates to:
+  /// **'nakde {amount} girdi'**
+  String moveCashIn(String amount);
+
+  /// No description provided for @moveCashOut.
+  ///
+  /// In tr, this message translates to:
+  /// **'nakitten {amount} çıktı'**
+  String moveCashOut(String amount);
+
+  /// No description provided for @stopPlace.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes koy'**
+  String get stopPlace;
+
+  /// No description provided for @stopActive.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes {price} · {qty} adet'**
+  String stopActive(String price, String qty);
+
+  /// No description provided for @stopActiveSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes {price}, {qty} adet, {name}'**
+  String stopActiveSemantics(String price, String qty, String name);
+
+  /// No description provided for @stopTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes · {company}'**
+  String stopTitle(String company);
+
+  /// No description provided for @stopTrigger.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyat buraya inince sat'**
+  String get stopTrigger;
+
+  /// No description provided for @stopTriggerPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes fiyatı'**
+  String get stopTriggerPrice;
+
+  /// No description provided for @stopPriceLess.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyatı azalt'**
+  String get stopPriceLess;
+
+  /// No description provided for @stopPriceMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyatı artır'**
+  String get stopPriceMore;
+
+  /// No description provided for @stopPriceLessHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'{amount} azalt'**
+  String stopPriceLessHint(String amount);
+
+  /// No description provided for @stopPriceMoreHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'{amount} artır'**
+  String stopPriceMoreHint(String amount);
+
+  /// No description provided for @stopPriceFormat.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyatı {example} gibi yaz; kuruş en çok 2 hanedir.'**
+  String stopPriceFormat(String example);
+
+  /// No description provided for @stopDistance.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şimdiki fiyattan'**
+  String get stopDistance;
+
+  /// No description provided for @stopNotePrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyat bu düzeye ya da altına inince hisseler o anki piyasa fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.'**
+  String get stopNotePrice;
+
+  /// No description provided for @stopNoteClosed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama kapalıyken de geçerlidir: satış, uygulamayı bir sonraki açışında hesabına işlenir.'**
+  String get stopNoteClosed;
+
+  /// No description provided for @stopNoteQty.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emir tetiklenince elindeki hisselerden en çok {qty} adet satılır. Yeni hisse alman bu sayıyı artırmaz.'**
+  String stopNoteQty(String qty);
+
+  /// No description provided for @stopReplaceNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.'**
+  String get stopReplaceNote;
+
+  /// No description provided for @stopCancel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kesi iptal et'**
+  String get stopCancel;
+
+  /// No description provided for @stopPlaced.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes kondu: {price}, {qty} adet.'**
+  String stopPlaced(String price, String qty);
+
+  /// No description provided for @stopCancelled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes iptal edildi.'**
+  String get stopCancelled;
+
+  /// No description provided for @stopFired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes çalıştı ve satış yapıldı. Ayrıntısı Son hareketler\'de.'**
+  String get stopFired;
+
+  /// No description provided for @tradeCancelsStop.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elindeki hisselerin tamamını satınca bu hissedeki zarar kes emri iptal olur.'**
+  String get tradeCancelsStop;
 
   /// No description provided for @stockNotFound.
   ///
@@ -374,7 +1234,7 @@ abstract class AppLocalizations {
   /// No description provided for @learnBody.
   ///
   /// In tr, this message translates to:
-  /// **'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Şimdilik piyasayı izleyebilirsin.'**
+  /// **'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.'**
   String get learnBody;
 
   /// No description provided for @profileLevelLabel.

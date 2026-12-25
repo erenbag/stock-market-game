@@ -1,0 +1,1204 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:stockgame/account_controller.dart';
+import 'package:stockgame/app_scope.dart';
+import 'package:stockgame/data/ledger/audit.dart';
+import 'package:stockgame/data/ledger/ledger_database.dart';
+import 'package:stockgame/data/market_repository.dart';
+import 'package:stockgame/data/market_snapshot.dart';
+import 'package:stockgame/data/schema.dart';
+import 'package:stockgame/domain/account.dart';
+import 'package:stockgame/domain/movement.dart';
+import 'package:stockgame/main.dart';
+import 'package:stockgame/market_controller.dart';
+
+import '../support/fake_market_source.dart';
+import '../support/hand_snapshot.dart';
+import '../support/ledger_harness.dart';
+import '../support/trading_desk.dart';
+
+const _minute = 60000;
+const _hour = 3600000;
+
+/// [hours] of C1 at 42.10 from [noon], with other prices at some ticks.
+MarketSnapshot _market({
+  int hours = 4,
+  Map<int, int> c1 = const {},
+  List<DividendRecord> dividends = const [],
+}) {
+  final prices = List.filled(hours * 360, 4210);
+  c1.forEach((tick, price) => prices[tick] = price);
+  return handSnapshot(
+    windows: [ticksFrom(noon, {'C1': prices})],
+    navs: {
+      'F1': const [(noon - 15 * _hour, 30000)],
+    },
+    dividends: dividends,
+  );
+}
+
+class _BrokenSnapshot extends MarketSnapshot {
+  _BrokenSnapshot(MarketSnapshot s)
+      : super(
+            manifest: s.manifest,
+            universe: s.universe,
+            windows: s.windows,
+            candles1m: s.candles1m,
+            candles1h: s.candles1h,
+            candles1d: s.candles1d,
+            news: s.news,
+            funds: s.funds,
+            corporate: s.corporate);
+
+  var broken = false;
+
+  @override
+  Corporate get corporate =>
+      broken ? throw StateError('broken') : super.corporate;
+}
+
+/// Fails the statements that write while [failWith] is set, and holds every
+/// statement while [gate] is.
+class _Faults extends QueryInterceptor {
+  Object? failWith;
+  Completer<void>? gate;
+
+  /// Reads fail as soon as a trade has written its position.
+  bool failReadsAfterTrade = false;
+  bool _failReads = false;
+
+  Future<T> _run<T>(String statement, Future<T> Function() run) async {
+    await gate?.future;
+    final error = failWith;
+    final isRead = statement.startsWith('SELECT');
+    if (error != null && !isRead) throw error;
+    if (_failReads && failReadsAfterTrade && isRead) throw _diskFull;
+    if (statement.startsWith('INSERT INTO positions')) _failReads = true;
+    return run();
+  }
+
+  @override
+  Future<int> runInsert(QueryExecutor e, String sql, List<Object?> args) =>
+      _run(sql, () => super.runInsert(e, sql, args));
+  @override
+  Future<int> runUpdate(QueryExecutor e, String sql, List<Object?> args) =>
+      _run(sql, () => super.runUpdate(e, sql, args));
+  @override
+  Future<void> runCustom(QueryExecutor e, String sql, List<Object?> args) =>
+      _run(sql, () => super.runCustom(e, sql, args));
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+          QueryExecutor e, String sql, List<Object?> args) =>
+      _run(sql, () => super.runSelect(e, sql, args));
+}
+
+final _diskFull =
+    SqliteException(extendedResultCode: 13, message: 'disk is full');
+
+class _CountedLedger extends LedgerDatabase {
+  _CountedLedger(super.executor, this.onClose);
+  final void Function() onClose;
+
+  @override
+  Future<void> close() async {
+    await super.close();
+    onClose();
+  }
+}
+
+/// An account on an in-memory ledger that outlives the controller's connection.
+class _Rig {
+  _Rig({
+    MarketSnapshot? market,
+    List<RefreshResult>? results,
+    Duration openTimeout = const Duration(seconds: 30),
+  }) {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    _appState(AppLifecycleState.resumed);
+    source = FakeSource(
+        cached: market ?? _market(),
+        results: results,
+        deviceNowMs: () => now)
+      ..clock.synced = true;
+    this.market = MarketController(source: source);
+    account = AccountController(
+        market: this.market, openLedger: _open, openTimeout: openTimeout);
+    account.addListener(() => notified++);
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) => reported.add(details.exception);
+    addTearDown(() async {
+      if (!_disposed) dispose();
+      await account.idle;
+      this.market.dispose();
+      FlutterError.onError = onError;
+      expect(opened, closed, reason: 'connections closed once each');
+      if (audit && opened > 0) {
+        final db = LedgerDatabase(_executor());
+        expect(await runAudit(db), isEmpty);
+        await db.close();
+      }
+      raw.close();
+      expect(reported, isEmpty, reason: 'unexpected reported errors');
+    });
+  }
+
+  final raw = sqlite3.openInMemory();
+  final faults = _Faults();
+  final reported = <Object>[];
+  late final FakeSource source;
+  late final MarketController market;
+  late final AccountController account;
+
+  int now = noon;
+  int notified = 0;
+  int opened = 0;
+  int closed = 0;
+  int openAttempts = 0;
+  bool audit = true;
+  bool _disposed = false;
+
+  /// When set, opening the ledger throws it.
+  Object? openError;
+
+  /// When set, closing the ledger throws it, after it is closed.
+  Object? closeError;
+
+  /// When set, opening the ledger waits for it.
+  Completer<void>? openGate;
+
+  QueryExecutor _executor() =>
+      NativeDatabase.opened(raw, closeUnderlyingOnClose: false);
+
+  Future<LedgerDatabase> _open() async {
+    openAttempts++;
+    await openGate?.future;
+    final error = openError;
+    if (error != null) throw error;
+    opened++;
+    return _CountedLedger(
+        _executor().interceptWith(faults), () {
+      closed++;
+      if (closeError case final error?) throw error;
+    });
+  }
+
+  void dispose() {
+    _disposed = true;
+    account.dispose();
+  }
+
+  Future<void> start() async {
+    account.start();
+    await market.start();
+    await account.idle;
+  }
+
+  Future<void> tickAt(int ms) {
+    now = ms;
+    account.tick();
+    return account.idle;
+  }
+
+  Future<void> pause() {
+    _appState(AppLifecycleState.paused);
+    return account.idle;
+  }
+
+  /// Until the refresh has ended, unless that is held open.
+  Future<void> resume() async {
+    _appState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    await account.idle;
+  }
+
+  Future<OrderResult> buy(int qty, {String id = 'buy-1'}) => account.tradeStock(
+      clientOrderId: id, companyId: 'C1', side: TradeSide.buy, qty: qty);
+
+  Future<OrderResult> stop(int qty, int trigger) => account.placeStop(
+      clientOrderId: 'stop-$trigger',
+      companyId: 'C1',
+      qty: qty,
+      triggerKurus: trigger);
+
+  /// Straight from the file, past the controller.
+  int count(String table) =>
+      raw.select('SELECT COUNT(*) AS n FROM $table').single['n'] as int;
+  int cursor() =>
+      raw.select('SELECT applied_ms FROM market_cursor').single['applied_ms']
+          as int;
+
+  List<String> get events =>
+      [for (final e in account.appliedEvents) describeApplied(e)];
+}
+
+void _appState(AppLifecycleState state) =>
+    TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(state);
+
+void main() {
+  group('start', () {
+    test('nothing happens before the first refresh has finished', () async {
+      final rig = _Rig();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      rig.account.start();
+      final started = rig.market.start();
+      await pumpEventQueue();
+      await rig.tickAt(noon + 10000);
+      expect(rig.market.snapshot, isNotNull);
+      expect(rig.market.settled, isFalse);
+      expect(rig.openAttempts, 0);
+      expect(rig.account.account, isNull);
+      expect(rig.account.status, AccountStatus.loading);
+      expect(rig.account.tradeBlock(noon + 10000), TradeBlock.loading);
+
+      // The refresh corrects a device clock that was 10 s ahead.
+      rig.source.clock.offsetMs = -10000;
+      gate.complete(RefreshResult.unchanged);
+      await started;
+      await rig.account.idle;
+      expect(rig.market.settled, isTrue);
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.account.account!.cashKurus, 10000000);
+      expect(rig.cursor(), noon);
+      expect(rig.account.canTrade(noon), isTrue);
+      expect(rig.notified, 1);
+    });
+
+    test('a failed refresh with a cache is enough', () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      await rig.start();
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.account.account!.cashKurus, 10000000);
+    });
+
+    test('a failed refresh without a cache is not', () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      rig.source.cached = null;
+      await rig.start();
+      expect(rig.market.settled, isFalse);
+      expect(rig.openAttempts, 0);
+      expect(rig.account.status, AccountStatus.loading);
+
+      rig.source
+        ..cached = _market()
+        ..results.add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+    });
+
+    test('offline with a clock far ahead stops at the end of the data',
+        () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      rig.now = noon + 72 * _hour;
+      await rig.start();
+      // The last tick of the four hours.
+      expect(rig.cursor(), noon + 4 * _hour - 10000);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.dataEnded);
+      expect(rig.account.canTrade(rig.now), isFalse);
+      expect(await rig.buy(1), rejectedWith(TradeError.noPrice));
+    });
+
+    test('a clock that never saw the server is not used', () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      rig.source.clock.synced = false;
+      await rig.start();
+      expect(rig.openAttempts, 0);
+      expect(rig.account.tradeBlock(noon), TradeBlock.clockUnsynced);
+      expect(await rig.buy(1), rejectedWith(TradeError.eventsPending));
+
+      rig.source.clock.synced = true;
+      await rig.tickAt(noon);
+      expect(rig.account.status, AccountStatus.ready);
+    });
+
+    test('a new ledger waits for the first published tick', () async {
+      final rig = _Rig();
+      rig.now = noon - 1;
+      await rig.start();
+      expect(rig.account.status, AccountStatus.loading);
+      expect(rig.count('meta'), 0);
+      await rig.tickAt(noon);
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.cursor(), noon);
+    });
+
+    test('an order while loading is refused, not lost or kept', () async {
+      final rig = _Rig();
+      rig.source.refreshGate = Completer<RefreshResult>();
+      rig.account.start();
+      final started = rig.market.start();
+      await pumpEventQueue();
+      expect(await rig.buy(1), rejectedWith(TradeError.eventsPending));
+      rig.source.refreshGate!.complete(RefreshResult.unchanged);
+      await started;
+      await rig.account.idle;
+      expect(rig.count('trades'), 0);
+    });
+
+    test('an order while the ledger opens waits for it', () async {
+      final rig = _Rig();
+      rig.account.start();
+      await rig.market.start();
+      expect(rig.account.account, isNull);
+      expect(await rig.buy(10), isA<OrderDone>());
+      expect(rig.opened, 1);
+      expect(rig.account.account!.cashKurus, 9957858);
+    });
+  });
+
+  group('events', () {
+    test('a stop that fires at a tick notifies once', () async {
+      final rig = _Rig(market: _market(c1: {3: 3990}));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      rig.notified = 0;
+
+      await rig.tickAt(noon + 20000);
+      expect(rig.notified, 0);
+      await rig.tickAt(noon + 30000);
+      expect(rig.notified, 1);
+      expect(rig.events, ['30 stop 1 triggered: 10 at 3990']);
+      expect(rig.account.account!.cashKurus, 9997718);
+      expect(rig.account.account!.positions, isEmpty);
+      expect(rig.account.account!.activeStops, isEmpty);
+
+      await rig.tickAt(noon + 40000);
+      expect(rig.notified, 1);
+      expect(rig.events, hasLength(1));
+    });
+
+    test('an event applied by an order is reported too', () async {
+      final rig = _Rig(
+          market: _market(dividends: [dividend(noon + 30000, 25)]));
+      await rig.start();
+      await rig.buy(10);
+      rig
+        ..notified = 0
+        ..now = noon + 35000;
+      await rig.buy(10, id: 'buy-2');
+      expect(rig.notified, 1);
+      expect(rig.events, ['30 C1 pays 10 x 25 = 250']);
+      // 9 957 858 + 250 - 42 142
+      expect(rig.account.account!.cashKurus, 9915966);
+      expect(rig.account.account!.position('C1')!.qty, 20);
+    });
+
+    test('and also when the order itself is refused', () async {
+      final rig = _Rig(
+          market: _market(dividends: [dividend(noon + 30000, 25)]));
+      await rig.start();
+      await rig.buy(10);
+      rig
+        ..notified = 0
+        ..now = noon + 35000;
+      expect(await rig.buy(0, id: 'buy-2'), rejectedWith(TradeError.invalidQty));
+      expect(rig.notified, 1);
+      expect(rig.events, hasLength(1));
+      expect(rig.account.account!.cashKurus, 9958108);
+    });
+
+    test('new market data is applied without waiting for a tick', () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.buy(10);
+      rig
+        ..now = noon + 30000
+        ..source.cached = _market(dividends: [dividend(noon + 20000, 25)])
+        ..source.results.add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.events, ['20 C1 pays 10 x 25 = 250']);
+    });
+
+    test('new market data opens trading after the old has run out', () async {
+      final rig = _Rig(results: [const RefreshResult.failed('offline')]);
+      rig.now = noon + 5 * _hour;
+      await rig.start();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.dataEnded);
+      rig
+        ..source.cached = _market(hours: 12)
+        ..source.results.add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.account.tradeBlock(rig.now), isNull);
+      expect(await rig.buy(10), isA<OrderDone>());
+    });
+
+    test('a missing company with an active stop closes trading', () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      rig
+        ..notified = 0
+        ..source.cached = handSnapshot(windows: [
+          ticksFrom(noon, {'C2': List.filled(1440, 100)}),
+        ])
+        ..source.results.add(RefreshResult.updated)
+        ..now = noon + 30000;
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.pricesMissing);
+      expect(rig.account.canTrade(rig.now), isFalse);
+      expect(rig.notified, 1);
+      expect(await rig.account.cancelStop(1),
+          rejectedWith(TradeError.eventsPending));
+      expect(rig.account.account!.activeStops, hasLength(1));
+
+      rig.source.cached = _market();
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.account.canTrade(rig.now), isTrue);
+    });
+  });
+
+  group('cursor', () {
+    test('is written once a minute and nobody is notified', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.notified = 0;
+      final written = <int>{};
+      for (var t = 10000; t <= 3 * _minute; t += 10000) {
+        await rig.tickAt(noon + t);
+        written.add(rig.cursor() - noon);
+      }
+      expect(written, {0, 60000, 120000, 180000});
+      expect(rig.notified, 0);
+    });
+
+    test('is written when the app is paused', () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.tickAt(noon + 30000);
+      expect(rig.cursor(), noon);
+      await rig.pause();
+      expect(rig.cursor(), noon + 30000);
+
+      rig.now = noon + 50 * _minute;
+      await rig.resume();
+      expect(rig.cursor(), noon + 50 * _minute);
+    });
+
+    test('a clock set back 2 hours: closed until the time is reached',
+        () async {
+      final rig = _Rig();
+      rig.now = noon + 3 * _hour;
+      await rig.start();
+      rig.notified = 0;
+      rig.source.clock.offsetMs = -2 * _hour;
+      await rig.tickAt(noon + 3 * _hour);
+      expect(rig.account.status, AccountStatus.clockBehind);
+      expect(rig.account.tradeBlock(rig.market.nowMs()), TradeBlock.clockBehind);
+      expect(rig.notified, 1);
+      expect(await rig.buy(1), rejectedWith(TradeError.clockBehind));
+
+      await rig.tickAt(noon + 5 * _hour - 10000);
+      expect(rig.account.status, AccountStatus.clockBehind);
+      expect(rig.notified, 1);
+      await rig.tickAt(noon + 5 * _hour);
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.notified, 2);
+      expect(await rig.buy(10), isA<OrderDone>());
+    });
+  });
+
+  test('a cursor less than a second ahead does not show', () async {
+    // The Date header has whole seconds: a refresh can move the clock back.
+    final rig = _Rig();
+    rig.now = noon + 10000;
+    await rig.start();
+    rig.source.clock.offsetMs = -999;
+    expect(rig.account.status, AccountStatus.ready);
+    expect(rig.account.tradeBlock(noon + 9001), isNull);
+    expect(await rig.buy(1), rejectedWith(TradeError.clockBehind));
+    rig.source.clock.offsetMs = -1000;
+    expect(rig.account.status, AccountStatus.clockBehind);
+    expect(rig.account.tradeBlock(noon + 9000), TradeBlock.clockBehind);
+  });
+
+  group('resume', () {
+    /// 10 shares with a stop at 40.00, which the price reaches after 2 hours.
+    Future<_Rig> withStop() async {
+      final rig = _Rig(market: _market(hours: 12, c1: {720: 3990}));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      return rig;
+    }
+
+    test('a device clock 6 hours ahead sells nothing', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      rig.now = noon + 6 * _hour;
+      await rig.resume();
+      await rig.tickAt(noon + 6 * _hour + 10000);
+      expect(rig.account.status, AccountStatus.loading);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      expect(await rig.buy(1, id: 'early'),
+          rejectedWith(TradeError.eventsPending));
+      expect(rig.cursor(), noon);
+      expect(rig.events, isEmpty);
+      expect(rig.account.account!.cashKurus, 9957858);
+
+      rig.source.clock.offsetMs = -6 * _hour;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.account.canTrade(rig.market.nowMs()), isTrue);
+      expect(rig.events, isEmpty);
+      expect(rig.account.account!.activeStops, hasLength(1));
+      expect(rig.account.account!.position('C1')!.qty, 10);
+    });
+
+    test('a pause before the start is not missed', () async {
+      final rig = _Rig();
+      await rig.market.start();
+      await rig.pause();
+      rig.account.start();
+      await rig.account.idle;
+      expect(rig.openAttempts, 0);
+      expect(rig.account.tradeBlock(noon), TradeBlock.loading);
+
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      expect(rig.openAttempts, 0);
+      expect(rig.account.tradeBlock(noon), TradeBlock.loading);
+
+      // The device clock was moved 6 hours ahead during the pause.
+      rig.source.clock.offsetMs = -6 * _hour;
+      rig.now = noon + 6 * _hour + 10000;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.cursor(), noon + 10000);
+    });
+
+    test('a pause and a resume before the start open nothing', () async {
+      final rig = _Rig();
+      await rig.market.start();
+      await rig.pause();
+      await rig.resume();
+      expect(rig.openAttempts, 0);
+      expect(await rig.buy(1), rejectedWith(TradeError.eventsPending));
+      expect(rig.openAttempts, 0);
+      rig.account.start();
+      await rig.account.idle;
+      expect(rig.account.status, AccountStatus.ready);
+    });
+
+    test('catches up when the refresh fails', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      rig.now = noon + 3 * _hour;
+      await rig.resume();
+      expect(rig.events, isEmpty);
+      gate.complete(const RefreshResult.failed('offline'));
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.events, ['7200 stop 1 triggered: 10 at 3990']);
+      expect(rig.account.canTrade(rig.now), isTrue);
+    });
+
+    test('nothing is applied while the app is paused', () async {
+      final rig = await withStop();
+      await rig.pause();
+      rig.now = noon + 3 * _hour;
+      await rig.market.refreshNow();
+      await rig.account.idle;
+      expect(rig.events, isEmpty);
+      expect(rig.cursor(), noon);
+    });
+
+    test('a flush that starts late uses the time of the pause', () async {
+      final rig = await withStop();
+      final hold = rig.faults.gate = Completer<void>();
+      final order = rig.buy(1, id: 'running');
+      await pumpEventQueue();
+      rig.now = noon + 20000;
+      _appState(AppLifecycleState.paused);
+      rig.now = noon + 6 * _hour;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      _appState(AppLifecycleState.resumed);
+      rig.faults.gate = null;
+      hold.complete();
+      expect(await order, isA<OrderDone>());
+      await rig.account.idle;
+      expect(rig.cursor(), noon + 20000);
+      expect(rig.events, isEmpty);
+      rig.source.clock.offsetMs = -6 * _hour + 30000;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+    });
+
+    test('paused again before the refresh ends: the next one decides',
+        () async {
+      final rig = await withStop();
+      await rig.pause();
+      final first = rig.source.refreshGate = Completer<RefreshResult>();
+      rig.now = noon + 6 * _hour;
+      await rig.resume();
+      await rig.pause();
+      expect(rig.cursor(), noon);
+      await rig.resume();
+      final second = rig.source.refreshGate = Completer<RefreshResult>();
+      first.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.tickAt(noon + 6 * _hour + 10000);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      expect(rig.cursor(), noon);
+
+      rig.source.clock.offsetMs = -6 * _hour;
+      second.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.account.canTrade(rig.market.nowMs()), isTrue);
+      expect(rig.events, isEmpty);
+    });
+
+    test('paused again and the refresh ends in the background', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      await rig.pause();
+      gate.complete(RefreshResult.unchanged);
+      rig.now = noon + 3 * _hour;
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.events, isEmpty);
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      rig.source.refreshGate = null;
+      await rig.resume();
+      expect(rig.events, hasLength(1));
+    });
+
+    test('resumed twice: one refresh, one opening', () async {
+      final rig = await withStop();
+      await rig.pause();
+      final calls = rig.source.refreshCalls;
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      await rig.resume();
+      _appState(AppLifecycleState.inactive);
+      await rig.resume();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.loading);
+      rig.notified = 0;
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+      await rig.account.idle;
+      expect(rig.source.refreshCalls, calls + 1);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      expect(rig.notified, 1);
+    });
+
+    test('neither a flicker nor the periodic refresh closes trading', () async {
+      final rig = await withStop();
+      final gate = rig.source.refreshGate = Completer<RefreshResult>();
+      _appState(AppLifecycleState.hidden);
+      await rig.resume();
+      expect(rig.market.refreshing, isTrue);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      expect(await rig.buy(1, id: 'buy-2'), isA<OrderDone>());
+      gate.complete(RefreshResult.unchanged);
+      await pumpEventQueue();
+    });
+  });
+
+  group('orders', () {
+    test('two buys at once run one after the other', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.notified = 0;
+      final results =
+          await Future.wait([rig.buy(10), rig.buy(10, id: 'buy-2')]);
+      expect(results, everyElement(isA<OrderDone>()));
+      expect(rig.account.account!.cashKurus, 9915716);
+      expect(rig.account.account!.position('C1')!.qty, 20);
+      expect(rig.notified, 2);
+    });
+
+    test('a double tap is one trade', () async {
+      final rig = _Rig();
+      await rig.start();
+      final results = await Future.wait([rig.buy(10), rig.buy(10)]);
+      expect([for (final r in results) (r as OrderDone).trade.id], [1, 1]);
+      expect(rig.account.account!.cashKurus, 9957858);
+    });
+
+    test('the time is read when the order starts, not when it is queued',
+        () async {
+      final rig = _Rig(market: _market(c1: {1: 4230}));
+      await rig.start();
+      final gate = rig.faults.gate = Completer<void>();
+      final first = rig.buy(1);
+      final second = rig.buy(1, id: 'buy-2');
+      await pumpEventQueue();
+      rig.now = noon + 10000;
+      rig.faults.gate = null;
+      gate.complete();
+      expect(((await first) as OrderDone).trade.priceKurus, 4210);
+      expect(((await second) as OrderDone).trade.priceKurus, 4230);
+    });
+
+    test('every kind of order goes through', () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.buy(10);
+      expect(await rig.stop(5, 4000), isA<StopPlaced>());
+      expect(await rig.account.cancelStop(1), isA<OrderCancelled>());
+      expect(
+          await rig.account.buyFund(
+              clientOrderId: 'f-1', fundId: 'F1', amountKurus: 10000),
+          isA<OrderQueued>());
+      expect(rig.account.account!.availableKurus, 9947848);
+      expect(await rig.account.cancelFundOrder(1), isA<OrderCancelled>());
+      expect(rig.account.account!.availableKurus, 9957858);
+      expect(
+          await rig.account
+              .sellFund(clientOrderId: 'f-2', fundId: 'F1', units: 5),
+          rejectedWith(TradeError.insufficientQty));
+      expect(
+          await rig.account.tradeStock(
+              clientOrderId: 'sell-1',
+              companyId: 'C1',
+              side: TradeSide.sell,
+              qty: 10),
+          isA<OrderDone>());
+      // 9 957 858 + 42 100 - 42
+      expect(rig.account.account!.cashKurus, 9999916);
+    });
+
+    test('a refused order notifies nobody', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.notified = 0;
+      expect(await rig.buy(100000), rejectedWith(TradeError.insufficientCash));
+      expect(rig.notified, 0);
+    });
+  });
+
+  group('movements', () {
+    List<int> quantities(_Rig rig) =>
+        [for (final m in rig.account.movements) m.qty];
+
+    test('follow orders and events, before listeners are told', () async {
+      final rig = _Rig(market: _market(c1: {30: 3950}));
+      expect(rig.account.movements, isEmpty);
+      await rig.start();
+      expect(rig.account.movements, isEmpty);
+      final seen = <int>[];
+      rig.account.addListener(() => seen.add(rig.account.movements.length));
+      await rig.buy(10);
+      expect(quantities(rig), [10]);
+      await rig.stop(4, 4000);
+      await rig.tickAt(noon + 300000);
+      expect(quantities(rig), [4, 10]);
+      expect(rig.account.movements.first.kind, MovementKind.stopSale);
+      expect(seen, [1, 1, 2]);
+    });
+
+    test('are not read again when only time passes', () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.buy(10);
+      final before = rig.account.movements;
+      await rig.tickAt(noon + 10000);
+      await rig.tickAt(noon + 2 * _minute); // writes the cursor
+      expect(rig.cursor(), noon + 2 * _minute);
+      expect(rig.account.movements, same(before));
+    });
+
+    test('are complete after a read that failed', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.faults.failReadsAfterTrade = true;
+      expect(await rig.buy(10), isA<OrderDone>());
+      expect(rig.account.movements, isEmpty);
+      rig.faults.failReadsAfterTrade = false;
+      await rig.tickAt(noon + 10000);
+      expect(quantities(rig), [10]);
+    });
+  });
+
+  group('failures', () {
+    test('a full disk closes trading until a tick finds room', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig
+        ..notified = 0
+        ..faults.failWith = _diskFull;
+      expect(await rig.buy(10), rejectedWith(TradeError.storage));
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(rig.account.tradeBlock(noon), TradeBlock.storage);
+      expect(rig.account.account!.cashKurus, 10000000);
+      await rig.tickAt(noon + 10000);
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(rig.notified, 1);
+
+      rig.faults.failWith = null;
+      await rig.tickAt(noon + 20000);
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.notified, 2);
+      expect(await rig.buy(10), isA<OrderDone>());
+      expect(rig.account.account!.cashKurus, 9957858);
+      expect(rig.reported, isEmpty);
+    });
+
+    test('a failed open is retried at the next tick', () async {
+      final rig = _Rig()..openError = const FileSystemException('no space');
+      await rig.start();
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(await rig.buy(1), rejectedWith(TradeError.storage));
+      rig.openError = null;
+      await rig.tickAt(noon + 10000);
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.account.account!.cashKurus, 10000000);
+    });
+
+    test('an open that takes too long frees the queue and is closed later',
+        () async {
+      final rig = _Rig(openTimeout: Duration.zero);
+      final gate = rig.openGate = Completer<void>();
+      rig.account.start();
+      await rig.market.start();
+      expect(await rig.buy(1), rejectedWith(TradeError.storage));
+      expect(rig.account.tradeBlock(noon), TradeBlock.storage);
+      // Never two connections: the first may still be migrating the file.
+      await rig.tickAt(noon + 10000);
+      expect(rig.openAttempts, 1);
+      expect(rig.account.status, AccountStatus.storageError);
+
+      gate.complete();
+      await pumpEventQueue();
+      expect((rig.opened, rig.closed), (1, 1));
+      await rig.tickAt(noon + 20000);
+      expect((rig.opened, rig.closed), (2, 1));
+      expect(rig.account.status, AccountStatus.ready);
+    });
+
+    test('a bug is reported once and not repeated at every tick', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.faults.failWith = StateError('bug');
+      expect(await rig.buy(1), rejectedWith(TradeError.storage));
+      expect(rig.account.tradeBlock(noon), TradeBlock.storage);
+      rig.faults.failWith = null;
+      await rig.tickAt(noon + 2 * _minute);
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(await rig.buy(1), rejectedWith(TradeError.storage));
+      expect(rig.count('trades'), 0);
+
+      await rig.account.retry();
+      expect(rig.account.status, AccountStatus.ready);
+      expect((rig.opened, rig.closed), (2, 1));
+      expect(await rig.buy(10), isA<OrderDone>());
+      expect(rig.reported.map((e) => '$e'), ['Bad state: bug']);
+      rig.reported.clear();
+    });
+
+    test('an order that was written is done even if reading it back fails',
+        () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.faults.failReadsAfterTrade = true;
+      expect(await rig.buy(10), isA<OrderDone>());
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(rig.account.account!.cashKurus, 10000000);
+      rig.faults.failReadsAfterTrade = false;
+      await rig.tickAt(noon + 10000);
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.account.account!.cashKurus, 9957858);
+    });
+
+    test('a constraint failure inside an order is reported', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.raw.execute('CREATE TEMP TRIGGER bug BEFORE INSERT ON positions '
+          "BEGIN SELECT RAISE(ABORT, 'injected'); END");
+      expect(await rig.buy(1), rejectedWith(TradeError.storage));
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(rig.count('trades'), 0);
+      final text = rig.reported.single.toString();
+      expect(text, contains('injected'));
+      // The amounts of the order stay out of the device log.
+      expect(text, contains('INSERT INTO positions'));
+      expect(text, contains('VALUES (?, ?, ?, ?)'));
+      expect(text, isNot(contains('parameters')));
+      expect(text, isNot(contains('4214'))); // 42.10 and commission
+      rig.reported.clear();
+      rig.raw.execute('DROP TRIGGER bug');
+    });
+
+    test('a failure of the first opening is reported without the install id',
+        () async {
+      final rig = _Rig()..audit = false;
+      final empty = LedgerDatabase(rig._executor());
+      expect(await empty.isInitialized(), isFalse); // creates the tables
+      await empty.close();
+      rig.raw.execute('CREATE TEMP TRIGGER bug AFTER INSERT ON main.meta '
+          "BEGIN SELECT RAISE(ABORT, 'injected'); END");
+      await rig.start();
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(rig.count('meta'), 0);
+      final text = rig.reported.single.toString();
+      expect(text, contains('injected'));
+      expect(text, contains('INSERT INTO meta'));
+      expect(text, isNot(contains('parameters')));
+      expect(text, isNot(matches(RegExp('[0-9a-f]{8}-[0-9a-f]{4}-'))));
+      expect(text, isNot(contains('10000000')));
+      rig.reported.clear();
+    });
+
+    test('a failure to close is reported without the values too', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.closeError = SqliteException(
+          extendedResultCode: 1,
+          message: 'injected',
+          causingStatement: 'UPDATE meta SET install_id = ?',
+          parametersToStatement: ['secret']);
+      rig.dispose();
+      await rig.account.idle;
+      final text = rig.reported.single.toString();
+      expect(text, contains('UPDATE meta SET install_id = ?'));
+      expect(text, isNot(contains('secret')));
+      rig.reported.clear();
+    });
+
+    test('market data that cannot be read is an error too', () async {
+      final data = _BrokenSnapshot(_market());
+      final rig = _Rig(market: data);
+      await rig.start();
+      data.broken = true;
+      await rig.tickAt(noon + 10000);
+      expect(rig.account.status, AccountStatus.storageError);
+      expect(rig.account.account!.cashKurus, 10000000);
+      data.broken = false;
+      await rig.account.retry();
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.reported.map((e) => '$e'), ['Bad state: broken']);
+      rig.reported.clear();
+    });
+
+    test('resuming the app opens the ledger again', () async {
+      final rig = _Rig()..openError = StateError('cannot be opened');
+      await rig.start();
+      await rig.tickAt(noon + 10000);
+      expect(rig.openAttempts, 1);
+      rig.openError = null;
+      await rig.pause();
+      expect(rig.openAttempts, 1);
+      await rig.resume();
+      expect(rig.account.status, AccountStatus.ready);
+      expect(rig.reported, hasLength(1));
+      rig.reported.clear();
+    });
+
+    for (final (name, prepare, block, reports) in [
+      (
+        'a damaged file',
+        (File f) => f.writeAsBytesSync(List.filled(8192, 65)),
+        TradeBlock.storage,
+        1,
+      ),
+      (
+        'a ledger of a newer app',
+        (File f) {
+          final raw = sqlite3.open(f.path);
+          raw.execute('CREATE TABLE later (x); PRAGMA user_version = 9');
+          raw.close();
+        },
+        TradeBlock.appOutdated,
+        0,
+      ),
+    ]) {
+      test('$name stays as it is and only closes trading', () async {
+        final rig = _Rig(); // for its market; its own ledger is not opened
+        final file = TempLedger.create().file;
+        prepare(file);
+        final before = file.readAsBytesSync();
+        final account = AccountController(
+            market: rig.market, openLedger: () => LedgerDatabase.open(file));
+        account.start();
+        await rig.market.start();
+        await account.idle;
+        expect(account.status, AccountStatus.storageError);
+        expect(account.tradeBlock(noon), block);
+        expect(rig.market.status, MarketStatus.live);
+        await account.retry();
+        expect(
+            await account.tradeStock(
+                clientOrderId: 'x',
+                companyId: 'C1',
+                side: TradeSide.buy,
+                qty: 1),
+            rejectedWith(TradeError.storage));
+        account.dispose();
+        await account.idle;
+        expect(file.readAsBytesSync(), before);
+        expect(file.parent.listSync(), hasLength(1));
+        expect(rig.reported, hasLength(reports));
+        rig.reported.clear();
+      });
+    }
+
+    test('a ledger on a real file is there again after a restart', () async {
+      final rig = _Rig();
+      final file = TempLedger.create().file;
+      await rig.market.start();
+      for (final cash in [9957858, 9915716]) {
+        final account = AccountController(
+            market: rig.market, openLedger: () => LedgerDatabase.open(file));
+        account.start();
+        await account.tradeStock(
+            clientOrderId: 'buy-$cash',
+            companyId: 'C1',
+            side: TradeSide.buy,
+            qty: 10);
+        expect(account.account!.cashKurus, cash);
+        account.dispose();
+        await account.idle;
+      }
+    });
+  });
+
+  group('dispose', () {
+    test('lets the running order finish and drops the queued one', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.notified = 0;
+      final gate = rig.faults.gate = Completer<void>();
+      final running = rig.buy(10);
+      final queued = rig.buy(10, id: 'buy-2');
+      await pumpEventQueue();
+      rig.dispose();
+      expect(rig.closed, 0);
+      rig.faults.gate = null;
+      gate.complete();
+      expect(await running, isA<OrderDone>());
+      expect(await queued, rejectedWith(TradeError.storage));
+      await rig.account.idle;
+      expect(rig.closed, 1);
+      expect(rig.count('trades'), 1);
+      expect(rig.notified, 0);
+      expect(await rig.buy(1, id: 'late'), rejectedWith(TradeError.storage));
+      expect(rig.opened, 1);
+    });
+
+    test('before anything was opened', () async {
+      final rig = _Rig();
+      rig.dispose();
+      await rig.account.idle;
+      expect(rig.openAttempts, 0);
+    });
+
+    test('while the ledger opens', () async {
+      final rig = _Rig()..openGate = Completer<void>();
+      rig.account.start();
+      await rig.market.start();
+      await pumpEventQueue();
+      expect((rig.openAttempts, rig.opened), (1, 0));
+      rig.dispose();
+      rig.openGate!.complete();
+      await rig.account.idle;
+      expect((rig.opened, rig.closed), (1, 1));
+    });
+  });
+
+  group('widgets', () {
+    testWidgets('the app is there while the ledger never opens',
+        (tester) async {
+      final source = FakeSource(cached: _market(), deviceNowMs: () => noon)
+        ..clock.synced = true;
+      final market = MarketController(source: source);
+      addTearDown(market.dispose);
+      final account = AccountController(
+          market: market, openLedger: () => Completer<LedgerDatabase>().future);
+      addTearDown(account.dispose);
+      await tester.pumpWidget(StockGameApp(controller: market, account: account));
+      account.start();
+      await market.start();
+      await tester.pump();
+      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(account.status, AccountStatus.loading);
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(account.status, AccountStatus.storageError);
+    });
+
+    testWidgets('the clock ticks by itself and stops in the background',
+        (tester) async {
+      var now = noon;
+      var asked = 0;
+      final source = FakeSource(cached: _market(), deviceNowMs: () => now)
+        ..clock.synced = true;
+      final market = MarketController(source: source);
+      addTearDown(market.dispose);
+      final account = AccountController(
+          market: market,
+          openLedger: () async {
+            asked++;
+            throw const FileSystemException('no space');
+          });
+      addTearDown(account.dispose);
+      account.start();
+      await market.start();
+      await tester.pump();
+      expect(asked, 1);
+      now += 10000;
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, 2);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      final paused = asked;
+      now += _minute;
+      await tester.pump(const Duration(minutes: 1));
+      expect(asked, paused);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      final resumed = asked;
+      expect(resumed, greaterThan(paused));
+      now += 10000;
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, resumed + 1);
+    });
+
+    testWidgets('accountOf rebuilds when the account changes', (tester) async {
+      final source = FakeSource(cached: _market(), deviceNowMs: () => noon)
+        ..clock.synced = true;
+      final market = MarketController(source: source);
+      addTearDown(market.dispose);
+      final account = AccountController(
+          market: market,
+          openLedger: () async => throw const FileSystemException('no space'));
+      addTearDown(account.dispose);
+      final seen = <AccountStatus>[];
+      await tester.pumpWidget(AppScope(
+        controller: market,
+        account: account,
+        child: Builder(builder: (context) {
+          seen.add(AppScope.accountOf(context).status);
+          return const SizedBox();
+        }),
+      ));
+      account.start();
+      await market.start();
+      await tester.pump();
+      expect(seen, [AccountStatus.loading, AccountStatus.storageError]);
+    });
+  });
+}
