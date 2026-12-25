@@ -12,7 +12,7 @@ Alttan üste: çok, hızlı ve saf testler; üstte az, yavaş ve geniş testler.
 | Dayanıklılık | - | Ayrı süreç yazarken öldürülür (`crash_test.dart`); göç ve göç öncesi yedek (`migration_test.dart`) |
 | Deterministiklik | Altın test, bölünmüş çalışma = kesintisiz çalışma, 50 tohum × 1 yıl | Ortak yuvarlama vektörleri (ADR-0005) |
 | İstatistik | `test_news_edge.py`: yeni haber modelinde basit kurallar kesin kazanç vermez (8 sabit tohum × 46 gün, dakikalık adım; piyasalar ayrı süreçlerde üretilir) | - |
-| Entegrasyon | CLI uçtan uca (`test_cli.py`, `test_publish.py`) | Gerçek SQLite ile veri katmanı: `docs/veri-modeli.md` §9 listesi (T-01...T-34); burada tekrar yazılmaz |
+| Entegrasyon | CLI uçtan uca (`test_cli.py`, `test_publish.py`) | Gerçek SQLite ile veri katmanı: `docs/veri-modeli.md` §9 listesi (T-01...T-36); burada tekrar yazılmaz |
 | Widget ve golden (az) | - | Figma ekranları, Faz 4 sonrası |
 | Güvenlik | - | Supabase RLS testleri yerel Supabase CLI ile, Faz 7 |
 | Elle (en az) | - | Cihaz denemesi, faz sonunda kontrol listesiyle |

@@ -22,7 +22,7 @@ Bileşenler: `StockRow` (Up/Down), `TabBar` (Ofis/Eğitim/Profil), `MonitorHeade
 
 ## Faz 5 ekranları (360×800 dp)
 
-Figma: aynı dosya, bölüm "Faz 5 ekranları". Durum: **çizildi 2026-12-23, kullanıcı onayı bekliyor**;
+Figma: aynı dosya, bölüm "Faz 5 ekranları". Durum: **çizildi 2026-12-23, onaylandı 2026-12-25**;
 kullanıcının "beklemeden devam et" talimatıyla kod bu çizimlere göre yazılır, istenen değişiklik sonradan uygulanır.
 
 | Çerçeve | İçerik |
@@ -44,7 +44,7 @@ Monitör başlığında nakdin üstünde "Portföy ▲ %x · Nakit" yazar (`docs
 
 ## Faz 6 ekranları (360×800 dp)
 
-Durum: **henüz çizilmedi** (Faz 6 planı Görev 7). Aynı dosyada "Faz 6 ekranları" bölümü olacak; ekran kodu kullanıcı onayından sonra yazılır.
+Durum: **onaylandı 2026-12-25**. Figma çağrı sınırı dolduğu için ekranlar Figma yerine bir HTML sayfasında çizildi (sayfa depoda değildir). Çizimden sonra değişen: iki mumun da içi dolu. Ofis görselleri geçicidir.
 
 | Çerçeve | İçerik |
 |---|---|
