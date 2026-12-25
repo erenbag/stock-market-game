@@ -550,6 +550,28 @@ def test_a_shorter_run_goes_on_to_the_published_end(again):
     assert state.t_ms == END
 
 
+def test_a_run_aimed_before_the_state_makes_nothing(again):
+    # The publication is ahead of the state here, but the run asks for less than the state has.
+    published = read_previous(again.out).data
+    prev, state, windows = again(until=BACKUP)
+    assert (state.t_ms, windows) == (BACKUP, [])
+    assert prev.data == published
+
+
+def test_dividends_older_than_400_days_are_no_difference(week):
+    backup, out = week
+    prev = read_previous(out)
+    announced = sorted({d["announce_ms"] for d in prev.data.dividends if d["ex_ms"] > BACKUP})
+    assert len(announced) > 1
+    # The publication is just old enough to have dropped the first of them.
+    generated_at = announced[0] + 400 * DAY
+    prev.data.trim(generated_at)
+    assert announced[0] not in {d["announce_ms"] for d in prev.data.dividends}
+    prev.manifest["generated_at_ms"] = generated_at
+    state, _ = advance_published(_sim(()), backup, END, HOUR, prev, out)
+    assert state.t_ms == END
+
+
 def test_a_changed_name_is_no_difference(again):
     again("universe.json", lambda d: d["companies"][0].update(name="Yeni Ad"))
 

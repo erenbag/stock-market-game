@@ -267,7 +267,7 @@ def test_read_previous_roundtrip(genesis_dir):
 
 
 def test_window_constant():
-    assert WINDOW_MS == 6 * HOUR
+    assert WINDOW_MS == news_v2._WINDOW_MS == 6 * HOUR
 
 
 def test_window_seam_matches_uninterrupted_run(genesis_dir):

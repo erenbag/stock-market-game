@@ -8,6 +8,7 @@ from statistics import median
 
 import pytest
 
+from market_engine import news_v2
 from market_engine.config import load_config
 from market_engine.corporate import earnings_surprise, earnings_time
 from market_engine.model import params_v2
@@ -573,6 +574,12 @@ def test_model_is_frozen_and_not_live_yet():
     assert LIVE_SCHEDULE == ()
     with pytest.raises(FrozenInstanceError):
         MODEL.accuracy = 0.8
+
+
+def test_the_committed_schedule_is_usable():
+    # Unknown models, unaligned times and a wrong order would stop the first run after a merge.
+    rows = news_v2._live_schedule()
+    assert [(model.version, from_ms) for model, from_ms in rows] == list(LIVE_SCHEDULE)
 
 
 def test_another_version_uses_its_own_streams_and_constants():
