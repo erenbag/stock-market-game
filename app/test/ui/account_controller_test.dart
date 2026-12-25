@@ -11,6 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/account_controller.dart';
 import 'package:stockgame/app_scope.dart';
 import 'package:stockgame/data/ledger/audit.dart';
+import 'package:stockgame/data/ledger/ledger_archive.dart';
 import 'package:stockgame/data/ledger/ledger_copy_audit.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 import 'package:stockgame/data/market_repository.dart';
@@ -142,6 +143,7 @@ class _CountedLedger extends LeveledLedger {
   _CountedLedger(super.executor, this.openAudit, this.onClose,
       {required super.startLevel});
   final void Function() onClose;
+  bool _closed = false;
 
   @override
   final Future<Object?> openAudit;
@@ -149,6 +151,8 @@ class _CountedLedger extends LeveledLedger {
   @override
   Future<void> close() async {
     await super.close();
+    if (_closed) return;
+    _closed = true;
     onClose();
   }
 }
@@ -170,7 +174,10 @@ class _Rig {
       ..clock.synced = true;
     this.market = MarketController(source: source);
     account = AccountController(
-        market: this.market, openLedger: _open, openTimeout: openTimeout);
+        market: this.market,
+        openLedger: _open,
+        archiveLedger: _archive,
+        openTimeout: openTimeout);
     account.addListener(() => notified++);
     final onError = FlutterError.onError;
     FlutterError.onError = (details) => reported.add(details.exception);
@@ -193,7 +200,7 @@ class _Rig {
   /// Of a new player; at 3 nothing is locked.
   final int level;
 
-  final raw = sqlite3.openInMemory();
+  var raw = sqlite3.openInMemory();
   final faults = _Faults();
   final reported = <Object>[];
   late final FakeSource source;
@@ -234,6 +241,23 @@ class _Rig {
       closed++;
       if (closeError case final error?) throw error;
     }, startLevel: level);
+  }
+
+  /// The reasons for which the ledger was put aside; there is a new one then.
+  final archived = <ArchiveReason>[];
+
+  /// When set, putting the ledger aside waits for it.
+  Completer<void>? archiveGate;
+
+  Future<void> _archive(ArchiveReason reason) async {
+    expect(opened, closed, reason: 'only a closed ledger can be moved');
+    archived.add(reason);
+    await archiveGate?.future;
+    raw.close();
+    raw = sqlite3.openInMemory();
+    faults
+      ..failWhere = null
+      ..failWith = null;
   }
 
   void dispose() {
@@ -284,6 +308,12 @@ class _Rig {
   List<String> get events =>
       [for (final e in account.appliedEvents) describeApplied(e)];
 }
+
+/// Overwrites the first 100 bytes, the header of the database.
+void _damage(File file) => file.openSync(mode: FileMode.append)
+  ..setPositionSync(0)
+  ..writeFromSync(List.filled(100, 65))
+  ..closeSync();
 
 void _appState(AppLifecycleState state) =>
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(state);
@@ -1372,11 +1402,12 @@ void main() {
       });
     }
 
-    for (final (name, prepare, block, reports) in [
+    for (final (name, prepare, block, error, reports) in [
       (
         'a damaged file',
         (File f) => f.writeAsBytesSync(List.filled(8192, 65)),
-        TradeBlock.storage,
+        TradeBlock.ledgerDamaged,
+        TradeError.ledgerDamaged,
         1,
       ),
       (
@@ -1387,6 +1418,7 @@ void main() {
           raw.close();
         },
         TradeBlock.appOutdated,
+        TradeError.storage,
         0,
       ),
     ]) {
@@ -1410,7 +1442,7 @@ void main() {
                 companyId: 'C1',
                 side: TradeSide.buy,
                 qty: 1),
-            rejectedWith(TradeError.storage));
+            rejectedWith(error));
         account.dispose();
         await account.idle;
         expect(file.readAsBytesSync(), before);
@@ -1437,6 +1469,294 @@ void main() {
         account.dispose();
         await account.idle;
       }
+    });
+  });
+
+  group('starting over', () {
+    final corrupt =
+        SqliteException(extendedResultCode: 11, message: 'malformed');
+
+    /// A ledger with trades whose first 100 bytes are gone.
+    Future<File> damagedLedger() async {
+      final temp = TempLedger.create();
+      final db = await temp.open();
+      await db.ensureInitialized(marketMs: ledgerStartMs);
+      await seedLedger(db);
+      await db.closeNow();
+      _damage(temp.file);
+      return temp.file;
+    }
+
+    final open = <AccountController>{};
+    Future<void> close(AccountController account) async {
+      if (!open.remove(account)) return;
+      account.dispose();
+      await account.idle;
+    }
+
+    AccountController onFile(_Rig rig, File file, {File Function()? moved}) {
+      final account = AccountController(
+          market: rig.market,
+          openLedger: () => LedgerDatabase.open(file),
+          archiveLedger: (reason) =>
+              archiveLedger(moved?.call() ?? file, reason));
+      open.add(account);
+      addTearDown(() => close(account));
+      return account;
+    }
+
+    /// Everything beside the ledger, directories included.
+    List<String> beside(File file) => [
+          for (final entry in file.parent.listSync()) p.basename(entry.path)
+        ]..sort();
+
+    test('keeps the damaged file and opens a new account at once', () async {
+      final rig = _Rig(); // for its market; its own ledger is not opened
+      final file = await damagedLedger();
+      final first = file.readAsBytesSync();
+      final account = onFile(rig, file);
+      account.start();
+      await rig.market.start();
+      await account.idle;
+      expect(account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      expect(rig.reported, hasLength(1));
+
+      File kept(int n) => File(
+          p.join(file.parent.path, 'ledger-damaged-$n', 'ledger.sqlite'));
+      expect(await account.startOver(), isTrue);
+      expect(account.canTrade(noon), isTrue);
+      expect(account.account!.cashKurus, 10000000);
+      expect(account.progress!.level, 1);
+      expect(kept(1).readAsBytesSync(), first);
+      expect(
+          await account.tradeStock(
+              clientOrderId: 'x',
+              companyId: 'C1',
+              side: TradeSide.buy,
+              qty: 10),
+          isA<OrderDone>());
+      expect(account.account!.cashKurus, 9957858);
+
+      // The new one breaks as well, after a restart of the app.
+      await close(account);
+      _damage(file);
+      final second = file.readAsBytesSync();
+      final again = onFile(rig, file);
+      again.start();
+      await again.idle;
+      expect(await again.startOver(), isTrue);
+      expect(again.account!.cashKurus, 10000000);
+      expect(kept(1).readAsBytesSync(), first);
+      expect(kept(2).readAsBytesSync(), second);
+      rig.reported.clear();
+    });
+
+    test('a move that failed is repeated by the next try', () async {
+      final rig = _Rig();
+      final file = await damagedLedger();
+      final before = file.readAsBytesSync();
+      var stuck = true;
+      final account =
+          onFile(rig, file, moved: () => stuck ? StuckFile(file) : file);
+      account.start();
+      await rig.market.start();
+      await account.idle;
+      File('${file.path}-wal').writeAsStringSync('wal');
+
+      expect(await account.startOver(), isFalse);
+      expect(account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      expect(file.readAsBytesSync(), before);
+      expect(beside(file), ['ledger-damaged-1', 'ledger.sqlite']);
+
+      stuck = false;
+      expect(await account.startOver(), isTrue);
+      expect(account.account!.cashKurus, 10000000);
+      final kept = p.join(file.parent.path, 'ledger-damaged-1');
+      expect(File(p.join(kept, 'ledger.sqlite')).readAsBytesSync(), before);
+      expect(File(p.join(kept, 'ledger.sqlite-wal')).readAsStringSync(), 'wal');
+      expect(Directory(p.join(file.parent.path, 'ledger-damaged-2'))
+          .existsSync(), isFalse);
+      rig.reported.clear();
+    });
+
+    test('a healthy ledger is not touched', () async {
+      final rig = _Rig();
+      final file = TempLedger.create().file;
+      final account = onFile(rig, file);
+      expect(await account.startOver(), isFalse); // not even open yet
+      account.start();
+      await rig.market.start();
+      await account.tradeStock(
+          clientOrderId: 'x', companyId: 'C1', side: TradeSide.buy, qty: 10);
+      await account.idle;
+      final before = beside(file);
+      expect(await account.startOver(), isFalse);
+      expect(beside(file), before);
+      expect(account.account!.cashKurus, 9957858);
+      expect(account.canTrade(noon), isTrue);
+    });
+
+    test('a backup of the damaged ledger is kept as a lost one', () async {
+      final rig = _Rig();
+      final file = await damagedLedger();
+      File('${file.path}.backup-v1').writeAsStringSync('backup');
+      final account = onFile(rig, file);
+      account.start();
+      await rig.market.start();
+      expect(await account.startOver(), isTrue);
+      expect(File('${file.path}.lost-v1').readAsStringSync(), 'backup');
+      expect(File('${file.path}.backup-v1').existsSync(), isFalse);
+      rig.reported.clear();
+    });
+
+    for (final (name, error, block, reports) in [
+      ('a full disk', _diskFull, TradeBlock.storage, 0),
+      (
+        'a constraint failure',
+        SqliteException(extendedResultCode: 19, message: 'constraint'),
+        TradeBlock.storage,
+        1
+      ),
+      (
+        'a newer ledger',
+        const LedgerTooNew(found: 9, supported: 2),
+        TradeBlock.appOutdated,
+        0
+      ),
+    ]) {
+      test('$name is no reason for it', () async {
+        final rig = _Rig()..openError = error;
+        await rig.start();
+        expect(rig.account.tradeBlock(noon), block);
+        expect(await rig.account.startOver(), isFalse);
+        expect(rig.archived, isEmpty);
+        expect(rig.reported, hasLength(reports));
+        rig.reported.clear();
+      });
+    }
+
+    test('nothing of the old account is left', () async {
+      final rig = _Rig(
+          market: _market(
+              c1: {30: 3990}, dividends: [dividend(noon + 60000, 85)]));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(4, 4000);
+      await rig.account.markPopupSeen('al-sat');
+      await rig.tickAt(noon + 300000);
+      expect(rig.events, hasLength(2));
+      expect(rig.account.hasDividend, isTrue);
+
+      rig.faults
+        ..failWhere = 'INTO "trades"'
+        ..failWhereWith = corrupt;
+      expect(await rig.buy(1, id: 'buy-2'),
+          rejectedWith(TradeError.ledgerDamaged));
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.ledgerDamaged);
+      expect(rig.account.account!.positions, isNotEmpty);
+
+      rig.notified = 0;
+      expect(await rig.account.startOver(), isTrue);
+      expect(rig.archived, [ArchiveReason.damaged]);
+      expect(rig.notified, 1);
+      final account = rig.account;
+      expect(account.account!.cashKurus, 10000000);
+      expect(account.account!.positions, isEmpty);
+      expect(account.account!.cursorMs, noon + 300000);
+      expect(account.movements, isEmpty);
+      expect(account.appliedEvents, isEmpty);
+      expect(account.hasDividend, isFalse);
+      expect(account.progress!.popupsSeen, isEmpty);
+      expect(await rig.buy(1), isA<OrderDone>());
+      rig.reported.clear();
+    });
+
+    test('a double tap starts over once', () async {
+      final rig = _Rig(level: 1)..openError = corrupt;
+      await rig.start();
+      rig.openError = null;
+      expect(
+          await Future.wait([rig.account.startOver(), rig.account.startOver()]),
+          [true, false]);
+      expect(rig.archived, hasLength(1));
+      await rig.account.idle;
+      expect(rig.account.progress!.next, isNotNull);
+      expect(rig.account.account!.cashKurus, 10000000);
+      rig.reported.clear();
+    });
+
+    test('ticks, new market data and orders wait for it', () async {
+      final rig = _Rig()..openError = corrupt;
+      await rig.start();
+      expect(rig.openAttempts, 1);
+      rig.openError = null;
+      final gate = rig.archiveGate = Completer<void>();
+      final done = rig.account.startOver();
+      await pumpEventQueue();
+      rig.account.tick();
+      rig.source
+        ..cached = _market(hours: 5)
+        ..results.add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      final order = rig.buy(10);
+      await pumpEventQueue();
+      expect(rig.openAttempts, 1);
+      gate.complete();
+      expect(await done, isTrue);
+      expect(await order, isA<OrderDone>());
+      expect(rig.openAttempts, 2);
+      expect(rig.account.account!.cashKurus, 9957858);
+      rig.reported.clear();
+    });
+
+    test('while the app is paused the new ledger waits for the clock',
+        () async {
+      final rig = _Rig()..openError = corrupt;
+      await rig.start();
+      rig.openError = null;
+      final gate = rig.archiveGate = Completer<void>();
+      final done = rig.account.startOver();
+      await pumpEventQueue();
+      _appState(AppLifecycleState.paused);
+      rig.now = noon + _hour;
+      gate.complete();
+      expect(await done, isTrue);
+      await rig.account.idle;
+      await rig.resume();
+      expect(rig.account.canTrade(rig.now), isTrue);
+      expect(rig.account.account!.cashKurus, 10000000);
+      rig.reported.clear();
+    });
+
+    test('a full disk after the move is tried again at the next tick',
+        () async {
+      final rig = _Rig()..openError = corrupt;
+      await rig.start();
+      rig.openError = _diskFull;
+      expect(await rig.account.startOver(), isTrue);
+      expect(rig.account.tradeBlock(noon), TradeBlock.storage);
+      rig.openError = null;
+      await rig.tickAt(noon + 10000);
+      expect(rig.account.account!.cashKurus, 10000000);
+      expect(rig.archived, hasLength(1));
+      rig.reported.clear();
+    });
+
+    test('a ledger that did not close is not moved', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.faults
+        ..failWhere = 'INTO "trades"'
+        ..failWhereWith = corrupt;
+      await rig.buy(1);
+      rig.closeError = StateError('still open');
+      expect(await rig.account.startOver(), isFalse);
+      expect(rig.archived, isEmpty);
+      expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      rig.closeError = null;
+      expect(await rig.account.startOver(), isTrue);
+      expect(rig.account.canTrade(noon), isTrue);
+      rig.reported.clear();
     });
   });
 

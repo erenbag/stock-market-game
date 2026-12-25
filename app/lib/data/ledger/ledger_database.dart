@@ -91,6 +91,18 @@ bool isLedgerStorageFailure(Object error) {
       }.contains(cause.resultCode);
 }
 
+/// Whether [error] says that the file itself is damaged. Neither trying again
+/// nor free space helps then; the ledger can only be put aside.
+bool isLedgerDamaged(Object error) {
+  final cause = ledgerErrorCause(error);
+  if (cause is LedgerVersionMismatch) return true;
+  return cause is SqliteException &&
+      const {
+        11, // SQLITE_CORRUPT
+        26, // SQLITE_NOTADB
+      }.contains(cause.resultCode);
+}
+
 @DriftDatabase(include: {'ledger.drift'})
 class LedgerDatabase extends _$LedgerDatabase {
   /// The connection settings are applied to any executor, in-memory ones

@@ -69,6 +69,9 @@ enum TradeError {
   overflow,
   storage,
 
+  /// The file of the ledger is damaged, so trying again does not help.
+  ledgerDamaged,
+
   /// The player's level is too low for this kind of order.
   levelLocked,
 }

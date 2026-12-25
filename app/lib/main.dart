@@ -11,6 +11,7 @@ import 'account_controller.dart';
 import 'app_scope.dart';
 import 'app_version.dart';
 import 'config/game_config.g.dart';
+import 'data/ledger/ledger_archive.dart';
 import 'data/ledger/ledger_database.dart';
 import 'data/market_repository.dart';
 import 'data/server_clock.dart';
@@ -67,6 +68,7 @@ Future<void> main() async {
   final account = AccountController(
     market: market,
     openLedger: () => LedgerDatabase.open(ledgerFile),
+    archiveLedger: (reason) => archiveLedger(ledgerFile, reason),
   );
   return (market: market, account: account);
 }

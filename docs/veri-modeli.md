@@ -478,7 +478,7 @@ Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca 
 
 **Red, istisna değil sonuç değeridir** (`TradeError`): reddedilen emir hiçbir satır yazmaz, ama aynı işlem içinde daha önce uygulanmış piyasa olayları ve imleç kalır. Emrin satırları yazılmaya başladıktan sonraki her hata istisnadır ve her şeyi geri alır.
 
-**SQLite hataları** işlemi her zaman tümüyle geri alır (imleç ve olaylar dahil). Cihazın dosyaya yazamadığını gösteren kodlar (`SQLITE_BUSY`, `SQLITE_READONLY`, `SQLITE_IOERR`, `SQLITE_FULL`, `SQLITE_CANTOPEN`) geri almadan sonra çağırana `storage` reddi olarak döner; aynı `client_order_id` ile yeniden denemek güvenlidir. Diğer kodlar istisna olarak çıkar: kısıt ya da tetikleyici hatası (`SQLITE_CONSTRAINT`) programlama hatasıdır, kullanıcı hatası gibi gösterilmez; bozuk dosya (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) yeniden denemeyle düzelmez.
+**SQLite hataları** işlemi her zaman tümüyle geri alır (imleç ve olaylar dahil). Cihazın dosyaya yazamadığını gösteren kodlar (`SQLITE_BUSY`, `SQLITE_READONLY`, `SQLITE_IOERR`, `SQLITE_FULL`, `SQLITE_CANTOPEN`) geri almadan sonra çağırana `storage` reddi olarak döner; aynı `client_order_id` ile yeniden denemek güvenlidir. Diğer kodlar istisna olarak çıkar: kısıt ya da tetikleyici hatası (`SQLITE_CONSTRAINT`) programlama hatasıdır, kullanıcı hatası gibi gösterilmez; bozuk dosya (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) yeniden denemeyle düzelmez, `ledgerDamaged` olarak gösterilir (§8 > Yeniden başlama).
 
 **İlk açılış:** `meta` satırı yoksa, veri yerleştikten ve sunucu saati eşitlendikten sonra tek işlemde çalışır: `INSERT meta` → `INSERT cash_ledger (initial, +starting_cash_kurus)` → `INSERT market_cursor` → `INSERT progress (level 1)`. `meta.created_ms`, `initial` satırının `time_ms`'i ve `applied_ms` aynı piyasa anıdır: o anda eldeki veride yayımlanmış, `now`'ı geçmeyen son tick. Veri yoksa ilk açılış bekler. Yarım kalırsa hiçbiri yoktur ve sonraki açılış yeniden dener.
 
@@ -560,6 +560,7 @@ Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışı
 - Göç asla satır silmez; `cash_ledger`, `trades`, `dividend_payouts` satırları göçten önce ve sonra aynıdır (T-16).
 - Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz (`LedgerTooNew`), güncelleme istenir.
 - Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
+- **Yeniden başlama:** yalnız bozuk defterde (`isLedgerDamaged`: `SQLITE_CORRUPT`, `SQLITE_NOTADB`, `LedgerVersionMismatch`) ve oyuncu ikinci kez onaylayınca. `AccountController.startOver` bağlantıyı kapatır, `archiveLedger` dosyayı yanındaki `ledger-damaged-<n>` klasörüne taşır, sonra ilk açılıştaki gibi yeni defter kurulur. Önce `-shm`, `-wal` ve `-journal`, en son asıl dosya taşınır: yarıda kalırsa asıl dosya yerindedir, sonraki deneme aynı klasörde tamamlar ve yeni defterin yanında eski günlük kalmaz. Klasördeki hiçbir dosyanın üzerine yazılmaz.
 
 ## 9. Defter test listesi
 

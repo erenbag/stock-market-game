@@ -279,6 +279,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ders tamamlandı olarak kaydedilemedi: hesap kaydın uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.';
 
   @override
+  String get lessonNotSavedDamaged =>
+      'Ders tamamlandı olarak kaydedilemedi: hesap kaydın bozulmuş.';
+
+  @override
   String get lessonPopupOpen => 'Dersi aç';
 
   @override
@@ -833,6 +837,27 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get blockStorage =>
       'Hesap kaydına ulaşılamıyor. Kaydın silinmedi. Telefonunda yer aç, sonra tekrar dene.';
+
+  @override
+  String get blockLedgerDamaged =>
+      'Hesap kaydın bozulmuş, açılamıyor. Telefonunda yer açmak bunu düzeltmez.';
+
+  @override
+  String get startOver => 'Yeniden başla';
+
+  @override
+  String get startOverTitle => 'Baştan başlansın mı?';
+
+  @override
+  String get startOverBody =>
+      '100.000 TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.';
+
+  @override
+  String get startOverCancel => 'Vazgeç';
+
+  @override
+  String get startOverFailed =>
+      'Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
 
   @override
   String get blockAppOutdated =>

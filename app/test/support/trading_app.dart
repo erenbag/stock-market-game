@@ -145,7 +145,10 @@ DateTime indiaTime(int ms) =>
 
 /// The real controller with ways to disturb an order.
 class TestAccount extends AccountController {
-  TestAccount({required super.market, required super.openLedger});
+  TestAccount(
+      {required super.market,
+      required super.openLedger,
+      super.archiveLedger});
 
   /// The ids of the stock and fund orders that were sent.
   final sentIds = <String>[];
@@ -270,6 +273,20 @@ class TestAccount extends AccountController {
     await super.retry();
   }
 
+  int startOvers = 0;
+
+  /// The next start over fails, as when the file cannot be moved.
+  bool failNextStartOver = false;
+
+  @override
+  Future<bool> startOver() async {
+    startOvers++;
+    await hold?.future;
+    if (!failNextStartOver) return super.startOver();
+    failNextStartOver = false;
+    return false;
+  }
+
   Future<OrderResult> _disturb(Future<OrderResult> Function() order) async {
     await hold?.future;
     final refuse = refuseNext;
@@ -304,9 +321,15 @@ class TradingApp {
         market: market,
         openLedger: () async => LeveledLedger(
             NativeDatabase.opened(_raw, closeUnderlyingOnClose: false),
-            startLevel: _setup.startLevel,
+            startLevel: _startLevel,
             popupsSeen: !_setup.lessonPopups,
-            levelUpSeen: !_setup.levelUp))
+            levelUpSeen: !_setup.levelUp),
+        // Only the ledger in memory; there is no file to keep.
+        archiveLedger: (_) async {
+          _raw.close();
+          _raw = sqlite3.openInMemory();
+          _startLevel = 1;
+        })
       ..hideCheck = _setup.hideCheck;
   }
 
@@ -324,6 +347,7 @@ class TradingApp {
   final File? _file;
   final _Setup _setup;
   late Database _raw;
+  late int _startLevel = _setup.startLevel;
   late FakeSource source;
   late MarketController market;
   late TestAccount account;
@@ -464,6 +488,19 @@ class TradingApp {
   /// Changes the ledger behind the app's back; it sees that after its next
   /// order.
   void sql(String statement) => _raw.execute(statement);
+
+  /// Makes the ledger one that cannot be opened and lets the app notice.
+  Future<void> damageLedger() async {
+    // The ledger is only opened again after a failure.
+    sql('ALTER TABLE market_cursor RENAME TO gone');
+    await account.cancelStop(0);
+    expect(tester.takeException(), isA<SqliteException>());
+    sql('PRAGMA user_version = 1');
+    await account.retry();
+    expect(tester.takeException(), isA<LedgerVersionMismatch>());
+    expect(account.tradeBlock(now), TradeBlock.ledgerDamaged);
+    await tester.pumpAndSettle();
+  }
 
   int get trades => _count('trades');
   int get stops => _count('stop_orders');

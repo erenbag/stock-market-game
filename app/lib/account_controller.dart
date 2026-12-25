@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'data/ledger/ledger_archive.dart';
 import 'data/ledger/ledger_database.dart';
 import 'data/ledger/ledger_store.dart';
 import 'data/ledger/progress_store.dart';
@@ -31,6 +32,10 @@ enum TradeBlock {
 
   /// The ledger cannot be read or written. Nothing was deleted.
   storage,
+
+  /// The file of the ledger is damaged: only [AccountController.startOver]
+  /// helps.
+  ledgerDamaged,
 
   /// The ledger is from a newer version of the app, which has to be updated.
   appOutdated,
@@ -62,9 +67,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   AccountController({
     required MarketController market,
     required Future<LedgerDatabase> Function() openLedger,
+    Future<void> Function(ArchiveReason reason)? archiveLedger,
     this.openTimeout = const Duration(seconds: 30),
   })  : _market = market, // ignore: prefer_initializing_formals
-        _openLedger = openLedger { // ignore: prefer_initializing_formals
+        _openLedger = openLedger, // ignore: prefer_initializing_formals
+        _archiveLedger = archiveLedger { // ignore: prefer_initializing_formals
     // Not in [start], which waits for the first frame: a pause before that
     // counts too.
     WidgetsBinding.instance.addObserver(this);
@@ -80,6 +87,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   final MarketController _market;
   final Future<LedgerDatabase> Function() _openLedger;
+
+  /// Moves the file of the closed ledger away. Null only in tests that never
+  /// start over.
+  final Future<void> Function(ArchiveReason reason)? _archiveLedger;
 
   /// An open that takes longer is given up as a storage failure, so that it
   /// cannot hold the queue for ever.
@@ -141,7 +152,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Every market event applied since the app started, oldest first, those
   /// applied by an order included. It only grows: a screen that remembers how
-  /// many it has shown finds the new ones behind them.
+  /// many it has shown finds the new ones behind them. Only [startOver] empties
+  /// it, because the orders of a new ledger have the same ids again.
   List<AppliedEvent> get appliedEvents => _events;
 
   /// The last 20 trades and dividends, newest first. The same list as long as
@@ -202,11 +214,45 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// Tries again after a failure, with a new connection to the ledger.
   Future<void> retry() => _requestSync(reopen: true);
 
+  /// Puts a damaged ledger aside and opens a new one, with the starting cash
+  /// and at level 1. Does nothing unless [tradeBlock] is
+  /// [TradeBlock.ledgerDamaged].
+  ///
+  /// The result is whether the old ledger was moved. If not, it is still in its
+  /// place and this can be called again. If the new one cannot be opened then,
+  /// [tradeBlock] says why and it is tried again as after any failure.
+  Future<bool> startOver() => _enqueue(() async {
+        final archive = _archiveLedger;
+        if (_disposed ||
+            archive == null ||
+            _failure?.block != TradeBlock.ledgerDamaged) {
+          return false;
+        }
+        try {
+          // SQLite removes the log by its name when a connection closes, so
+          // one that did not close could take that of the new ledger.
+          await _ledger?.close();
+          _ledger = null;
+          await archive(ArchiveReason.damaged);
+        } on Object catch (e, st) {
+          if (!isLedgerStorageFailure(e)) _report(e, st);
+          return false;
+        }
+        _forgetLedger();
+        final snapshot = _market.snapshot;
+        if (_dataReady && snapshot != null) {
+          await _catchUp(snapshot, _market.nowMs());
+        }
+        _publish(changed: true);
+        _requestEvaluation();
+        return true;
+      });
+
   /// The orders and cancellations of [LedgerStore], at the time and with the
   /// market data of the moment they start. Any failure to use the ledger is
-  /// [TradeError.storage]; before there is an account the result is
-  /// [TradeError.eventsPending]. Listeners are notified before the result
-  /// arrives.
+  /// [TradeError.storage] or [TradeError.ledgerDamaged]; before there is an
+  /// account the result is [TradeError.eventsPending]. Listeners are notified
+  /// before the result arrives.
   Future<OrderResult> tradeStock({
     required String clientOrderId,
     required String companyId,
@@ -416,7 +462,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         return const OrderRejected(TradeError.eventsPending);
       }
       if (_failure case final failure? when !failure.retryable) {
-        return const OrderRejected(TradeError.storage);
+        return _refused;
       }
       final nowMs = _market.nowMs();
       final before = _account;
@@ -437,9 +483,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       int nowMs) async {
     await _catchUp(snapshot, nowMs);
     final ledger = _ledger;
-    if (_failure != null || ledger == null) {
-      return const OrderRejected(TradeError.storage);
-    }
+    if (_failure != null || ledger == null) return _refused;
     if (_account == null) return const OrderRejected(TradeError.eventsPending);
 
     final store = LedgerStore(ledger);
@@ -449,7 +493,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       result = await place(store, snapshot, nowMs);
     } on Object catch (e, st) {
       _fail(e, st);
-      return const OrderRejected(TradeError.storage);
+      return _refused;
     }
     if (result is OrderRejected) {
       if (result.error == TradeError.storage) {
@@ -467,6 +511,12 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     }
     return result;
   }
+
+  /// The answer to an order that the ledger could not take.
+  OrderRejected get _refused =>
+      OrderRejected(_failure?.block == TradeBlock.ledgerDamaged
+          ? TradeError.ledgerDamaged
+          : TradeError.storage);
 
   // --------------------------------------------------------------- progress
 
@@ -646,7 +696,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     final cause = ledgerErrorCause(error);
     final retryable = cause is _OpenTimeout || isLedgerStorageFailure(cause);
     _failure = _Failure(
-        cause is LedgerTooNew ? TradeBlock.appOutdated : TradeBlock.storage,
+        cause is LedgerTooNew
+            ? TradeBlock.appOutdated
+            : isLedgerDamaged(cause)
+                ? TradeBlock.ledgerDamaged
+                : TradeBlock.storage,
         retryable: retryable);
     // Those two are states of the device, not errors of the app.
     if (!retryable && cause is! LedgerTooNew) _report(cause, stack);
@@ -688,6 +742,19 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     } on Object catch (e, st) {
       _report(e, st);
     }
+  }
+
+  /// Drops everything that was read from a ledger that is no longer there.
+  void _forgetLedger() {
+    _account = null;
+    _events = const [];
+    _movements = const [];
+    _movementsStale = true;
+    _hasDividend = false;
+    _progress = null;
+    _evaluatedAt = null;
+    _pricesMissing = false;
+    _failure = null;
   }
 
   // ---------------------------------------------------------- notifications

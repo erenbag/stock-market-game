@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../account_controller.dart';
 import '../../app_scope.dart';
 import '../../app_version.dart';
 import '../../l10n/app_localizations.dart';
 import '../level/level_names.dart';
 import '../theme.dart';
+import '../trade/sheet_widgets.dart';
+import '../trade/trade_texts.dart';
 
 /// Frame 6b: level, language, data note and the app version.
 class ProfileScreen extends StatefulWidget {
@@ -23,7 +26,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final level = AppScope.accountOf(context).progress?.level;
+    final account = AppScope.accountOf(context);
+    final level = account.progress?.level;
+    final block = account.tradeBlock(AppScope.of(context).nowMs());
     return SafeArea(
       child: Column(
         children: [
@@ -37,6 +42,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontWeight: FontWeight.w700,
                         color: AppColors.text)),
                 const SizedBox(height: 16),
+                if (block == TradeBlock.ledgerDamaged) ...[
+                  ReasonBox(tradeBlockText(l10n, block!), block: block),
+                  const SizedBox(height: 16),
+                ],
                 _InfoCard(
                     l10n.profileLevelLabel,
                     level == null

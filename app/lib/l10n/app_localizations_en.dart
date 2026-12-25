@@ -282,6 +282,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The lesson could not be saved as completed: your saved account belongs to a newer version of the app. Update the app.';
 
   @override
+  String get lessonNotSavedDamaged =>
+      'The lesson could not be saved as completed: your saved account is damaged.';
+
+  @override
   String get lessonPopupOpen => 'Open lesson';
 
   @override
@@ -837,6 +841,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get blockStorage =>
       'Your saved account cannot be reached. Nothing was deleted. Free up space on your phone, then try again.';
+
+  @override
+  String get blockLedgerDamaged =>
+      'Your saved account is damaged and cannot be opened. Freeing up space on your phone will not fix this.';
+
+  @override
+  String get startOver => 'Start over';
+
+  @override
+  String get startOverTitle => 'Start from the beginning?';
+
+  @override
+  String get startOverBody =>
+      'You start again with 100,000 TL. The old account is kept on your phone, but the game will not open it.';
+
+  @override
+  String get startOverCancel => 'Cancel';
+
+  @override
+  String get startOverFailed =>
+      'Starting over did not work. Your old account is still in place; try again in a moment.';
 
   @override
   String get blockAppOutdated =>
