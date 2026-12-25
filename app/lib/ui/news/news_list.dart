@@ -20,7 +20,7 @@ class NewsList extends StatefulWidget {
   const NewsList({
     super.key,
     required this.feed,
-    required this.screen,
+    this.screen,
     this.isOpen = true,
     this.openingCue,
     this.onOpenCompany,
@@ -29,8 +29,9 @@ class NewsList extends StatefulWidget {
 
   final NewsFeedNotifier feed;
 
-  /// The screen that lesson pop-ups belong to.
-  final BuildContext screen;
+  /// The screen that lesson pop-ups belong to, if the list is in a window above
+  /// it.
+  final BuildContext? screen;
 
   /// False while the list is only passing by, as during a swipe.
   final bool isOpen;
@@ -105,15 +106,10 @@ class _NewsListState extends State<NewsList> {
   }
 
   /// The mark is the time of the newest row and never the clock: news that is
-  /// downloaded late would be behind it. The account is loading also from a pause
-  /// until the clock is checked after the resume: nobody looks then, or the
-  /// clock is not trusted, and a mark cannot be taken back.
+  /// downloaded late would be behind it.
   void _markSeen() {
     final feed = widget.feed;
-    if (_account.status == AccountStatus.loading ||
-        !feed.isUnread(_account.progress)) {
-      return;
-    }
+    if (!feed.canMark || !feed.isUnread(_account.progress)) return;
     final newestMs = feed.items.first.timeMs;
     if (newestMs == _markingMs) return;
     _markingMs = newestMs;
@@ -124,6 +120,8 @@ class _NewsListState extends State<NewsList> {
   }
 
   void _cueLessons() {
+    // Nothing can be offered yet, and the cues would be used up.
+    if (_account.progress == null) return;
     final cues = [
       if (!_openingCued) ?widget.openingCue,
       if (!_rumorCued &&
@@ -135,10 +133,10 @@ class _NewsListState extends State<NewsList> {
     _rumorCued |= cues.contains(LessonTrigger.rumorSeen);
     // A pop-up cannot be opened during a build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final screen = widget.screen ?? context;
       for (final cue in cues) {
-        if (widget.screen.mounted) {
-          unawaited(maybeShowLesson(widget.screen, cue));
-        }
+        if (screen.mounted) unawaited(maybeShowLesson(screen, cue));
       }
     });
   }
@@ -221,19 +219,22 @@ class _NoNews extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Center(
-      heightFactor: 1,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.newsEmptyTitle,
-                style: AppText.title, textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            Text(l10n.newsEmptyBody,
-                style: AppText.body, textAlign: TextAlign.center),
-          ],
+    return SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.newsEmptyTitle,
+                  style: AppText.title, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text(l10n.newsEmptyBody,
+                  style: AppText.body, textAlign: TextAlign.center),
+            ],
+          ),
         ),
       ),
     );

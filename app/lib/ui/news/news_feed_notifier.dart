@@ -33,7 +33,7 @@ class NewsFeedNotifier extends ChangeNotifier {
   /// Newest first; the same list until the next tick.
   List<FeedItem> get items => _items;
 
-  /// The time of [items].
+  /// The time of [items], see [MarketController.checkedNowMs].
   int get nowMs => _nowMs;
 
   /// Whether there is news that the player has not seen. False until it is
@@ -42,6 +42,10 @@ class NewsFeedNotifier extends ChangeNotifier {
       progress != null &&
       hasUnread(_items, seenMs: progress.newsSeenUntilMs(companyId: companyId));
 
+  /// Whether [items] may be marked as seen. A mark cannot be taken back, so one
+  /// from a clock that is ahead would hide news for good.
+  bool get canMark => _market.clockChecked;
+
   void _update() {
     _compute();
     notifyListeners();
@@ -49,7 +53,7 @@ class NewsFeedNotifier extends ChangeNotifier {
 
   void _compute() {
     final snapshot = _snapshot = _market.snapshot;
-    _nowMs = _market.nowMs();
+    _nowMs = _market.checkedNowMs();
     _items = snapshot == null
         ? const []
         : newsFeed(snapshot, _nowMs, companyId: companyId);

@@ -37,6 +37,10 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   /// The running refresh started before or during the last pause.
   bool _inFlightIsOld = false;
 
+  /// The time of a pause, until a refresh from after the resume has ended.
+  int? _heldNowMs;
+  bool _clockChecked = false;
+
   /// True while a refresh is running (the retry button disables itself).
   bool get refreshing => _inFlight != null;
 
@@ -63,6 +67,15 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Server-estimated "now" in epoch ms.
   int nowMs() => _source.clock.nowMs();
+
+  /// [nowMs], but it stands still from a pause until the first refresh after
+  /// the resume has ended, well or not: the device clock may have been changed
+  /// in between. For what must not show the future even for a moment.
+  int checkedNowMs() => _heldNowMs ?? nowMs();
+
+  /// Whether the server has been reached since the start and the last pause.
+  /// If not, [nowMs] may be wrong by as much as the device clock was changed.
+  bool get clockChecked => _clockChecked;
 
   MarketStatus get status {
     final playback = _playback;
@@ -131,9 +144,11 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _refresh() async {
     var latest = _snapshot;
+    var reached = false;
     try {
       final result = await _source.refresh();
       if (_disposed) return;
+      reached = result.status != RefreshStatus.failed;
       // Without a snapshot, unchanged data is news too: the first load may have
       // failed for a reason that is gone.
       if (result.status == RefreshStatus.updated ||
@@ -151,6 +166,10 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_disposed) return;
     _settled = true;
+    if (!_inFlightIsOld) {
+      _heldNowMs = null;
+      _clockChecked |= reached;
+    }
     _setSnapshot(latest);
   }
 
@@ -176,6 +195,8 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _paused = true;
+      _heldNowMs ??= nowMs();
+      _clockChecked = false;
       _inFlightIsOld = true;
       _restartTimer();
     } else if (state == AppLifecycleState.resumed) {

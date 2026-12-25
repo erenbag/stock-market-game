@@ -40,6 +40,46 @@ void main() {
     expect(done, isTrue);
   });
 
+  test('the checked time stands still from a pause until the next refresh ends',
+      () async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    var now = 1000;
+    final source = FakeSource(
+        cached: fixtureSnapshot(),
+        results: [
+          const RefreshResult.failed('offline'),
+          RefreshResult.unchanged,
+          const RefreshResult.failed('offline'),
+        ],
+        deviceNowMs: () => now);
+    final c = MarketController(source: source);
+    addTearDown(c.dispose);
+    await c.start();
+    expect((c.checkedNowMs(), c.clockChecked), (1000, false));
+    await c.refreshNow();
+    expect((c.checkedNowMs(), c.clockChecked), (1000, true));
+
+    void state(AppLifecycleState s) =>
+        binding.handleAppLifecycleStateChanged(s);
+    state(AppLifecycleState.paused);
+    now = 9000;
+    final old = source.refreshGate = Completer<RefreshResult>();
+    unawaited(c.refreshNow()); // while paused: read the clock too early
+    state(AppLifecycleState.resumed);
+    final after = source.refreshGate = Completer<RefreshResult>();
+    old.complete(RefreshResult.unchanged);
+    await pumpEventQueue();
+    expect((c.checkedNowMs(), c.clockChecked), (1000, false));
+    // Paused again before the clock was checked.
+    state(AppLifecycleState.paused);
+    state(AppLifecycleState.resumed);
+    expect(c.checkedNowMs(), 1000);
+    source.refreshGate = null;
+    after.complete(RefreshResult.unchanged);
+    await pumpEventQueue();
+    expect((c.checkedNowMs(), c.clockChecked), (9000, false)); // failed
+  });
+
   test('new market data replaces the playback too', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final old = handSnapshot(windows: [

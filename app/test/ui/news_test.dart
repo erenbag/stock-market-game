@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/account_controller.dart';
 import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/schema.dart';
+import 'package:stockgame/ui/news/news_list.dart';
 import 'package:stockgame/ui/stock/stock_screen.dart';
 
 import '../support/news_market.dart';
@@ -239,6 +240,18 @@ void main() {
     });
   });
 
+  tradingTest('a tick rebuilds the list once, not the tab around it too',
+      market: () => newsMarket([newsAt(20, 'fundamental', 'recall')]),
+      (tester, app) async {
+    await _openNews(tester);
+    NewsList list() => tester.widget(find.byType(NewsList));
+    final before = list();
+    await app.tickAt(noon + 10000);
+    await app.tickAt(noon + 20000);
+    expect(find.text('Açıklama'), findsOneWidget);
+    expect(list(), same(before));
+  });
+
   group('unread in the tab', () {
     tradingTest('the dot waits for the news and goes for good', onFile: true,
         market: () => newsMarket([newsAt(20, 'fundamental', 'contract_win')]),
@@ -359,32 +372,79 @@ void main() {
       expect(app.account.progress!.newsSeenMs, noon + 20000);
     });
 
-    tradingTest('nor with a clock that is not checked yet',
-        market: () => newsMarket([newsAt(7200, 'fundamental', 'recall')]),
-        (tester, app) async {
-      await _openNews(tester);
-      tester.binding
-        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await app.account.idle;
-      // The player moves the clock of the phone two hours ahead.
-      app.now = noon + 7200000;
-      final gate = app.source.refreshGate = Completer();
-      tester.binding
-        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pump();
-      app.now = noon + 20000; // what the server says
-      gate.complete(RefreshResult.unchanged);
-      await tester.pumpAndSettle();
-      await app.account.idle;
-      await tester.pump();
-      expect(app.account.status, AccountStatus.ready);
-      expect(app.account.progress!.newsSeenMs, isNull);
-      expect(find.text('Şu an haber yok'), findsOneWidget);
+    group('a phone clock that was moved two hours ahead during a pause', () {
+      /// Resumes; the refresh after that waits for the result.
+      Future<Completer<RefreshResult>> pauseAndResume(TradingApp app) async {
+        final gate = app.source.refreshGate = Completer<RefreshResult>();
+        app.tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await app.account.idle;
+        app.now = noon + 7200000;
+        app.tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await app.tester.pump(const Duration(seconds: 10));
+        await app.tester.pump();
+        return gate;
+      }
+
+      Future<void> finish(TradingApp app, Completer<RefreshResult> gate,
+          RefreshResult result) async {
+        app.source.refreshGate = null;
+        gate.complete(result);
+        await app.tester.pumpAndSettle();
+        await app.account.idle;
+        await app.tester.pump();
+      }
+
+      final market = newsMarket([
+        newsAt(-10, 'fundamental', 'contract_win'),
+        newsAt(7200, 'fundamental', 'recall'),
+      ]);
+      final future = find.textContaining('geri çağırdı');
+
+      tradingTest('the news stands still until the server time is there',
+          market: () => market, (tester, app) async {
+        await _openNews(tester);
+        final gate = await pauseAndResume(app);
+        expect(find.textContaining('sipariş'), findsOneWidget);
+        expect(future, findsNothing);
+        expect(find.text('Bugün'), findsOneWidget);
+        // A list that is opened only now does not know the future either.
+        await app.openStock('BLKS');
+        await _tap(tester, find.text('Haber'));
+        expect(_inSheet('Açıklama'), findsOneWidget);
+        expect(future, findsNothing);
+        app.now = noon + 20000; // what the server says
+        await finish(app, gate, RefreshResult.unchanged);
+        expect(app.account.status, AccountStatus.ready);
+        expect(future, findsNothing);
+        expect(app.account.progress!.newsSeenMs, noon - 10000);
+        expect(app.account.progress!.companyNewsSeenMs, isEmpty);
+      });
+
+      tradingTest('without a server the clock counts, but nothing is marked',
+          market: () => market, (tester, app) async {
+        await _openNews(tester);
+        final gate = await pauseAndResume(app);
+        await finish(app, gate, const RefreshResult.failed('offline'));
+        expect(future, findsOneWidget);
+        await app.tickAt(noon + 7210000);
+        expect(app.account.progress!.newsSeenMs, noon - 10000);
+        // Back online: it was not out yet.
+        app.now = noon + 30000;
+        await app.market.refreshNow();
+        await app.account.idle;
+        await tester.pump();
+        expect(future, findsNothing);
+        expect(app.account.progress!.newsSeenMs, noon - 10000);
+        await app.jumpTo(noon + 7200000);
+        expect(future, findsOneWidget);
+        expect(app.account.progress!.newsSeenMs, noon + 7200000);
+      });
     });
   });
 
@@ -472,6 +532,23 @@ void main() {
       await _tap(tester, find.text('Haber'));
       expect(_inSheet('Şu an haber yok'), findsOneWidget);
     });
+
+    tradingTest('no news, above the navigation bar',
+        market: () => newsMarket(const []), (tester, app) async {
+      const bar = FakeViewPadding(bottom: 48);
+      tester.view
+        ..padding = bar
+        ..viewPadding = bar;
+      await app.openStock('BLKS');
+      await _tap(tester, find.text('Haber'));
+      // 24 below the text, then the bar.
+      expect(
+          tester
+              .getRect(_inSheet(
+                  'Şirket ve sektör haberleri çıkınca burada görünür.'))
+              .bottom,
+          800 - 48 - 24);
+    });
   });
 
   group('lessons', () {
@@ -511,6 +588,27 @@ void main() {
       expect(popup, findsOneWidget);
       await _tap(tester, find.text('Şimdi değil'));
       expect(app.account.progress!.popupsSeen, {'haber', 'tuzak-soylenti'});
+    });
+
+    tradingTest('the tab waits with it for the account', lessonPopups: true,
+        offline: true, market: () => newsMarket([deniedRumor.first]),
+        (tester, app) async {
+      // News, but no server time yet: the ledger stays closed.
+      app.connect();
+      app.source.clock.synced = false;
+      await app.market.refreshNow();
+      await app.account.idle;
+      await _openNews(tester);
+      expect(find.text('Söylenti'), findsOneWidget);
+      expect(app.account.progress, isNull);
+      expect(popup, findsNothing);
+      app.source.clock.synced = true;
+      await app.market.refreshNow();
+      await app.account.idle;
+      await tester.pumpAndSettle();
+      expect(popup, findsOneWidget);
+      await _tap(tester, find.text('Şimdi değil'));
+      expect(app.account.progress!.popupsSeen, {'haber'});
     });
 
     tradingTest('a rumour in the list of a stock offers it after the list',
