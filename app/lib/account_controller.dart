@@ -9,10 +9,13 @@ import 'data/ledger/ledger_store.dart';
 import 'data/ledger/progress_store.dart';
 import 'data/market_snapshot.dart';
 import 'domain/account.dart';
+import 'domain/away_summary.dart';
 import 'domain/catch_up_result.dart';
 import 'domain/market_events.dart';
 import 'domain/market_playback.dart';
 import 'domain/movement.dart';
+import 'domain/news_feed.dart';
+import 'domain/portfolio_view.dart';
 import 'domain/ticker.dart';
 import 'market_controller.dart';
 
@@ -109,8 +112,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   MarketSnapshot? _seenSnapshot;
   String? _lastReport;
   bool _auditReported = false;
-  (AccountStatus, TradeBlock?) _published =
-      (AccountStatus.loading, TradeBlock.loading);
+  (AccountStatus, TradeBlock?, bool, AwaySummary?) _published =
+      (AccountStatus.loading, TradeBlock.loading, true, null);
 
   /// Completes, never with an error, when everything queued so far is done.
   Future<void> _tail = Future.value();
@@ -119,9 +122,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void>? _queuedSync;
   bool _reopen = false;
 
-  /// The time of a pause whose cursor is still to be written. Read then and not
-  /// when the sync starts, which may be after the resume.
-  int? _flushAtMs;
+  /// The time of a pause whose cursor is still to be written, the account that
+  /// the player saw last, and whether there was nothing left to tell about the
+  /// absence before it. Read then and not when the sync starts, which may be
+  /// after the resume.
+  ({int atMs, AccountState? seen, bool awayTold})? _flush;
 
   bool _paused = false;
 
@@ -131,6 +136,14 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The pause after which a resume waits for its refresh.
   int? _awaitedPause;
+
+  _Absence _absence = _Absence.unknown;
+  AwaySummary? _awaySummary;
+
+  /// The value of [_pauses] at the last catch-up with a time that the server
+  /// has confirmed since the start or that pause. Only when it is the present
+  /// one does the ledger have all of the absence.
+  int? _caughtUpIn;
 
   /// An open that was given up but has not ended.
   bool _lateOpen = false;
@@ -155,6 +168,23 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// Whether a dividend has ever been paid, also one that is no longer among
   /// the [movements].
   bool get hasDividend => _hasDividend;
+
+  /// What happened while the player was away; null if there is nothing to tell.
+  /// It is read from the ledger, so it comes again at every start until
+  /// [markAwayShown]. Another absence before that replaces it with one that
+  /// covers both.
+  AwaySummary? get awaySummary => _awaySummary;
+
+  /// Whether an [awaySummary] may still come from the refresh and the
+  /// evaluation that follow the start or a resume. False when the refresh did
+  /// not reach the server: the summary then waits for one that does.
+  bool get awayPending {
+    if (_absence != _Absence.unknown || _failure != null) return false;
+    final refreshed = _started &&
+        !_clockUnchecked &&
+        (_market.settled || _market.status == MarketStatus.empty);
+    return !refreshed || _checkedVisit != null;
+  }
 
   AccountStatus get status {
     if (_failure != null) return AccountStatus.storageError;
@@ -286,6 +316,22 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool> markLevelShown(int level) =>
       _write((store) => store.markLevelShown(level));
 
+  /// The player has seen [awaySummary] as it is at this call. If that could not
+  /// be stored the result is false and the summary stays.
+  Future<bool> markAwayShown() async {
+    final shown = _awaySummary;
+    if (shown == null) return false;
+    return _write((store) async {
+      await store.markAway(shown.untilMs, shown.afterKurus);
+      final current = _awaySummary;
+      _awaySummary = null;
+      if (current == null || identical(current, shown)) return;
+      // A later one, which repeats what was seen, was made in between.
+      _absence = _Absence.unknown;
+      await _tellAbsence();
+    });
+  }
+
   /// Done when everything queued so far, and what that queued, is done.
   @visibleForTesting
   Future<void> get idle async {
@@ -315,8 +361,15 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _paused = true;
       _stopTicker();
       _pauses++;
-      if (!_clockUnchecked && _dataReady) _flushAtMs = _market.nowMs();
+      if (!_clockUnchecked && _dataReady) {
+        _flush = (
+          atMs: _market.nowMs(),
+          seen: _account,
+          awayTold: _absence == _Absence.told && _awaySummary == null,
+        );
+      }
       _clockUnchecked = true;
+      _absence = _Absence.unknown;
       unawaited(_requestSync());
     } else if (state == AppLifecycleState.resumed) {
       _paused = false;
@@ -376,14 +429,23 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _market.settled &&
       _market.clockSynced;
 
+  /// [_pauses] if [MarketController.nowMs] can be used and the server has
+  /// confirmed it, else null.
+  int? get _checkedVisit =>
+      _dataReady && _market.clockChecked ? _pauses : null;
+
   Future<void> _sync() async {
-    final flushAtMs = _flushAtMs;
+    final flush = _flush;
     final reopen = _reopen;
     _queuedSync = null;
-    _flushAtMs = null;
+    _flush = null;
     _reopen = false;
     final snapshot = _market.snapshot;
-    final nowMs = _dataReady ? _market.nowMs() : flushAtMs;
+    // A pause comes first even if the player is back already: what happened
+    // after it belongs to the absence.
+    final nowMs = flush?.atMs ?? (_dataReady ? _market.nowMs() : null);
+    final visit = flush == null ? _checkedVisit : null;
+    if (flush != null && _dataReady) unawaited(_requestSync());
     if (_disposed || nowMs == null || snapshot == null) {
       _publish(changed: false);
       return;
@@ -393,7 +455,13 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     if (failure != null) {
       if (!failure.retryable && !reopen) return;
       if (reopen) await _closeLedger();
-    } else if (!_isDue(snapshot, nowMs, flushCursor: flushAtMs != null)) {
+    } else if (!_isDue(snapshot, nowMs,
+        flushCursor: flush != null ||
+            visit != null && _absence == _Absence.unknown)) {
+      if (flush != null) {
+        await _markLeaving(flush.seen, snapshot, told: flush.awayTold);
+      }
+      await _caughtUp(visit);
       _publish(changed: false);
       _requestEvaluation();
       return;
@@ -401,6 +469,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     final before = _account;
     final eventsBefore = _events.length;
     await _catchUp(snapshot, nowMs);
+    if (flush != null) {
+      await _markLeaving(flush.seen, snapshot, told: flush.awayTold);
+    }
+    await _caughtUp(visit);
     _publish(changed: _changedSince(before, eventsBefore));
     _requestEvaluation();
   }
@@ -419,9 +491,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         return const OrderRejected(TradeError.storage);
       }
       final nowMs = _market.nowMs();
+      final visit = _checkedVisit;
       final before = _account;
       final eventsBefore = _events.length;
       final result = await _catchUpAndPlace(place, snapshot, nowMs);
+      await _caughtUp(visit);
       _publish(changed: _changedSince(before, eventsBefore));
       _requestEvaluation();
       return result;
@@ -510,6 +584,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _evaluationQueued = false;
       final before = _progress;
       await _evaluate();
+      await _tellAbsence();
       _publish(changed: _progressChangedSince(before));
     }));
   }
@@ -547,6 +622,96 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _evaluatedAt = key;
       _report(e, st);
     }
+  }
+
+  // ---------------------------------------------------------------- absence
+
+  /// After a catch-up at a time read in [visit]; see [_caughtUpIn].
+  Future<void> _caughtUp(int? visit) async {
+    if (visit == null || _failure != null) return;
+    _caughtUpIn = visit;
+    await _tellAbsence();
+  }
+
+  /// Makes [awaySummary] once the catch-up and the evaluation after the start
+  /// or a resume are done; before that, and afterwards, it does nothing.
+  ///
+  /// A pause that comes in the middle leaves the absence untold, and with it
+  /// the stored time of leaving.
+  Future<void> _tellAbsence() async {
+    if (_absence != _Absence.unknown ||
+        _failure != null ||
+        _caughtUpIn != _pauses) {
+      return;
+    }
+    final ledger = _ledger;
+    final account = _account;
+    final snapshot = _market.snapshot;
+    if (ledger == null || account == null || snapshot == null) {
+      // A new ledger that waits for the first published tick.
+      _absence = _Absence.told;
+      return;
+    }
+    try {
+      final stored = await ProgressStore(ledger).loadStored();
+      AwaySummary? summary;
+      if (stored.awaySinceMs case final sinceMs?) {
+        if (_evaluationKey != null) return;
+        final untilMs = account.cursorMs;
+        summary = buildAwaySummary(
+          sinceMs: sinceMs,
+          untilMs: untilMs,
+          beforeKurus: stored.awayTotalKurus,
+          afterKurus: _totalKurus(account, snapshot),
+          events: await LedgerStore(ledger)
+              .loadEvents(afterMs: sinceMs, untilMs: untilMs),
+          // The cursor can be ahead of a clock that has been corrected.
+          feed: newsFeed(snapshot, min(untilMs, _market.nowMs())),
+          companyIds: {
+            for (final p in account.positions)
+              if (p.kind == InstrumentKind.stock) p.instrumentId,
+          },
+          newLevel: stored.level > stored.levelShown ? stored.level : null,
+        );
+      }
+      if (_caughtUpIn != _pauses) return;
+      _awaySummary =
+          summary?.presentation == AwayPresentation.none ? null : summary;
+      _absence = _Absence.told;
+    } on Object catch (e, st) {
+      if (isLedgerStorageFailure(e)) return; // the next tick tries again
+      _absence = _Absence.failed;
+      _report(e, st);
+    }
+  }
+
+  /// Stores that the player left now, or at the cursor of [seen] if events were
+  /// applied after it: the player was gone by then. If the absence before was
+  /// not [told], its time of leaving stays: the next summary covers both. A
+  /// failure does the same.
+  Future<void> _markLeaving(AccountState? seen, MarketSnapshot snapshot,
+      {required bool told}) async {
+    final ledger = _ledger;
+    final unseen = seen != null &&
+        _events.isNotEmpty &&
+        _events.last.timeMs > seen.cursorMs;
+    final account = unseen ? seen : _account;
+    if (_failure != null || ledger == null || account == null) return;
+    final store = ProgressStore(ledger);
+    try {
+      if (!told && (await store.loadStored()).awaySinceMs != null) return;
+      await store.markAway(account.cursorMs, _totalKurus(account, snapshot));
+      _progress = (await store.loadStored()).withNext(_progress?.next);
+    } on Object catch (e, st) {
+      if (!isLedgerStorageFailure(e)) _report(e, st);
+    }
+  }
+
+  /// The total value at the cursor of [account]; null if a price is unknown.
+  static int? _totalKurus(AccountState account, MarketSnapshot snapshot) {
+    final (:pricesKurus, :navsE4) =
+        heldQuotes(account, MarketPlayback(snapshot), account.cursorMs);
+    return PortfolioView.build(account, pricesKurus, navsE4).totalKurus;
   }
 
   // ----------------------------------------------------------------- ledger
@@ -723,11 +888,12 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         !listEquals(check(before), check(after));
   }
 
-  /// Notifies once if the account or the progress [changed], or [status] or
-  /// [tradeBlock] did since the last time.
+  /// Notifies once if the account or the progress [changed], or [status],
+  /// [tradeBlock], [awayPending] or [awaySummary] did since the last time.
   void _publish({required bool changed}) {
     if (_disposed) return;
-    final state = (status, tradeBlock(_market.nowMs()));
+    final state =
+        (status, tradeBlock(_market.nowMs()), awayPending, _awaySummary);
     if (!changed && state == _published) return;
     _published = state;
     notifyListeners();
@@ -744,6 +910,18 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_enqueue(_closeLedger));
     super.dispose();
   }
+}
+
+/// What is known about the time before the last start or resume.
+enum _Absence {
+  /// Not yet looked at.
+  unknown,
+
+  /// [AccountController.awaySummary] says it, or there is nothing to say.
+  told,
+
+  /// An error of the app; the next resume tries again.
+  failed,
 }
 
 class _OpenTimeout implements Exception {

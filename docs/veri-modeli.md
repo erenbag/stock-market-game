@@ -339,7 +339,7 @@ v2 yalnız ekler: `level_events`, `lesson_popups` ve ilerleme tetikleyicileri. `
 - **Şartlar veritabanında değildir:** `config/levels.json`'dadır; `scripts/sync_config.py` onlardan `app/lib/config/level_rules.g.dart` dosyasını üretir. Rakam değişince kazanılmış satırlar kalır.
 - **Portföy geçmişi saklanmaz:** gün kapanışları `trades`, `cash_ledger`, günlük mum ve NAV'dan yeniden kurulur.
 - **Zaman:** `completed_ms` ve `seen_ms`, yazıldığı andaki `market_cursor.applied_ms`'tir; cihaz saatinden etkilenmez.
-- **`settings` anahtarları** (cihazda kalır, eşitlenmez): `news_seen_ms` (Haber sekmesinde görülen en yeni haberin zamanı), `news_seen_ms:<şirket>` (aynısı hisse penceresi için), `level_shown` (penceresi gösterilen en yüksek seviye). Haber işareti yoksa defterin açılışından 24 saat öncesine kadarki haberler görülmüş sayılır. Sunucuya ulaşılmadan haber işareti yazılmaz.
+- **`settings` anahtarları** (cihazda kalır, eşitlenmez): `news_seen_ms` (Haber sekmesinde görülen en yeni haberin zamanı), `news_seen_ms:<şirket>` (aynısı hisse penceresi için), `level_shown` (penceresi gösterilen en yüksek seviye), `away_since_ms` ve `away_total_kurus` (oyuncunun ayrıldığı andaki imleç ve toplam değer; tek işlemde yazılır, bir fiyat bilinmiyorsa toplam yazılmaz). Görülmemiş "sen yokken" özeti varken ya da sunucuya ulaşılmamışken ayrılma anı değişmez; özet görülünce onun bittiği ana ilerler. Haber işareti yoksa defterin açılışından 24 saat öncesine kadarki haberler görülmüş sayılır. Sunucuya ulaşılmadan haber işareti yazılmaz.
 
 ## 5. Değişmezler ve denetim sorguları
 
