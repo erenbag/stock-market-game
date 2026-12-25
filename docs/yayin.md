@@ -123,7 +123,7 @@ Her sürümde aynıdır.
 
    Sonra `https://erenbag.github.io/stock-market-game/gizlilik.html` adresini tarayıcıda aç. Sayfa her yayında yeniden kopyalanır; kopya başarısız olursa kimseye haber gitmeden kaybolur.
 
-   İki çıkış da `0` ise ve sayfa açılıyorsa yükle. Değilse **yükleme**; yazılan nedeni ajana ver. Ayrıntı: [guvenlik.md](guvenlik.md#yükleme-anahtarı).
+   İki çıkış da `0` ise ve sayfa açılıyorsa yükle. Değilse **yükleme**; yazılan nedeni ajana ver. Tek istisna: yalnız senin olduğun iç testte gizlilik denetimi `1` verebilir ve sayfa henüz olmayabilir. Ayrıntı: [guvenlik.md](guvenlik.md#yükleme-anahtarı).
 5. **Sen:** Play Console'da ilgili testi ya da **Production**'ı aç, **Create new release** de ve `.aab` dosyasını yükle. İlk yüklemede Google'ın ürettiği imza anahtarını (varsayılan) kabul et.
 6. **Sen:** ilk yüklemeden sonra Play app signing sayfasını aç: **Protected with Play > Play Store distribution > Go to Play app signing > Play Store protection > Manage Play app signing**. **Upload key certificate** altındaki SHA-256'yı 4. adımda yazılanla karşılaştır. Aynı olmalıdır.
 7. **Ajan** sürüm notunu `CHANGELOG.md`'den yazar (Türkçe, en çok 500 karakter). **Sen** yapıştırır ve gönderirsin.
