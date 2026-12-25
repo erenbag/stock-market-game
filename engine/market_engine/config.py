@@ -22,7 +22,8 @@ class GameConfig:
     market_day_start_utc_hour: int  # 0-23; 21 == 00:00 Istanbul (UTC+3, no DST)
     data_base_url: str
     data_public_key: str  # base64 of the 32-byte Ed25519 public key
-    privacy_contact: str  # not used by the engine, like the next one; "" until chosen
+    privacy_controller: str  # the three privacy keys: not used by the engine, "" until chosen
+    privacy_contact: str
     privacy_date: str
 
 

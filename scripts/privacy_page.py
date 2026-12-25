@@ -29,7 +29,8 @@ def read_page(page: Path) -> bytes:
         raise ValueError("the page is cut off: </html> is missing")
     if PLACEHOLDER in text:
         raise Unfinished(
-            "a placeholder is left; set privacy_contact and privacy_date in config/game.json"
+            "a placeholder is left; set privacy_controller, privacy_contact and "
+            "privacy_date in config/game.json"
         )
     return data
 

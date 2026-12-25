@@ -1540,7 +1540,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get privacyTesters =>
-      'Kapalı teste katılırsan e-posta adresin Google Play\'deki testçi listesinde durur. Yalnız test için kullanılır ve test bitince silinir.';
+      'Kapalı teste katılırsan e-posta adresin Google Play\'deki testçi listesinde durur. Yalnız test için kullanılır. Test ve mağaza onayı bitince silinir.';
 
   @override
   String get privacyAgeTitle => 'Yaş';
@@ -1560,8 +1560,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get privacyWhoTitle => 'Kim?';
 
   @override
-  String get privacyWho =>
-      'Veri sorumlusu oyunun geliştiricisidir. Adı Google Play\'de, oyunun sayfasında yazar. Adresi aşağıda, İletişim bölümündedir.';
+  String get privacyWho => 'Veri sorumlusu oyunun geliştiricisidir:';
+
+  @override
+  String get privacyWhoAddress => 'Adresi aşağıda, İletişim bölümündedir.';
 
   @override
   String get privacyPurposeTitle => 'Amaç';

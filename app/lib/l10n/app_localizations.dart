@@ -2412,7 +2412,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyTesters.
   ///
   /// In tr, this message translates to:
-  /// **'Kapalı teste katılırsan e-posta adresin Google Play\'deki testçi listesinde durur. Yalnız test için kullanılır ve test bitince silinir.'**
+  /// **'Kapalı teste katılırsan e-posta adresin Google Play\'deki testçi listesinde durur. Yalnız test için kullanılır. Test ve mağaza onayı bitince silinir.'**
   String get privacyTesters;
 
   /// No description provided for @privacyAgeTitle.
@@ -2448,8 +2448,14 @@ abstract class AppLocalizations {
   /// No description provided for @privacyWho.
   ///
   /// In tr, this message translates to:
-  /// **'Veri sorumlusu oyunun geliştiricisidir. Adı Google Play\'de, oyunun sayfasında yazar. Adresi aşağıda, İletişim bölümündedir.'**
+  /// **'Veri sorumlusu oyunun geliştiricisidir:'**
   String get privacyWho;
+
+  /// No description provided for @privacyWhoAddress.
+  ///
+  /// In tr, this message translates to:
+  /// **'Adresi aşağıda, İletişim bölümündedir.'**
+  String get privacyWhoAddress;
 
   /// No description provided for @privacyPurposeTitle.
   ///

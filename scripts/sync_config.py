@@ -36,6 +36,7 @@ CONFIG_KEYS = (
     "market_day_start_utc_hour",
     "data_base_url",
     "data_public_key",
+    "privacy_controller",
     "privacy_contact",
     "privacy_date",
 )
@@ -130,6 +131,17 @@ CONDITION_TYPES: dict[str, tuple[str, dict[str, tuple[str, Callable[[object, str
     ),
     "lessons_done": ("LessonsDone", {}),
 }
+
+
+def _privacy_controller(config: dict) -> str:
+    """The name of the data controller, or "" while it is not given."""
+    value = config["privacy_controller"]
+    if value != "" and not (
+        isinstance(value, str) and value.strip() == value and value.isprintable()
+        and "[" not in value
+    ):
+        raise ValueError("config key privacy_controller must be a name on one line or empty")
+    return value
 
 
 def _privacy_contact(config: dict) -> str:
@@ -267,6 +279,8 @@ def _render_dart(config: dict) -> str:
         f"  static const int marketDayStartUtcHour = {int(config['market_day_start_utc_hour'])};\n"
         f"  static const String dataBaseUrl = {_dart_str(config['data_base_url'])};\n"
         f"  static const String dataPublicKey = {_dart_str(config['data_public_key'])};\n"
+        "  /// Name of the data controller in the privacy text; empty until it is given.\n"
+        f"  static const String privacyController = {_dart_str(_privacy_controller(config))};\n"
         "  /// E-mail address for questions about privacy; empty until it is chosen.\n"
         f"  static const String privacyContact = {_dart_str(_privacy_contact(config))};\n"
         "  /// First day of the privacy text, `2027-01-04`; empty until it is published.\n"
@@ -303,6 +317,7 @@ def _render_page(config: dict, page_path: Path) -> str:
     day = _privacy_date(config)
     values = {
         "game_name": config["game_name"],
+        "privacy_controller": _privacy_controller(config) or PLACEHOLDER,
         "privacy_contact": _privacy_contact(config) or PLACEHOLDER,
         "privacy_date": f"{day.day} {MONTHS[day.month - 1]} {day.year}" if day else PLACEHOLDER,
     }

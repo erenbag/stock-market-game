@@ -1572,7 +1572,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyTesters =>
-      'If you join the closed test, your e-mail address is in the list of testers on Google Play. It is used only for the test and deleted when the test ends.';
+      'If you join the closed test, your e-mail address is in the list of testers on Google Play. It is used only for the test. It is deleted when the test and the store approval are over.';
 
   @override
   String get privacyAgeTitle => 'Age';
@@ -1592,8 +1592,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyWhoTitle => 'Who?';
 
   @override
-  String get privacyWho =>
-      'The data controller is the developer of the game. The name is on the page of the game on Google Play. The address is below, under Contact.';
+  String get privacyWho => 'The data controller is the developer of the game:';
+
+  @override
+  String get privacyWhoAddress => 'The address is below, under Contact.';
 
   @override
   String get privacyPurposeTitle => 'Purpose';

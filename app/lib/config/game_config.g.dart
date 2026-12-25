@@ -17,6 +17,8 @@ abstract final class GameConfig {
   static const int marketDayStartUtcHour = 21;
   static const String dataBaseUrl = 'https://erenbag.github.io/stock-market-game/';
   static const String dataPublicKey = '30s5ECR1UcLQGWWA6nQi2RM1sMSDe0h9DnD7hgEorVc=';
+  /// Name of the data controller in the privacy text; empty until it is given.
+  static const String privacyController = '';
   /// E-mail address for questions about privacy; empty until it is chosen.
   static const String privacyContact = '';
   /// First day of the privacy text, `2027-01-04`; empty until it is published.

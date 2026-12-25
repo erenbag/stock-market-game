@@ -98,7 +98,8 @@ def test_headings_in_order(outline):
         ("Piyasa dosyaları", "GitHub Pages"),
         ("Piyasa dosyaları", "IP adresini görür"),
         ("Çökme bilgisi", "Google Play"),
-        ("Testçiler", "Yalnız test için kullanılır ve test bitince silinir"),
+        ("Testçiler", "Yalnız test için kullanılır. Test ve mağaza onayı bitince silinir."),
+        ("Kim?", "Veri sorumlusu oyunun geliştiricisidir:"),
         ("Yaş", "13 yaş ve üstü"),
         ("Haklar", "30 gün"),
         ("Bu metin webde", "https://erenbag.github.io/stock-market-game/gizlilik.html"),
@@ -106,6 +107,17 @@ def test_headings_in_order(outline):
 )
 def test_what_a_section_says(outline, heading, phrase):
     assert phrase in outline.sections[heading]
+
+
+def test_places_for_the_values_from_the_config(html):
+    assert re.findall(r'data-config="([^"]+)"', html) == [
+        "game_name", "privacy_controller", "privacy_contact", "privacy_date",
+    ]
+
+
+def test_the_page_does_not_send_the_reader_to_google_play_for_the_name(outline):
+    # the page is public before the store listing is
+    assert "Google Play" not in outline.sections["Kim?"]
 
 
 def test_no_section_is_empty(outline):

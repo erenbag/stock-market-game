@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,23 +53,30 @@ void main() {
       for (final text in _pageTexts())
         text.replaceAll('[[', '').replaceAll(']]', ''),
     ];
-    expect(page, hasLength(38));
+    expect(page, hasLength(40));
     expect(page.first, '# Kısaca');
     expect(_screenTexts(tester), page);
   });
 
-  testWidgets('contact and date, once they are chosen', (tester) async {
-    await _pump(tester,
-        const PrivacyScreen(contact: 'oyun@example.com', date: '2027-01-04'));
+  testWidgets('name, contact and date, once they are chosen', (tester) async {
+    await _pump(
+        tester,
+        const PrivacyScreen(
+            controller: 'Örnek Kişi',
+            contact: 'oyun@example.com',
+            date: '2027-01-04'));
     final texts = _screenTexts(tester);
+    expect(texts[texts.indexOf('# Kim?') + 2], 'Örnek Kişi');
     expect(texts[texts.indexOf('# İletişim') + 1], 'oyun@example.com');
     expect(texts[texts.indexOf('# Tarih') + 1], '4 Ocak 2027');
     expect(find.text('Yayından önce doldurulacak'), findsNothing);
   });
 
-  testWidgets('contact and date, not chosen yet', (tester) async {
-    await _pump(tester, const PrivacyScreen(contact: '', date: ''));
+  testWidgets('name, contact and date, not chosen yet', (tester) async {
+    await _pump(
+        tester, const PrivacyScreen(controller: '', contact: '', date: ''));
     final texts = _screenTexts(tester);
+    expect(texts[texts.indexOf('# Kim?') + 2], 'Yayından önce doldurulacak');
     expect(texts[texts.indexOf('# İletişim') + 1], 'Yayından önce doldurulacak');
     expect(texts[texts.indexOf('# Tarih') + 1], 'Yayından önce doldurulacak');
   });
@@ -80,28 +88,51 @@ void main() {
     expect(texts.first, '# In short');
     expect(texts.last, 'January 4, 2027');
     expect(texts, contains('To be filled in before the release'));
+    expect(
+        texts[texts.indexOf('# Testers') + 1],
+        endsWith('It is used only for the test. '
+            'It is deleted when the test and the store approval are over.'));
   });
 
-  testWidgets('the address can be copied', (tester) async {
-    final copied = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied.add((call.arguments as Map)['text'] as String);
-      }
-      return null;
+  for (final width in [800.0, 320.0]) {
+    testWidgets('the whole address can be copied, $width dp wide',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 640);
+      addTearDown(tester.view.reset);
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await _pump(tester, const PrivacyScreen());
+      await tester.ensureVisible(find.text(_address));
+      await tester.pumpAndSettle();
+      // Hold the first letter, then move the finger to the last one.
+      final letters = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.text(_address), matching: find.byType(RichText)));
+      Offset letter(int index) => letters.localToGlobal(letters
+          .getBoxesForSelection(
+              TextSelection(baseOffset: index, extentOffset: index + 1))
+          .single
+          .toRect()
+          .center);
+      final finger = await tester.startGesture(letter(0));
+      await tester.pump(const Duration(seconds: 1));
+      await finger.moveTo(letter(_address.length - 1));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kopyala'));
+      await tester.pumpAndSettle();
+      expect(copied, [_address]);
     });
-    await _pump(tester, const PrivacyScreen());
-    await tester.ensureVisible(find.text(_address));
-    await tester.pumpAndSettle();
-    await tester.longPress(find.text(_address));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kopyala'));
-    await tester.pumpAndSettle();
-    expect(copied, hasLength(1));
-    expect(_address, contains(copied.single));
-    expect(copied.single, isNotEmpty);
-  });
+  }
 
   for (final scale in [1.0, 2.0]) {
     tradingTest('opens from the profile, text at $scale',

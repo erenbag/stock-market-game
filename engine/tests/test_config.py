@@ -22,6 +22,7 @@ VALID = {
     "market_day_start_utc_hour": 21,
     "data_base_url": "https://erenbag.github.io/stock-market-game/",
     "data_public_key": PLACEHOLDER_KEY,
+    "privacy_controller": "",
     "privacy_contact": "",
     "privacy_date": "",
 }
@@ -187,5 +188,6 @@ def test_load_config_accepts_concentration_warn_share_bounds(tmp_path, ok):
 
 def test_privacy_lines_are_not_checked_by_the_engine(tmp_path):
     # sync_config checks them; a mistake there must not stop the market
-    cfg = load_config(_write(tmp_path, {**VALID, "privacy_contact": "x", "privacy_date": "y"}))
-    assert (cfg.privacy_contact, cfg.privacy_date) == ("x", "y")
+    values = {"privacy_controller": " ", "privacy_contact": "x", "privacy_date": "y"}
+    cfg = load_config(_write(tmp_path, {**VALID, **values}))
+    assert (cfg.privacy_controller, cfg.privacy_contact, cfg.privacy_date) == (" ", "x", "y")

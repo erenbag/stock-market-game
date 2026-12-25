@@ -37,6 +37,7 @@ LEVELS_JSON = """{"levels": [
 
 
 WEB = """<p>Oyun: <span data-config="game_name">Old Name</span></p>
+<p><span data-config="privacy_controller">old</span></p>
 <p><span data-config="privacy_contact">old@example.com</span></p>
 <p><span data-config="privacy_date">old</span></p>
 <p>Oyun kaydın</p>
@@ -182,14 +183,16 @@ def _edit(root, fn):
 
 def test_privacy_lines_are_marked_until_they_are_chosen(tmp_path):
     root = make_root(tmp_path)
-    _edit(root, lambda c: c.update(privacy_contact="", privacy_date=""))
+    _edit(root, lambda c: c.update(privacy_controller="", privacy_contact="", privacy_date=""))
     assert sync_config.main([], root) == 0
     assert read(root, PAGE_REL) == """<p>Oyun: <span data-config="game_name">borsa-oyunu</span></p>
+<p><span data-config="privacy_controller">[[Yayından önce doldurulacak]]</span></p>
 <p><span data-config="privacy_contact">[[Yayından önce doldurulacak]]</span></p>
 <p><span data-config="privacy_date">[[Yayından önce doldurulacak]]</span></p>
 <p>Oyun kaydın</p>
 """
     dart = read(root, DART)
+    assert "static const String privacyController = '';" in dart
     assert "static const String privacyContact = '';" in dart
     assert "static const String privacyDate = '';" in dart
 
@@ -197,14 +200,17 @@ def test_privacy_lines_are_marked_until_they_are_chosen(tmp_path):
 def test_privacy_lines_reach_the_page_and_the_app(tmp_path):
     root = make_root(tmp_path, "A & B")
     _edit(root, lambda c: c.update(
+        privacy_controller="Örnek Kişi & Ortağı",
         privacy_contact="oyun@example.com", privacy_date="2027-01-04"))
     assert sync_config.main([], root) == 0
     assert read(root, PAGE_REL) == """<p>Oyun: <span data-config="game_name">A &amp; B</span></p>
+<p><span data-config="privacy_controller">Örnek Kişi &amp; Ortağı</span></p>
 <p><span data-config="privacy_contact">oyun@example.com</span></p>
 <p><span data-config="privacy_date">4 Ocak 2027</span></p>
 <p>Oyun kaydın</p>
 """
     dart = read(root, DART)
+    assert "static const String privacyController = 'Örnek Kişi & Ortağı';" in dart
     assert "static const String privacyContact = 'oyun@example.com';" in dart
     assert "static const String privacyDate = '2027-01-04';" in dart
 
@@ -212,6 +218,11 @@ def test_privacy_lines_reach_the_page_and_the_app(tmp_path):
 @pytest.mark.parametrize(
     ("key", "value"),
     [
+        ("privacy_controller", " "),
+        ("privacy_controller", "Örnek Kişi "),
+        ("privacy_controller", "Örnek\nKişi"),
+        ("privacy_controller", "[[ad]]"),
+        ("privacy_controller", None),
         ("privacy_contact", "oyun"),
         ("privacy_contact", "oyun@example"),
         ("privacy_contact", "a b@example.com"),

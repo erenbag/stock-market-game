@@ -10,12 +10,15 @@ import '../theme.dart';
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({
     super.key,
+    this.controller = GameConfig.privacyController,
     this.contact = GameConfig.privacyContact,
     this.date = GameConfig.privacyDate,
   });
 
-  /// Empty until it is chosen, like [date]: the screen then says that the line
-  /// is still to be filled in. `scripts/privacy_page.py --release` finds that.
+  /// Name of the data controller. Empty until it is given, like [contact] and
+  /// [date]: the screen then says that the line is still to be filled in.
+  /// `scripts/privacy_page.py --release` finds that.
+  final String controller;
   final String contact;
 
   /// `2027-01-04`.
@@ -47,7 +50,11 @@ class PrivacyScreen extends StatelessWidget {
                 _Section(l10n.privacyTestersTitle, [l10n.privacyTesters]),
                 _Section(l10n.privacyAgeTitle, [l10n.privacyAge]),
                 _Section(l10n.privacyNoticeTitle, [l10n.privacyNotice]),
-                _Section(l10n.privacyWhoTitle, [l10n.privacyWho]),
+                _Section(l10n.privacyWhoTitle, [
+                  l10n.privacyWho,
+                  controller.isEmpty ? l10n.privacyPending : controller,
+                  l10n.privacyWhoAddress,
+                ]),
                 _Section(l10n.privacyPurposeTitle,
                     [l10n.privacyPurpose, l10n.privacyPurposeMessages]),
                 _Section(l10n.privacyTransferTitle,

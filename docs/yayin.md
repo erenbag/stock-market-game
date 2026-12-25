@@ -29,11 +29,13 @@ Play kuralları 2026-12-25'te bakıldı ([Kaynaklar](#kaynaklar)). Bu tarihten �
 - [ ] [Play Console](https://play.google.com/console/signup)'da **kişisel** hesap aç. 25 doları öde (bir kez; ön ödemeli kart geçmez), kimliğini ve Android telefonunu doğrula.
 - [ ] Bil: yasal adın, ülken ve bu e-posta adresi mağazada herkese görünür.
 - [ ] Hesapta iki adımlı doğrulamayı aç.
-- [ ] Gizlilik metnini oku (`web/gizlilik.html`), onayla ve bir uzmana sor. Bu metin hukuki görüş değildir. Sonra ajana e-posta adresini ve metnin geçerlilik tarihini söyle; adres web sayfasında ve uygulamada herkese görünür.
-
-**Ajan:** ikisini `config/game.json` > `privacy_contact` ve `privacy_date` (`2027-01-04` biçimi) alanlarına yazar, `scripts/sync_config.py` çalıştırır, PR açar. Alanlar boşken web sayfası yayımlanmaz, uygulamada o satırlarda "Yayından önce doldurulacak" yazar. PR birleştikten sonraki ilk `Publish` çalışması sayfayı yayımlar; ajan adresin açıldığını denetler.
+- [ ] Gizlilik metnini oku (`web/gizlilik.html`), onayla ve bir uzmana sor. Bu metin hukuki görüş değildir.
+- [ ] Ajana üç şey söyle: veri sorumlusu olarak yazılacak **ad**, e-posta adresi, metnin geçerlilik tarihi. Bil: ad ve adres **herkese görünür olur**: GitHub'daki depoda (geçmişi silinmez), web sayfasında ve uygulamada.
+- [ ] Metin senin adına iki söz verir, ikisini de elle sen tutarsın: gelen isteğe **30 gün** içinde yanıt ver; konu kapanınca iletiyi posta kutusundan ve çöp kutusundan sil. Posta kutusuna haftada bir bak.
 - [ ] **Create app** ile uygulamayı oluştur: dil Türkçe, **Game**, **Free**, iletişim e-postası (yukarıdaki adres), paket adı `io.github.erenbag.stockgame`. Paket adı sonradan değişmez. Ücretsiz çıkan uygulama sonradan ücretli yapılamaz.
 - [ ] Aynı ekrandaki üç beyanı oku ve kabul et: Play geliştirici politikaları, ABD ihracat yasaları, Play App Signing şartları. Ajan senin yerine kabul etmez.
+
+**Ajan:** üçünü `config/game.json` > `privacy_controller`, `privacy_contact` ve `privacy_date` (`2027-01-04` biçimi) alanlarına yazar, `scripts/sync_config.py` çalıştırır, PR açar. Biri bile boşken web sayfası yayımlanmaz, uygulamada o satırda "Yayından önce doldurulacak" yazar. PR birleştikten sonraki ilk `Publish` çalışması sayfayı yayımlar; ajan sayfanın açıldığını denetler.
 
 ## 3. Yükleme anahtarı
 
@@ -119,7 +121,9 @@ Her sürümde aynıdır.
    $LASTEXITCODE
    ```
 
-   İkisi de `0` ise yükle. Biri `1` ya da `2` ise **yükleme**; yazılan nedeni ajana ver. Ayrıntı: [guvenlik.md](guvenlik.md#yükleme-anahtarı).
+   Sonra `https://erenbag.github.io/stock-market-game/gizlilik.html` adresini tarayıcıda aç. Sayfa her yayında yeniden kopyalanır; kopya başarısız olursa kimseye haber gitmeden kaybolur.
+
+   İki çıkış da `0` ise ve sayfa açılıyorsa yükle. Değilse **yükleme**; yazılan nedeni ajana ver. Ayrıntı: [guvenlik.md](guvenlik.md#yükleme-anahtarı).
 5. **Sen:** Play Console'da ilgili testi ya da **Production**'ı aç, **Create new release** de ve `.aab` dosyasını yükle. İlk yüklemede Google'ın ürettiği imza anahtarını (varsayılan) kabul et.
 6. **Sen:** ilk yüklemeden sonra Play app signing sayfasını aç: **Protected with Play > Play Store distribution > Go to Play app signing > Play Store protection > Manage Play app signing**. **Upload key certificate** altındaki SHA-256'yı 4. adımda yazılanla karşılaştır. Aynı olmalıdır.
 7. **Ajan** sürüm notunu `CHANGELOG.md`'den yazar (Türkçe, en çok 500 karakter). **Sen** yapıştırır ve gönderirsin.
