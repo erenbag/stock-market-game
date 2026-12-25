@@ -8,6 +8,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 
 ### Added
 - `scripts/check_release.py` inspects a release bundle before an upload: signature, permissions, debuggable, API levels, version, 16 KB page alignment, traces of secrets, legacy Supabase keys included (#71).
+- `docs/yayin.md`: store texts, answers to the Play forms, upload key, internal and closed test, staged rollout and stopping a bad release; a test checks the texts (#56).
 
 ### Changed
 - App: release builds are signed with an upload key kept outside the repository (`STOCKGAME_KEY_PROPERTIES`) and stop without it; `-PdebugSigning=true` signs a build for measurements with the debug key (#71).
