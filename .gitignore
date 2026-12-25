@@ -60,3 +60,7 @@ desktop.ini
 
 .claude/worktrees/
 .superpowers/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/

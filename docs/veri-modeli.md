@@ -1,6 +1,6 @@
 # Veri modeli (cihaz SQLite + Supabase)
 
-> **Durum: Cihaz veritabanı kesinleşti (2026-12-23, Faz 5 planı onayı).** Kodda şema v2 vardır (Faz 6; §3, §4, §5, §8). Yalnız §10 (Supabase, Faz 7 Bölüm C, ilk yayından sonra) taslaktır; oradaki birleştirme ve geri yükleme kuralları da taslağa dahildir. Değişiklik önce burada yapılır.
+> **Durum: Cihaz veritabanı kesinleşti (2026-12-23, Faz 5 planı onayı).** Kodda şema v2 vardır (Faz 6; §3, §4, §5, §8). §10'un (Supabase, Faz 7 Bölüm C, ilk yayından sonra) SQL'i yerelde denenmiştir; oradaki kopya, birleştirme ve geri yükleme kuralları hâlâ taslaktır. Değişiklik önce burada yapılır.
 
 Bu doküman "oyuncunun parası, işlemleri ve ilerlemesi nerede, hangi kısıtla ve hangi işlem sınırıyla saklanır" sorusuna cevap verir. Gerekçeler: para ve yuvarlama kuralı [ADR-0005](adr/0005-integer-kurus-micro-units.md), yerel veritabanı [ADR-0007](adr/0007-on-device-sqlite-drift.md), bulut [ADR-0008](adr/0008-supabase-instead-of-firebase.md) ve [ADR-0013](adr/0013-guest-without-server-identity.md), fon emri fiyatı [ADR-0011](adr/0011-forward-priced-fund-orders.md). Gereksinimler: `docs/gereksinimler.md` (FR-04…FR-08, FR-13, FR-14, FR-17, NFR-07, NFR-13).
 
@@ -620,22 +620,23 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-35 | `progress_test` | Seviye, şartın sağlandığı kapanışın zamanıyla bir kez yazılır; uzun yokluk, eski dosya, ileri alınmış saat ve düşen portföy sonucu bozmaz; olay ile seviye arasında hata → ikisi de yok |
 | T-36 | `level_lock_test` | 1. seviyede zarar kes ve sektör fonu alımı → `levelLocked`, satır yok; v1'den gelen emir tetiklenir ve iptal edilir, sektör fonu satılır |
 
-## 10. Supabase (Faz 7 Bölüm C, taslak)
+## 10. Supabase (Faz 7 Bölüm C)
 
 İlk mağaza sürümünde bu bölümün hiçbir parçası yoktur; hesap sonraki sürümle gelir. Misafirin sunucuda kimliği yoktur ([ADR-0013](adr/0013-guest-without-server-identity.md)). Tek tablo vardır: kullanıcı başına defterin tek kopyası. İstemci yayımlanabilir anahtarla (`sb_publishable_…`) doğrudan yazar, bu yüzden RLS açıktır. Takma ad ve profil tablosu yoktur; hiçbir ekran kullanmaz.
 
 ```sql
 create table public.progress_copies (
-  user_id       uuid primary key references auth.users(id) on delete cascade,
-  version       bigint  not null check (version >= 1),        -- optimistic concurrency
-  ledger_schema integer not null check (ledger_schema >= 1),
-  market_marker text,                                         -- settings.market_marker of the ledger
-  ledger_gz     bytea   not null check (octet_length(ledger_gz) <= 2097152), -- gzip(SQLite file)
-  updated_at    timestamptz not null default now()
+  user_id       uuid primary key references auth.users (id) on delete cascade,
+  version       bigint not null check (version >= 1),        -- number of uploads
+  ledger_schema integer not null check (ledger_schema >= 1), -- user_version of the SQLite file
+  market_marker text check (octet_length(market_marker) <= 1024), -- settings.market_marker
+  ledger_gz     bytea not null check (octet_length(ledger_gz) <= 2097152), -- gzip(SQLite file)
+  updated_at    timestamptz not null default now(),
+  constraint ledger_gz_is_gzip check (substr(ledger_gz, 1, 2) = '\x1f8b')
 );
 
 alter table public.progress_copies enable row level security;
-revoke all on public.progress_copies from authenticated, anon, public;
+revoke all on public.progress_copies from public, anon, authenticated, service_role;
 grant select, insert, update on public.progress_copies to authenticated;
 
 create policy copies_select_own on public.progress_copies
@@ -650,12 +651,16 @@ create policy copies_update_own on public.progress_copies
 create function public.check_progress_copy() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if tg_op = 'UPDATE' and new.version <> old.version + 1 then
+  if tg_op = 'INSERT' and new.version is distinct from 1 then
+    raise exception 'the first version must be 1 but is %', new.version;
+  elsif tg_op = 'UPDATE' and new.version is distinct from old.version + 1 then
     raise exception 'version must be % but is %', old.version + 1, new.version;
   end if;
-  new.updated_at := now();                                    -- server time, never the client's
+  new.updated_at := now(); -- the server's time, whatever the client sent
   return new;
 end $$;
+revoke all on function public.check_progress_copy()
+  from public, anon, authenticated, service_role;
 create trigger check_progress_copy before insert or update on public.progress_copies
   for each row execute function public.check_progress_copy();
 
@@ -663,15 +668,30 @@ create function public.delete_my_account() returns void
 language sql security definer set search_path = '' as $$
   delete from auth.users where id = (select auth.uid());
 $$;
-revoke all on function public.delete_my_account() from authenticated, anon, public;
+revoke all on function public.delete_my_account()
+  from public, anon, authenticated, service_role;
 grant execute on function public.delete_my_account() to authenticated;
 ```
 
-Kesin metin göç dosyası olacaktır (`supabase/migrations/`); fark olursa bu bölüm güncellenir.
+Bu metin `supabase/migrations/20270104000000_progress.sql` ile aynıdır ve yerelde denenmiştir (`supabase/tests/rls_test.sql`; CI'da `supabase` işi). Canlı bir projeye henüz uygulanmadı. İlk taslaktan farkları:
+
+- **`service_role` da yetkisizdir.** Supabase yeni tabloda üç API rolüne de her hakkı verir (`TRUNCATE` dahil; satır düzeyi güvenlik onu durdurmaz). Gizli anahtar sızsa bile defterler onunla okunamaz. Kullanıcı silmek için bu hak gerekmez.
+- **İlk sürüm 1 olmak zorundadır.** Böylece `upsert`, sürümünü bilmediği bir kopyanın yerine geçemez; yükleme ya 1 ile `insert` ya da aşağıdaki `update`'tir.
+- **`market_marker` en çok 1024 bayttır** (iz yaklaşık 200 bayt). Sınırsız metin sütunu 2 MiB sınırının etrafından dolaşma yolu olurdu.
+- **`ledger_gz` gzip baytlarıyla (`1f 8b`) başlamalıdır.** Yanlış kodlanmış kopya yüklenirken yakalanır, geri yüklenirken değil.
+- **Silinmiş hesabın eski oturumu yazamaz:** belirteç bir süre daha geçerlidir ama `auth.users` satırı olmadığından ekleme `23503` verir.
 
 **Kopya:** `VACUUM INTO` ile alınan defter dosyası, gzip'li. Kopyadan `settings` satırları silinir ve `install_id` sıfırlardan oluşan bir değer olur; ikisi de cihazdan çıkmaz. Silinen baytlar boş sayfalarda kalmasın diye kopya ikinci bir `VACUUM INTO` ile yeniden yazılır, sonra gzip'lenir. İndirilen fiyat dosyaları, cihaz bilgisi, konum ve iletişim bilgisi de çıkmaz (NFR-07). Kopyanın boyutu 5.000 işlemlik defterle ölçülür ve buraya yazılır; sınır 2 MiB'dir.
 
-**Yükleme:** `update … set ledger_gz = ?, version = version + 1 where user_id = auth.uid() and version = ?`; 0 satır → araya başka telefon girmiştir. Yalnız oyuncunun işi (emir, ders) "değişti" sayılır; yakalama iki telefonda aynı sonucu verir, sayılmaz.
+**Yükleme:** ilk kopya `insert` ile, sürüm 1 olarak yazılır; `23505` gelirse başka telefon önce davranmıştır. Sonrakiler (N: telefonun bildiği sürüm):
+
+```
+PATCH /rest/v1/progress_copies?version=eq.N&select=version
+Prefer: return=representation
+{"version": N+1, "ledger_schema": …, "market_marker": …, "ledger_gz": "\\x1f8b…"}
+```
+
+REST üzerinden `version = version + 1` yazılamaz, yeni sürümü istemci gönderir. Kullanıcı süzgeci gerekmez, RLS yalnız kendi satırını gösterir. `select=version` yüklenen defterin geri inmesini önler. `ledger_gz` onaltılık metindir (`\x` ile başlar; istek dosyanın yaklaşık iki katıdır). Base64 ya da sayı dizisi gönderilirse sunucu `ledger_gz_is_gzip` ile reddeder. Yanıt `[]` ise araya başka telefon girmiştir. Yalnız oyuncunun işi (emir, ders) "değişti" sayılır; yakalama iki telefonda aynı sonucu verir, sayılmaz.
 
 | Durum | Yapılan |
 | --- | --- |
@@ -686,7 +706,7 @@ Kesin metin göç dosyası olacaktır (`supabase/migrations/`); fark olursa bu b
 
 **İki kopya çakışınca (öneri, Karar 6):** para, hisse ve emirler bütünüyle tek kopyadan gelir, iki defterin parası hiçbir zaman toplanmaz. Unvan, ders ve pop-up kayıtlarında birleşim alınır: eski kopyayı seçmek kazanılmış unvanı geri alamaz. Öbür kopyadan gelen `attained_ms`, `completed_ms` ve `seen_ms` seçilen kopyanın `applied_ms`'iyle sınırlanır (`min`), sonra `attained_ms` seviye sırasıyla azalmaz yapılır (bir öncekinden küçükse onun değeri yazılır). Yoksa A-14 kopyayı reddeder.
 
-RLS testleri yerel Supabase CLI iledir: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez ve silme işlevini çağıramaz. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
+RLS testleri yerel Supabase CLI iledir (`npx supabase@3.8.0 test db`): A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez ve silme işlevini çağıramaz. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
 
 ## Karara bağlanan noktalar (2026-12-23)
 
