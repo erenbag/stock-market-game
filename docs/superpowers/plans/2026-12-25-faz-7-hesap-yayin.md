@@ -72,7 +72,7 @@ KVKK ve 5651 satırları hukuki görüş değildir. C canlıya çıkmadan önce 
 ## Review Focus
 
 1. **Oyuncu haftalarca yoktur, hissesi satılmıştır.** Özet doğru tutarı bir kez söyler; uygulama özet görülmeden kapanırsa yeniden söyler. → Görev 3, 4.
-2. **Açılışta her şey üst üste gelir:** özet, yeni seviye, ders pop-up'ı, tur. Sıra bellidir, pencere pencerenin üstüne çıkmaz. → Görev 4, 5.
+2. **Açılışta her şey üst üste gelir:** tur, misafir uyarısı, özet, yeni seviye, ders pop-up'ı. Sıra bellidir, pencere pencerenin üstüne çıkmaz. → Görev 4, 5.
 3. **Defter bozuktur ya da piyasa sıfırlanmıştır.** Eski dosya kaybolmaz, yarım taşıma yeni defteri bozmaz. → Görev 1, 2.
 4. **İki telefonda oynanmıştır.** Para çoğalmaz, unvan geri gitmez, seçilmeyen kopya saklanır. → Görev 10, 17.
 5. **Yayımlanan paket yanlış imzalı ya da gizli bilgili olabilir.** Yüklemeden önce betik denetler. → Görev 6.
@@ -114,11 +114,11 @@ KVKK ve 5651 satırları hukuki görüş değildir. C canlıya çıkmadan önce 
 | 7 günden çok | Aynı; süre günle yazılır, "7 günden eski haberlerin çoğu listede yok" eklenir | Aynı |
 
 - **Para olayı:** zarar kes satışı, kapanan zarar kes, gerçekleşen ya da gerçekleşmeyen fon emri, 0'dan büyük temettü. En yeni 5 satır; fazlası "ve {n} hareket daha" olur ve Portföy'e götürür.
-- **Satırlar:** "Zarar kes çalıştı: 10 adet C1, 39,50 TL'den satıldı. Hesabına 394,60 TL geçti." · "C1 10 adet için 8,50 TL temettü ödedi." · "Fon emrin gerçekleşti: 97,560975 pay DNGE." · "Fon emrin gerçekleşmedi, ayrılan para serbest." · "Zarar kes emrin kapandı: elinde bu hisse kalmamıştı."
+- **Satırlar:** "Zarar kes çalıştı: 10 adet C1, ₺39,50 fiyattan satıldı. Hesabına ₺394,60 geçti." · "C1 10 adet için ₺8,50 temettü ödedi." · "Fon emrin gerçekleşti: 97,560975 pay DNGE." · "Fon emrin gerçekleşmedi, ayrılan para serbest." · "Zarar kes emrin kapandı: elinde bu hisse kalmamıştı."
 - Yokluk 2 günü geçtiyse ve satış varsa: "Eski satışların fiyatı yaklaşıktır."
 - **Haber:** yalnız eldeki ya da yokken satılan şirketlerin, `newsFeed`'de duran en yeni 3 haberi. İyi/kötü etiketi, "al/sat" sözü yoktur.
 - **Seviye:** `progress.level > levelShown` ise tek satır: "Yeni unvan: Yatırımcı". Ayrıntıyı ardından gelen seviye penceresi anlatır.
-- **Sıra:** tur ya da piyasa sıfırlama penceresi → özet → seviye penceresi → ders pop-up'ı. Açık bir işlem penceresi varsa hepsi onun kapanmasını bekler.
+- **Sıra:** piyasa sıfırlama penceresi ya da tur → misafir uyarısı → özet → seviye penceresi → ders pop-up'ı. Açık bir işlem penceresi varsa hepsi onun kapanmasını bekler.
 - **Uygulama açıkken** çalışan zarar kes ve kapanan fon emri aynı cümleyle alttaki bildirimde görünür (#45 notu).
 
 ## Dosya yapısı
@@ -200,14 +200,14 @@ bool isLedgerDamaged(Object error);      // SQLITE_CORRUPT, SQLITE_NOTADB, Ledge
 
 **Interfaces — Produces:**
 ```dart
-/// First daily candle of the three first companies by id: "BLKS:1766005200000:4000:4100:3950:4050|…".
+/// First daily candle of the three alphabetically smallest company ids: "AKMH:1766005200000:4000:4100:3950:4050|…".
 String? marketMarker(MarketSnapshot s);                   // null when a candle is missing
 enum MarketMatch { same, other, unknown }
 MarketMatch matchMarket(String stored, MarketSnapshot s);
 // settings key `market_marker`; TradeBlock.marketReset; AccountController: Future<bool> startInNewMarket();
 ```
 
-- İz yayımlanmış mumdan kurulur, tohum hakkında bir şey söylemez. İzi olmayan eski defter bugünkü piyasayı benimser.
+- İz yayımlanmış mumdan kurulur, tohum hakkında bir şey söylemez. Üç şirket, kimliği alfabe sırasında en küçük olan üçüdür; dosyadaki sıra önemsizdir. Yukarıdaki örnek yalnız biçimi gösterir. İzi olmayan eski defter bugünkü piyasayı benimser.
 - Denetim yakalamadan **önce** çalışır: başka piyasanın verisi eski deftere hiç uygulanmaz. `unknown` hiçbir şeyi kapatmaz.
 - Pencere: "Piyasa yeniden başladı. Yeni piyasada 100.000 TL ile başlıyorsun. Unvanın ve derslerin duruyor."
 
@@ -262,7 +262,7 @@ AwaySummary buildAwaySummary({required int sinceMs, required int untilMs, int? b
 - Düğmeler "Portföyü aç" ve "Tamam". Pencere dışına dokunmak kapatmaz. Bildirim 6 saniye durur, ekran okuyucuya duyurulur; işlem penceresi açıkken bekler. Zaten özette olan olay bildirimde yinelenmez.
 
 - [ ] Başarısız testler:
-  - 2 saat yokluk + satış → pencerede `Zarar kes çalıştı: 10 adet Bulutkuşu Yazılım, 39,50 TL'den satıldı.`, `394,60` ve `▼ %0,03`; "Tamam" ve yeniden başlatma → pencere yok.
+  - 2 saat yokluk + satış → pencerede `Zarar kes çalıştı: 10 adet Bulutkuşu Yazılım, ₺39,50 fiyattan satıldı.`, `₺394,60` ve `▼ %0,03`; "Tamam" ve yeniden başlatma → pencere yok.
   - Aynı anda özet, seviye 2 ve ilk temettü → sıra özet, seviye penceresi, `temettu` pop-up'ı; hiçbir anda iki pencere yok.
   - İşlem penceresi açıkken dönüş → özet pencere kapanınca gelir. İnternetsiz açılış → özet yok, seviye penceresi var; bağlantı gelince özet.
   - Uygulama açıkken satış → bildirim bir kez; gerçekleşmeyen fon emri → `Fon emrin gerçekleşmedi, ayrılan para serbest.`
@@ -279,12 +279,12 @@ AwaySummary buildAwaySummary({required int sinceMs, required int untilMs, int? b
 - **Para gerçektir:** alım deftere yazılır, komisyon kesilir. Hazır adet 1'dir. Hisseyi oyuncu seçer: "İstediğin hisseyi seç. Bu bir öneri değildir."
 - Tur, hiç işlemi olmayan yeni defterde ve hesap hazırken başlar. İnternet yoksa bekler. Uygulama kapanırsa baştan başlar; alım yapıldıysa bitmiş sayılır.
 - Turda pop-up çıkmaz ve görüldü yazılmaz: `al-sat` sonraki hisse açılışında gelir.
-- **Misafir uyarısı:** ilk işlemden sonra (tur geçildiyse de) bir kez: "İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya da telefon değiştirirsen kaybolur." Profil'deki Veri kartında aynı bilgi kalıcı durur. Hesap düğmesi C'ye kadar yoktur.
+- **Misafir uyarısı:** ilk işlemden sonra (tur geçildiyse de) bir kez: "İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya da telefon değiştirirsen kaybolur." İşlemi olan eski defterde de bir kez çıkar. Özetten önce gelir: piyasa sıfırlama penceresi ya da tur → misafir uyarısı → özet → seviye penceresi → ders pop-up'ı. Profil'deki Veri kartında aynı bilgi kalıcı durur. Hesap düğmesi C'ye kadar yoktur.
 
 - [ ] Başarısız testler:
   - Yeni kurulum → ilk adım; C1'den 1 adet → nakit `9995786` (100.000,00 − 42,10 − 0,04), tek işlem, `tour_done`; yeniden başlatınca tur yok.
   - "Turu geç" 1. adımda → tur yok, işlem yok, uyarı yok; sonra elle ilk alım → uyarı bir kez.
-  - İşlemi olan Faz 6 defteri → tur yok, uyarı bir kez. Veri yokken tur başlamaz, veri gelince başlar.
+  - İşlemi olan Faz 6 defteri → tur yok, uyarı bir kez. Aynı açılışta uyarı, özet ve seviye 2 → sıra uyarı, özet, seviye penceresi; hiçbir anda iki pencere yok. Veri yokken tur başlamaz, veri gelince başlar.
   - Tur sırasında `lesson_popups` boş kalır; sonraki hisse açılışında `al-sat` çıkar.
   - Alım reddedilirse (veri bitti) adım değişmez ve nedeni görünür. %200 yazı ve ekran okuyucu ile tamamlanabilir.
 - [ ] Emülatörde ölçülür: turu bilmeyen biri gibi ağır adımlarla ≤ 120 sn. Commit: `feat(app): first tour with a real purchase and a one-time guest notice (Closes #45)`.
@@ -403,10 +403,12 @@ AwaySummary buildAwaySummary({required int sinceMs, required int untilMs, int? b
 
 **Interfaces — Produces:**
 ```dart
-/// gzip of a VACUUM INTO copy without `settings` rows and with an all-zero install id.
+/// gzip of a VACUUM INTO copy without `settings` rows and with an all-zero install id;
+/// vacuumed a second time, so that no removed bytes stay in free pages.
 Future<Uint8List> exportLedger(LedgerDatabase db);
 /// Unpacks next to the ledger, checks, migrates, audits; the open ledger is not touched.
-Future<File> importLedger(Uint8List gz, Directory dir);   // throws CloudCopyInvalid, LedgerTooNew
+/// Writes [marketMarker], the column of the cloud row, into its `settings`.
+Future<File> importLedger(Uint8List gz, Directory dir, {required String? marketMarker});   // throws CloudCopyInvalid, LedgerTooNew
 class LedgerFacts { int cursorMs; int tradeCount; int? lastTradeMs; int cashKurus; int level; }
 enum SyncStep { upload, download, ask, nothing, newMarket }
 SyncStep decideSync({required bool deviceChanged, required bool deviceEmpty,
@@ -416,12 +418,16 @@ Future<void> mergeProgress(LedgerDatabase chosen, LedgerDatabase other);
 
 - `veri-modeli.md` §10'daki tablo tablo JSON yerine dosya kopyası: tetikleyici sırasını taklit etmek gerekmez, eski şema mevcut göçle açılır.
 - İçe alınan dosyada beklenen şema dışında tablo, tetikleyici ya da görünüm varsa reddedilir; `quick_check` ve A-1…A-14 temiz olmalıdır. Açılmış boyut 20 MB'ı geçemez.
-- Seçilen kopya yerine konurken eldeki defter `archiveLedger(…, replaced)` ile saklanır. `level_shown` ve `tour_done` geri yüklenen deftere yazılır, eski pencereler yeniden çıkmaz.
+- Seçilen kopya yerine konurken eldeki defter `archiveLedger(…, replaced)` ile saklanır. `level_shown`, `tour_done` ve `guest_warned` geri yüklenen deftere yazılır, eski pencereler yeniden çıkmaz.
+- `market_marker` geri yüklenen deftere buluttaki sütundan yazılır. Yazılmazsa defter izsiz sayılır ve yanlış piyasayı benimser.
+- Dışa verirken satırları silmek yetmez, eski baytlar boş sayfalarda kalır: `settings` ve `install_id` temizlendikten sonra kopya ikinci bir `VACUUM INTO` ile yeniden yazılır.
+- `settings`: `cloud_version` (telefonun bildiği son bulut sürümü), `cloud_changed` (son yüklemeden beri oyuncu işi var).
 
 - [ ] Başarısız testler:
-  - Zarar kes, bekleyen fon emri ve temettüsü olan defter → dışa ver, içe al: bütün para tabloları satır satır aynı, `settings` boş, `install_id` farklı, `runAudit` boş.
+  - Zarar kes, bekleyen fon emri ve temettüsü olan defter → dışa ver, içe al: bütün para tabloları satır satır aynı, paketteki `settings` boş, `install_id` farklı, `runAudit` boş. Açılmış paketin ham baytlarında eski `install_id` ve bir `settings` değeri aranır → yok.
+  - Başka piyasanın, karşılaştırması `unknown` çıkmış kopyası → geri yüklemeden sonra kendi izini korur, sonraki karşılaştırma `other` verir.
   - Bir baytı değişmiş paket, fazladan tetikleyici, daha yeni şema → istisna, eldeki defter bayt bayt aynı.
-  - `decideSync`: bulut yok → `upload`; sürüm tabana eşit ve telefon değişti → `upload`; bulut ileride, telefon değişmedi → `download`; ikisi de değişti → `ask`; telefon boş → `download`; piyasa farklı → `newMarket`.
+  - `decideSync`: bulut yok → `upload`; sürüm tabana eşit ve telefon değişti → `upload`; sürüm tabana eşit ve telefon değişmedi → `nothing`; bulut ileride, telefon değişmedi → `download`; ikisi de değişti → `ask`; telefon boş → `download`; piyasa farklı → `newMarket`.
   - Telefon 9.957.858, bulut 10.250.000; telefon seçilir → 9.957.858; bulut seçilir → 10.250.000; toplam hiçbir durumda yok.
   - Telefon seviye 1 ve 2 ders, bulut seviye 2 ve 5 ders; telefon seçilir → seviye 2, birleşik dersler, zamanlar ≤ seçilen imleç, A-14 temiz. Aynı birleştirme iki kez → değişiklik yok.
   - 5.000 işlemlik defterin paketi ölçülür ve belgeye yazılır (sınır 2 MiB).

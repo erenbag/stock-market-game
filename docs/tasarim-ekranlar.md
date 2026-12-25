@@ -70,7 +70,7 @@ Durum: **çizildi 2026-12-25, kullanıcı onayı bekliyor**. Faz 6 gibi bir HTML
 | 34 · "Sen yokken" özeti | Yokluk süresi; portföyün değeri ve değişimi; yeni unvan (tek satır); en çok 5 hareket, fazlası "ve 2 hareket daha" ile Portföy'e; en çok 3 haber; "Portföyü aç" / "Tamam". Hareketsiz ve 31 günlük hâlleri de çizildi. İçerik kayar, düğmeler hep görünür; %200 yazıda alt alta |
 | 35 · Bildirim | Altta 6 saniye: çalışan zarar kes, kapanan fon emri. Ofiste sekmelerin üstünde durur |
 | 36 · İlk tur | Gerçek ekranın üst kısmında bir cümle ve "Turu geç": monitör, hisse listesi, AL, AL penceresi, "İlk hisseni aldın. Değeri Portföy'de." Dokunulacak yer çerçevelenir; hisse listesinde hiçbir hisse öne çıkarılmaz. %200 yazıda AL penceresi kutunun altında başlar |
-| 37 · Misafir uyarısı | İlk işlemden sonra bir kez; tek düğme "Anladım" |
+| 37 · Misafir uyarısı | İlk işlemden sonra bir kez, işlemi olan eski defterde de; özetten önce gelir; tek düğme "Anladım" |
 | 38 · Bozuk defter | İşlem kapalı bandında (13) ayrı metin ve "Yeniden başla"; ikinci soru "Vazgeç" / "Yeniden başla" |
 | 39 · Piyasa sıfırlama | Yeni piyasa, 100.000 TL, unvan ve dersler duruyor; tek düğme "Başla" |
 | 40 · Profil | 6b'nin yerini alır: Veri kartında misafir bilgisi kalıcı durur, Gizlilik satırı eklenir; hesap düğmesi yoktur |

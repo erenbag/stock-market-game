@@ -88,7 +88,7 @@ Kod vardır (Faz 6). Küçük ve büyük ofis görselleri henüz yoktur; 2. ve 3
 ### FR-13 Kayıtsız (misafir) oynama
 Kaynak: Ekranlar (giriş). Faz 7. İlk mağaza sürümü yalnız misafirle çıkar ([ADR-0013](adr/0013-guest-without-server-identity.md)).
 - Verilen: yeni kurulum. Olduğunda: uygulama açılır. O zaman: kayıt istenmeden oynanır; misafirin sunucuda kimliği yoktur ve sunucuya oyuncu verisi gitmez.
-- Verilen: uyarıyı görmemiş misafir. Olduğunda: ilk işlemini yapar (tur geçildiyse de). O zaman: bir kez "İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya da telefon değiştirirsen kaybolur." yazar; aynı bilgi Profil'de kalıcı durur.
+- Verilen: uyarıyı görmemiş misafir. Olduğunda: ilk işlemini yapar (tur geçildiyse de) ya da işlemi olan eski defteriyle uygulamayı açar. O zaman: bir kez "İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya da telefon değiştirirsen kaybolur." yazar; aynı bilgi Profil'de kalıcı durur.
 
 ### FR-14 Hesap ve geri yükleme
 Kaynak: Ekranlar (giriş), Teknik yapı. Faz 7, Bölüm C: ilk mağaza sürümünden sonraki sürüm.
@@ -117,7 +117,7 @@ Kaynak: Ekranlar (akış). Faz 7.
 - **Süre ve değer:** süre piyasa zamanıyla (imleçle) ölçülür, cihaz saatiyle değil. Değer değişimi = şimdiki toplam − ayrılırkenki toplam; biri bilinmiyorsa satır çıkmaz.
 - **Haber:** yalnız eldeki ya da yokken satılan şirketlerin en yeni 3 haberi; iyi/kötü etiketi ve "al/sat" sözü yoktur. Yeni unvan varsa tek satır yazılır.
 - Verilen: özet görülmeden kapanan uygulama. Olduğunda: yeniden açılır. O zaman: aynı özet yeniden çıkar; görülen özet bir daha çıkmaz.
-- Verilen: açılışta birden çok pencere. O zaman: sıra tur ya da piyasa sıfırlama → özet → seviye penceresi → ders pop-up'ıdır; pencere pencerenin üstüne çıkmaz, açık işlem penceresi beklenir.
+- Verilen: açılışta birden çok pencere. O zaman: sıra piyasa sıfırlama penceresi ya da tur → misafir uyarısı → özet → seviye penceresi → ders pop-up'ı olur; pencere pencerenin üstüne çıkmaz, açık işlem penceresi beklenir.
 - Verilen: açık uygulama. Olduğunda: zarar kes çalışır ya da fon emri kapanır. O zaman: aynı cümle altta bildirim olarak bir kez görünür.
 
 ### FR-16 Gezinme ve ekranlar

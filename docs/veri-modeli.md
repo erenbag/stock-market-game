@@ -343,15 +343,17 @@ v2 yalnız ekler: `level_events`, `lesson_popups` ve ilerleme tetikleyicileri. `
 
 ### `settings` anahtarları (Faz 7)
 
-Tablo değişmez, şema v2 kalır, göç yoktur. Hepsi cihazda kalır, buluta gitmez.
+Tablo değişmez, şema v2 kalır, göç yoktur. Hepsi cihazda kalır, buluta gitmez; tek istisna `market_marker`'dır: Bölüm C'de defterin kopyasıyla birlikte ayrı bir sütun olarak gider (§10).
 
 | Anahtar | Değer | Kural |
 | --- | --- | --- |
-| `market_marker` | Defterin ait olduğu piyasanın izi: sabit üç şirketin ilk günlük mumu (`<kod>:<zaman>:<açılış>:<en yüksek>:<en düşük>:<kapanış>`, şirketler <code>&#124;</code> ile ayrılır) | Yakalamadan önce karşılaştırılır; tutmazsa işlem kapanır, eski deftere hiçbir şey uygulanmaz. İzi olmayan eski defter bugünkü piyasayı benimser |
+| `market_marker` | Defterin ait olduğu piyasanın izi: kimliği alfabe sırasında en küçük üç şirketin (dosyadaki sıraya bakılmaz) ilk günlük mumu (`<kod>:<zaman>:<açılış>:<en yüksek>:<en düşük>:<kapanış>`, şirketler <code>&#124;</code> ile ayrılır) | Yakalamadan önce karşılaştırılır; tutmazsa işlem kapanır, eski deftere hiçbir şey uygulanmaz. İzi olmayan eski defter bugünkü piyasayı benimser |
 | `away_since_ms` | Uygulama arka plana geçerken `market_cursor.applied_ms` | `away_total_kurus` ile aynı işlemde yazılır. Gösterilecek özet varken değişmez, yoksa özet görülmeden silinirdi |
 | `away_total_kurus` | O andaki toplam değer (kuruş) | Fiyatı bilinmeyen varlık varsa yazılmaz; özette değer değişimi satırı çıkmaz |
 | `tour_done` | Turun bittiği ya da geçildiği | Yoksa ve defterde hiç işlem yoksa tur başlar |
-| `guest_warned` | Misafir uyarısının gösterildiği | Uyarı ilk işlemden sonra bir kez çıkar |
+| `guest_warned` | Misafir uyarısının gösterildiği | Uyarı ilk işlemden sonra bir kez çıkar; işlemi olan eski defterde de bir kez |
+| `cloud_version` (Bölüm C) | Telefonun bildiği son bulut sürümü | Başarılı yükleme ve geri yüklemede yazılır; yoksa telefon hiç eşitlenmemiştir |
+| `cloud_changed` (Bölüm C) | Son yüklemeden beri oyuncunun işi (emir, ders) olduğu | Oyuncunun işiyle aynı işlemde yazılır, yükleme o hâli kapsıyorsa silinir |
 
 Özetin olayları ayrıca saklanmaz; defterden okunur (`trades.source = 'stop_loss'`, `dividend_payouts`, `stop_orders`, `fund_orders`, `level_events`).
 
@@ -633,7 +635,7 @@ create table public.progress_copies (
 );
 
 alter table public.progress_copies enable row level security;
-revoke all on public.progress_copies from anon, public;
+revoke all on public.progress_copies from authenticated, anon, public;
 grant select, insert, update on public.progress_copies to authenticated;
 
 create policy copies_select_own on public.progress_copies
@@ -661,13 +663,13 @@ create function public.delete_my_account() returns void
 language sql security definer set search_path = '' as $$
   delete from auth.users where id = (select auth.uid());
 $$;
-revoke all on function public.delete_my_account() from anon, public;
+revoke all on function public.delete_my_account() from authenticated, anon, public;
 grant execute on function public.delete_my_account() to authenticated;
 ```
 
 Kesin metin göç dosyası olacaktır (`supabase/migrations/`); fark olursa bu bölüm güncellenir.
 
-**Kopya:** `VACUUM INTO` ile alınan defter dosyası, gzip'li. Kopyadan `settings` satırları silinir ve `install_id` sıfırlardan oluşan bir değer olur; ikisi de cihazdan çıkmaz. İndirilen fiyat dosyaları, cihaz bilgisi, konum ve iletişim bilgisi de çıkmaz (NFR-07). Kopyanın boyutu 5.000 işlemlik defterle ölçülür ve buraya yazılır; sınır 2 MiB'dir.
+**Kopya:** `VACUUM INTO` ile alınan defter dosyası, gzip'li. Kopyadan `settings` satırları silinir ve `install_id` sıfırlardan oluşan bir değer olur; ikisi de cihazdan çıkmaz. Silinen baytlar boş sayfalarda kalmasın diye kopya ikinci bir `VACUUM INTO` ile yeniden yazılır, sonra gzip'lenir. İndirilen fiyat dosyaları, cihaz bilgisi, konum ve iletişim bilgisi de çıkmaz (NFR-07). Kopyanın boyutu 5.000 işlemlik defterle ölçülür ve buraya yazılır; sınır 2 MiB'dir.
 
 **Yükleme:** `update … set ledger_gz = ?, version = version + 1 where user_id = auth.uid() and version = ?`; 0 satır → araya başka telefon girmiştir. Yalnız oyuncunun işi (emir, ders) "değişti" sayılır; yakalama iki telefonda aynı sonucu verir, sayılmaz.
 
@@ -675,11 +677,12 @@ Kesin metin göç dosyası olacaktır (`supabase/migrations/`); fark olursa bu b
 | --- | --- |
 | Hesapta kopya yok | Yükle |
 | Hesaptaki sürüm bu telefonun son bildiği sürüm, telefon değişti | Yükle |
+| Hesaptaki sürüm bu telefonun son bildiği sürüm, telefon değişmedi | Hiçbir şey |
 | Hesaptaki sürüm ileride, telefon değişmedi ya da telefondaki defter boş | İndir |
 | İkisi de değişti | Oyuncuya sor |
 | Hesaptaki kopya başka piyasanın (`market_marker` farklı) | Piyasa sıfırlama yolu: para taşınmaz, unvan ve dersler taşınır |
 
-**Geri yükleme:** dosya defterin yanına açılır (açılmış hâli en çok 20 MB), açık deftere dokunulmaz. Beklenen şema dışında tablo, tetikleyici ya da görünüm varsa reddedilir. Eski şema §8'deki göçle yükseltilir, daha yenisi `LedgerTooNew` verir. `quick_check` ve A-1…A-14 temizse yeni `install_id` yazılır, eldeki defter `ledger-replaced-<n>` klasörüne taşınır ve kopya yerine geçer. `level_shown` ve `tour_done` yeni deftere yazılır, eski pencereler yeniden çıkmaz. Sonra yakalama kopyanın imlecinden bugüne çalışır (§7).
+**Geri yükleme:** dosya defterin yanına açılır (açılmış hâli en çok 20 MB), açık deftere dokunulmaz. Beklenen şema dışında tablo, tetikleyici ya da görünüm varsa reddedilir. Eski şema §8'deki göçle yükseltilir, daha yenisi `LedgerTooNew` verir. `quick_check` ve A-1…A-14 temizse yeni `install_id` yazılır, eldeki defter `ledger-replaced-<n>` klasörüne taşınır ve kopya yerine geçer. Geri yüklenen deftere `market_marker` buluttaki sütundan yazılır; yazılmazsa defter izsiz sayılır ve bugünkü piyasayı yanlışlıkla benimser. `level_shown`, `tour_done` ve `guest_warned` da yazılır, eski pencereler yeniden çıkmaz. Sonra yakalama kopyanın imlecinden bugüne çalışır (§7).
 
 **İki kopya çakışınca (öneri, Karar 6):** para, hisse ve emirler bütünüyle tek kopyadan gelir, iki defterin parası hiçbir zaman toplanmaz. Unvan, ders ve pop-up kayıtlarında birleşim alınır: eski kopyayı seçmek kazanılmış unvanı geri alamaz. Öbür kopyadan gelen `attained_ms`, `completed_ms` ve `seen_ms` seçilen kopyanın `applied_ms`'iyle sınırlanır (`min`), sonra `attained_ms` seviye sırasıyla azalmaz yapılır (bir öncekinden küçükse onun değeri yazılır). Yoksa A-14 kopyayı reddeder.
 
