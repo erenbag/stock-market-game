@@ -1527,4 +1527,137 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stockLoading => 'Loading stock…';
+
+  @override
+  String get privacyTitle => 'Privacy';
+
+  @override
+  String get privacySummaryTitle => 'In short';
+
+  @override
+  String get privacySummary =>
+      'The app does not collect personal data. There is no account, no advertising, no tracking and no analytics tool.';
+
+  @override
+  String get privacyRecordTitle => 'Your game';
+
+  @override
+  String get privacyRecord =>
+      'Your money, stocks, orders, level and lessons are kept only on your phone. The record also has a random installation number. The app sends none of this.';
+
+  @override
+  String get privacyRecordDeleted =>
+      'If you delete the app, the record is deleted too and cannot be brought back.';
+
+  @override
+  String get privacyFilesTitle => 'Market files';
+
+  @override
+  String get privacyFiles =>
+      'The app downloads the price and news files from GitHub Pages. GitHub sees your IP address at every download and logs it for security. The request also has the technical name and the version of the app.';
+
+  @override
+  String get privacyFilesLog =>
+      'We cannot see this log of GitHub. The web page with this text is on GitHub Pages too.';
+
+  @override
+  String get privacyCrashTitle => 'Crash data';
+
+  @override
+  String get privacyCrash =>
+      'The app does not send crash data. If you have allowed it on your phone, Google Play collects data on crashes and freezes and shows it to us.';
+
+  @override
+  String get privacyTestersTitle => 'Testers';
+
+  @override
+  String get privacyTesters =>
+      'If you join the closed test, your e-mail address is in the list of testers on Google Play. It is used only for the test. It is deleted when the test and the store approval are over.';
+
+  @override
+  String get privacyAgeTitle => 'Age';
+
+  @override
+  String get privacyAge =>
+      'The game is for people aged 13 and over. The app does not ask for your age.';
+
+  @override
+  String get privacyNoticeTitle => 'Notice under the KVKK';
+
+  @override
+  String get privacyNotice =>
+      'Under article 10 of the Turkish Personal Data Protection Law no. 6698 (KVKK):';
+
+  @override
+  String get privacyWhoTitle => 'Who?';
+
+  @override
+  String get privacyWho => 'The data controller is the developer of the game:';
+
+  @override
+  String get privacyWhoAddress => 'The address is below, under Contact.';
+
+  @override
+  String get privacyPurposeTitle => 'Purpose';
+
+  @override
+  String get privacyPurpose =>
+      'The IP address is needed to deliver the files. Crash data is used to fix errors, the address of a tester to run the test.';
+
+  @override
+  String get privacyPurposeMessages =>
+      'If you write to us, your address and message are used only to answer you, and are deleted when the matter is closed.';
+
+  @override
+  String get privacyTransferTitle => 'Transfer';
+
+  @override
+  String get privacyTransfer =>
+      'GitHub processes the IP address, Google the address of a tester and the crash data. A message to us is kept by our e-mail service. The servers of these companies may be abroad.';
+
+  @override
+  String get privacyTransferLimits =>
+      'We do not sell your data. We give it to nobody else unless the law requires it.';
+
+  @override
+  String get privacyBasisTitle => 'Method and legal basis';
+
+  @override
+  String get privacyMethod =>
+      'The IP address is received automatically during a download, crash data through Google Play, an e-mail address from you.';
+
+  @override
+  String get privacyBasis =>
+      'The address of a tester is based on your explicit consent (KVKK art. 5/1). The rest is based on the legitimate interest in offering and fixing the game and in answering you (KVKK art. 5/2-f).';
+
+  @override
+  String get privacyRightsTitle => 'Your rights';
+
+  @override
+  String get privacyRightsInfo =>
+      'Under article 11 of the KVKK you can learn whether your data is processed, for what purpose, whether it is used for that purpose and to whom it is transferred. You can ask for information.';
+
+  @override
+  String get privacyRightsChange =>
+      'You can ask for your data to be corrected or deleted, and for those who received it to be told. You can object to a result against you that comes only from automated analysis, and claim compensation for damage caused by unlawful processing.';
+
+  @override
+  String get privacyRightsHow =>
+      'Write your request to the address below. We answer within 30 days at the latest. If the answer is not enough or does not come, you can complain to the Turkish Personal Data Protection Board.';
+
+  @override
+  String get privacyContactTitle => 'Contact';
+
+  @override
+  String get privacyWebTitle => 'This text on the web';
+
+  @override
+  String get privacyWeb =>
+      'The same text is in the app under Profile > Privacy and, in Turkish, at this address:';
+
+  @override
+  String get privacyDateTitle => 'Date';
+
+  @override
+  String get privacyPending => 'To be filled in before the release';
 }

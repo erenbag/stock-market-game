@@ -50,7 +50,7 @@ def make_root(tmp_path, key=None):
         encoding="utf-8",
     )
     for rel in (new_secrets.sync_config.DART_REL, new_secrets.sync_config.STRINGS_REL,
-                new_secrets.sync_config.PLIST_REL):
+                new_secrets.sync_config.PLIST_REL, new_secrets.sync_config.PAGE_REL):
         dst = tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REAL_ROOT / rel, dst)

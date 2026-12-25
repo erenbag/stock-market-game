@@ -7,6 +7,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 ## [Unreleased]
 
 ### Added
+- Privacy text (Turkish law KVKK included) in the app under Profile, readable without internet, and as `web/gizlilik.html` next to the market files. `privacy_controller`, `privacy_contact` and `privacy_date` in `config/game.json` fill it in; until then the page is not published and `scripts/privacy_page.py --release` fails. A problem with the page never stops the publication of the market (#46, #55).
 - `scripts/check_release.py` inspects a release bundle before an upload: signature, permissions, debuggable, API levels, version, 16 KB page alignment, traces of secrets, legacy Supabase keys included (#71).
 - `docs/yayin.md`: store texts, answers to the Play forms, upload key, internal and closed test, staged rollout and stopping a bad release; a test checks the texts (#56).
 

@@ -2,6 +2,9 @@
 
 import re
 import shlex
+import shutil
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -176,6 +179,52 @@ def test_job_runs_only_on_main_with_least_permissions(path, name):
         assert "refs/heads/main" in job["if"]
         assert job["permissions"] == {"contents": "write", "pages": "write", "id-token": "write"}
         assert job["environment"]["name"] == "github-pages"
+
+
+def privacy_steps(wf: dict) -> list[dict]:
+    return [s for s in steps(wf) if "privacy_page.py" in s.get("run", "")]
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_privacy_page_is_copied_between_verify_and_upload(path):
+    # verify refuses files that the manifest does not list
+    wf = load(path)
+    (copy,) = privacy_steps(wf)
+    at = steps(wf).index(copy)
+    assert "market_engine verify --out site" in steps(wf)[at - 1]["run"]
+    assert steps(wf)[at + 1]["uses"].startswith("actions/upload-pages-artifact@")
+    assert steps(wf)[at + 1]["with"] == {"path": "site"}
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_privacy_page_can_neither_stop_nor_hold_up_the_market(path):
+    (copy,) = privacy_steps(load(path))
+    assert copy["continue-on-error"] is True
+    assert copy["timeout-minutes"] == 1
+    assert "if" not in copy  # not after a failed verify
+    assert "env" not in copy
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    ("page", "published"),
+    [("<p>finished</p></html>", True), ("<p>[[unfinished]]</p></html>", False), (None, False)],
+)
+def test_privacy_step_command_runs(path, page, published, tmp_path):
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(REPO / "scripts" / "privacy_page.py", tmp_path / "scripts")
+    (tmp_path / "web").mkdir()
+    if page is not None:
+        (tmp_path / "web" / "gizlilik.html").write_text(page, encoding="utf-8")
+    (tmp_path / "site").mkdir()
+    (tmp_path / "site" / "manifest.json").write_bytes(b"signed")
+    (copy,) = privacy_steps(load(path))
+    program, *args = shlex.split(copy["run"])
+    assert program == "python"
+    done = subprocess.run([sys.executable, *args], cwd=tmp_path, capture_output=True, check=False)
+    assert done.returncode == (1 if page is None else 0)
+    assert (tmp_path / "site" / "gizlilik.html").exists() is published
+    assert (tmp_path / "site" / "manifest.json").read_bytes() == b"signed"
 
 
 def test_publish_triggers_and_cron():
