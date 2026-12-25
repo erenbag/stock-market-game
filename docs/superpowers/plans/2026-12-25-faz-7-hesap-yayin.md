@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Durum: Taslak, kullanıcı onayı bekliyor (2026-12-25).** Onaysız ürün kodu yazılmaz. Faz 5 (PR #80) ve Faz 6 (PR #89) birleşmiş olmalıdır.
+> **Durum: Onaylandı (2026-12-25), ilk yayının hesapsız çıkması dahil (Karar 1).** Bölüm A, Faz 6 dalının üstünde yürür; PR'ı Faz 5 (PR #80) ve Faz 6 (PR #89) birleştikten sonra birleşir. Karar 2 ve 3 Bölüm B'den, 5 ve 6 Bölüm C'den önce ayrıca sorulur.
 
 **Goal:** Oyun mağazaya çıkar. Yeni oyuncu 2 dakikada ilk alımını yapar, dönen oyuncu yokken ne olduğunu görür. İsteyen, ikinci adımda hesap açıp ilerlemesini yeni telefona taşır.
 
