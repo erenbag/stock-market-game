@@ -527,6 +527,12 @@ abstract class AppLocalizations {
   /// **'Ders tamamlandı olarak kaydedilemedi: hesap kaydın uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.'**
   String get lessonNotSavedOutdated;
 
+  /// No description provided for @lessonNotSavedDamaged.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı olarak kaydedilemedi: hesap kaydın bozulmuş.'**
+  String get lessonNotSavedDamaged;
+
   /// No description provided for @lessonPopupOpen.
   ///
   /// In tr, this message translates to:
@@ -1360,6 +1366,78 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Hesap kaydına ulaşılamıyor. Kaydın silinmedi. Telefonunda yer aç, sonra tekrar dene.'**
   String get blockStorage;
+
+  /// No description provided for @blockLedgerDamaged.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap kaydın bozulmuş, açılamıyor. Telefonunda yer açmak bunu düzeltmez.'**
+  String get blockLedgerDamaged;
+
+  /// No description provided for @startOver.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeniden başla'**
+  String get startOver;
+
+  /// No description provided for @startOverTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Baştan başlansın mı?'**
+  String get startOverTitle;
+
+  /// No description provided for @startOverBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'{cash} TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.'**
+  String startOverBody(String cash);
+
+  /// No description provided for @startOverCancel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Vazgeç'**
+  String get startOverCancel;
+
+  /// No description provided for @startOverFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeniden başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.'**
+  String get startOverFailed;
+
+  /// No description provided for @startOverKept.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.'**
+  String get startOverKept;
+
+  /// No description provided for @blockMarketReset.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa yeniden başladı. Yeni piyasada başlayınca işlem açılır.'**
+  String get blockMarketReset;
+
+  /// No description provided for @marketResetTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni piyasa'**
+  String get marketResetTitle;
+
+  /// No description provided for @marketResetBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa yeniden başladı. Yeni piyasada {cash} TL ile başlıyorsun. Unvanın ve derslerin duruyor.'**
+  String marketResetBody(String cash);
+
+  /// No description provided for @marketResetStart.
+  ///
+  /// In tr, this message translates to:
+  /// **'Başla'**
+  String get marketResetStart;
+
+  /// No description provided for @marketResetFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
+  String get marketResetFailed;
 
   /// No description provided for @blockAppOutdated.
   ///

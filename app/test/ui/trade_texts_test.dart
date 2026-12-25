@@ -21,7 +21,7 @@ void main() {
 
   test('every reason for closed trading has a text', () {
     complete([for (final b in TradeBlock.values) tradeBlockText(tr, b)],
-        [for (final b in TradeBlock.values) tradeBlockText(en, b)], 7);
+        [for (final b in TradeBlock.values) tradeBlockText(en, b)], 9);
     expect(tradeBlockText(en, TradeBlock.dataEnded),
         'The downloaded market data has run out. Trading opens again when you '
         'connect to the internet.');
@@ -29,7 +29,7 @@ void main() {
 
   test('every refusal has a text', () {
     complete([for (final e in TradeError.values) tradeErrorText(tr, e)],
-        [for (final e in TradeError.values) tradeErrorText(en, e)], 13);
+        [for (final e in TradeError.values) tradeErrorText(en, e)], 15);
     expect(tradeErrorText(tr, TradeError.stopExists),
         'Bu hissede zaten bir zarar kes emri var. Yenisi için önce onu iptal et.');
     expect(tradeErrorText(tr, TradeError.levelLocked),
@@ -38,6 +38,11 @@ void main() {
     expect(tradeErrorText(en, TradeError.levelLocked),
         'This unlocks at a higher level. To level up, complete the lessons and '
         'grow your portfolio.');
+  });
+
+  test('the question about starting over takes the starting cash', () {
+    expect(tr.startOverBody('250.000'), startsWith('250.000 TL ile '));
+    expect(en.startOverBody('250,000'), contains(' 250,000 TL.'));
   });
 
   test('the texts name the commission of the config', () {

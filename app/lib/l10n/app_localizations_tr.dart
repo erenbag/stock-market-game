@@ -279,6 +279,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ders tamamlandı olarak kaydedilemedi: hesap kaydın uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.';
 
   @override
+  String get lessonNotSavedDamaged =>
+      'Ders tamamlandı olarak kaydedilemedi: hesap kaydın bozulmuş.';
+
+  @override
   String get lessonPopupOpen => 'Dersi aç';
 
   @override
@@ -833,6 +837,51 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get blockStorage =>
       'Hesap kaydına ulaşılamıyor. Kaydın silinmedi. Telefonunda yer aç, sonra tekrar dene.';
+
+  @override
+  String get blockLedgerDamaged =>
+      'Hesap kaydın bozulmuş, açılamıyor. Telefonunda yer açmak bunu düzeltmez.';
+
+  @override
+  String get startOver => 'Yeniden başla';
+
+  @override
+  String get startOverTitle => 'Baştan başlansın mı?';
+
+  @override
+  String startOverBody(String cash) {
+    return '$cash TL ile baştan başlarsın. Eski kayıt telefonunda saklanır, ama oyunda açılmaz.';
+  }
+
+  @override
+  String get startOverCancel => 'Vazgeç';
+
+  @override
+  String get startOverFailed =>
+      'Yeniden başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.';
+
+  @override
+  String get startOverKept =>
+      'Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.';
+
+  @override
+  String get blockMarketReset =>
+      'Piyasa yeniden başladı. Yeni piyasada başlayınca işlem açılır.';
+
+  @override
+  String get marketResetTitle => 'Yeni piyasa';
+
+  @override
+  String marketResetBody(String cash) {
+    return 'Piyasa yeniden başladı. Yeni piyasada $cash TL ile başlıyorsun. Unvanın ve derslerin duruyor.';
+  }
+
+  @override
+  String get marketResetStart => 'Başla';
+
+  @override
+  String get marketResetFailed =>
+      'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
 
   @override
   String get blockAppOutdated =>

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/account_controller.dart';
 import 'package:stockgame/app_scope.dart';
+import 'package:stockgame/data/ledger/ledger_carry.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 import 'package:stockgame/data/ledger/progress_store.dart';
 import 'package:stockgame/data/market_repository.dart';
@@ -145,7 +146,11 @@ DateTime indiaTime(int ms) =>
 
 /// The real controller with ways to disturb an order.
 class TestAccount extends AccountController {
-  TestAccount({required super.market, required super.openLedger});
+  TestAccount(
+      {required super.market,
+      required super.openLedger,
+      super.archiveLedger,
+      super.carry});
 
   /// The ids of the stock and fund orders that were sent.
   final sentIds = <String>[];
@@ -270,6 +275,20 @@ class TestAccount extends AccountController {
     await super.retry();
   }
 
+  int startOvers = 0;
+
+  /// The next start over fails, as when the file cannot be moved.
+  bool failNextStartOver = false;
+
+  @override
+  Future<StartOver> startOver() async {
+    startOvers++;
+    await hold?.future;
+    if (!failNextStartOver) return super.startOver();
+    failNextStartOver = false;
+    return StartOver.failed;
+  }
+
   Future<OrderResult> _disturb(Future<OrderResult> Function() order) async {
     await hold?.future;
     final refuse = refuseNext;
@@ -280,6 +299,20 @@ class TestAccount extends AccountController {
     loseNextResult = false;
     return const OrderRejected(TradeError.storage);
   }
+}
+
+/// Files cannot be used on the fake clock of a widget test.
+class _MemoryCarry extends ProgressCarry {
+  _MemoryCarry() : super(File('unused'));
+
+  CarriedProgress? _progress;
+
+  @override
+  Future<void> write(CarriedProgress progress) async => _progress = progress;
+  @override
+  Future<CarriedProgress?> read() async => _progress;
+  @override
+  Future<void> clear() async => _progress = null;
 }
 
 /// The whole app on an in-memory ledger, or that in [_file], and a clock that
@@ -304,9 +337,17 @@ class TradingApp {
         market: market,
         openLedger: () async => LeveledLedger(
             NativeDatabase.opened(_raw, closeUnderlyingOnClose: false),
-            startLevel: _setup.startLevel,
+            startLevel: _startLevel,
             popupsSeen: !_setup.lessonPopups,
-            levelUpSeen: !_setup.levelUp))
+            levelUpSeen: !_setup.levelUp),
+        // Only the ledger in memory; there is no file to keep.
+        carry: _MemoryCarry(),
+        archiveLedger: (_) async {
+          if (failArchive) throw const FileSystemException('stuck');
+          _raw.close();
+          _raw = sqlite3.openInMemory();
+          _startLevel = 1;
+        })
       ..hideCheck = _setup.hideCheck;
   }
 
@@ -324,6 +365,10 @@ class TradingApp {
   final File? _file;
   final _Setup _setup;
   late Database _raw;
+  /// While set, the ledger cannot be moved.
+  bool failArchive = false;
+
+  late int _startLevel = _setup.startLevel;
   late FakeSource source;
   late MarketController market;
   late TestAccount account;
@@ -464,6 +509,29 @@ class TradingApp {
   /// Changes the ledger behind the app's back; it sees that after its next
   /// order.
   void sql(String statement) => _raw.execute(statement);
+
+  /// Makes the ledger one that cannot be opened and lets the app notice.
+  Future<void> damageLedger() async {
+    // The ledger is only opened again after a failure.
+    sql('ALTER TABLE market_cursor RENAME TO gone');
+    await account.cancelStop(0);
+    expect(tester.takeException(), isA<SqliteException>());
+    sql('PRAGMA user_version = 1');
+    await account.retry();
+    expect(tester.takeException(), isA<LedgerVersionMismatch>());
+    expect(account.tradeBlock(now), TradeBlock.ledgerDamaged);
+    await tester.pumpAndSettle();
+  }
+
+  /// Makes the ledger one in which no lesson can be stored: the index of the
+  /// lessons is where another table is.
+  void damageLessons() {
+    sql('PRAGMA writable_schema = ON');
+    sql("UPDATE sqlite_master SET rootpage = (SELECT rootpage FROM "
+        "sqlite_master WHERE name = 'cash_ledger') "
+        "WHERE name = 'sqlite_autoindex_lesson_progress_1'");
+    sql('PRAGMA writable_schema = RESET');
+  }
 
   int get trades => _count('trades');
   int get stops => _count('stop_orders');

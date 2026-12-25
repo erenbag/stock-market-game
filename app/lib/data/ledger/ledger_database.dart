@@ -91,6 +91,18 @@ bool isLedgerStorageFailure(Object error) {
       }.contains(cause.resultCode);
 }
 
+/// Whether [error] says that the file itself is damaged. Neither trying again
+/// nor free space helps then; the ledger can only be put aside.
+bool isLedgerDamaged(Object error) {
+  final cause = ledgerErrorCause(error);
+  if (cause is LedgerVersionMismatch) return true;
+  return cause is SqliteException &&
+      const {
+        11, // SQLITE_CORRUPT
+        26, // SQLITE_NOTADB
+      }.contains(cause.resultCode);
+}
+
 @DriftDatabase(include: {'ledger.drift'})
 class LedgerDatabase extends _$LedgerDatabase {
   /// The connection settings are applied to any executor, in-memory ones
@@ -241,6 +253,17 @@ class LedgerDatabase extends _$LedgerDatabase {
     final version = row?.read<int>('schema_version');
     if (version != null && version != fileVersion) {
       throw LedgerVersionMismatch(meta: version, file: fileVersion);
+    }
+  }
+
+  /// Writes all of the log into the file of the ledger, so that this is whole
+  /// without the files beside it. Throws if that cannot be done now.
+  Future<void> emptyLog() async {
+    final result =
+        await customSelect('PRAGMA wal_checkpoint(TRUNCATE)').getSingle();
+    // Without a log the other two columns are -1.
+    if (result.read<int>('busy') != 0) {
+      throw StateError('the log of the ledger is in use');
     }
   }
 

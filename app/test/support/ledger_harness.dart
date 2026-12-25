@@ -96,6 +96,23 @@ class TempLedger {
   }
 }
 
+/// A ledger file that cannot be moved.
+class StuckFile extends Fake implements File {
+  StuckFile(this._file);
+
+  final File _file;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Directory get parent => _file.parent;
+
+  @override
+  Future<File> rename(String newPath) =>
+      throw FileSystemException('stuck', path);
+}
+
 /// drift warns about a second open database; tests have many separate ones.
 void _silenceMultipleDatabaseWarning() =>
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;

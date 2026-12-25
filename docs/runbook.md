@@ -229,7 +229,21 @@ Model geçişinden (15) önceki yedek de kullanılabilir (sürüm 2 durumlar dah
 
 ## 13.1 Piyasa günü sınırı değişirse (piyasa sıfırlama)
 
-`config/game.json` > `market_day_start_utc_hour` (21 = Türkiye 00:00) günlük mumların ve fon NAV anının hizasını belirler. Değeri değiştirmek (ya da bu hizayı değiştiren bir motor sürümü yayımlamak) yayımlanmış günlük mumları ve `funds.json` anlarını tutarsız bırakır: yeni `genesis` (piyasa sıfırlama) gerekir. Oyuncular varsa portföy ve işlem kayıtları da yeni piyasayla uyuşmaz; bu yüzden değeri yalnızca oyuncu yokken değiştir. Adımlar 14. bölümdeki gibidir: `genesis.yml` (`confirm=GENESIS-FORCE`, `force=true`), sonra `check` ve `drill`.
+`config/game.json` > `market_day_start_utc_hour` (21 = Türkiye 00:00) günlük mumların ve fon NAV anının hizasını belirler. Değeri değiştirmek (ya da bu hizayı değiştiren bir motor sürümü yayımlamak) yayımlanmış günlük mumları ve `funds.json` anlarını tutarsız bırakır: yeni `genesis` (piyasa sıfırlama) gerekir. Değeri bu yüzden yalnızca oyuncu yokken değiştir. Adımlar 14. bölümdeki gibidir: `genesis.yml` (`confirm=GENESIS-FORCE`, `force=true`), sonra `check` ve `drill`.
+
+**`genesis --force` son çaredir: her oyuncunun parasını sıfırlar.** Uygulama yeni piyasayı ilk günlük mumlardan tanır (kimliği alfabe sırasında en küçük üç şirket). Yeni veriyi indiren her telefonda:
+
+- işlem kapanır ve "Piyasa yeniden başladı" penceresi çıkar; oyuncu "Başla" deyince 100.000 TL ile yeni defter açılır,
+- hisseler, fonlar, bekleyen emirler ve hareketler gider; unvan, dersler ve görülen ders pencereleri kalır,
+- eski defter telefonda `ledger-market-<n>` klasöründe saklanır, ama oyunda açılmaz ve uygulamadan geri alınamaz.
+
+Önce 12'deki geri yüklemeyi dene. Çalıştırmadan önce kullanıcı onayı al ve oyunculara haber ver. Eski piyasanın yedeği sonradan bulunursa geri dönme: yeni piyasada başlayan oyuncuların parası bir kez daha sıfırlanır.
+
+İlk günlük mumlar yayımlandıktan sonra hiç değişmemeli ve kırpılmamalıdır (`test_first_daily_candle_is_never_trimmed`); değişirse uygulama bunu sıfırlama sanar.
+
+**Yeni piyasada, eskisinin izindeki üç şirketten en az birinin kimliği kalmalıdır** (bugünkü evrende kimliği alfabe sırasında en küçük üç şirket). Üçü birden kalkarsa uygulama sıfırlamayı fark etmez ve eski portföyü yeni piyasaya uygular.
+
+Bilinen dar durum: sıfırlamadan hemen sonra telefondaki piyasa önbelleği bozulur ve CDN o an hâlâ eski yayını verirse, uygulama eski piyasayı geri gelmiş sanabilir; yeni yayın inince düzelir, ama yeni piyasada başlamış oyuncuya pencere yeniden çıkabilir.
 
 ## 14. İlk canlıya alma (go-live)
 

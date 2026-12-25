@@ -29,8 +29,11 @@ class LevelUpWindow extends NavigatorObserver {
 
   /// To be called at every change of [account].
   static void accountChanged(BuildContext context, AccountController account) {
+    final level = account.progress?.level;
     for (final observer in Navigator.of(context).widget.observers) {
       if (observer is LevelUpWindow) {
+        // A level never goes back, so this is that of a new ledger.
+        if (level != null && level < observer._shown) observer._shown = 1;
         observer
           .._account = account
           .._queue();

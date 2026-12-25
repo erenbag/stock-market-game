@@ -8,6 +8,7 @@ import '../../app_scope.dart';
 import '../../domain/account.dart';
 import '../../domain/money.dart';
 import '../../l10n/app_localizations.dart';
+import '../ledger/damaged_note.dart';
 import '../theme.dart';
 
 /// Whether the text is so large that a sheet has to stack what is otherwise
@@ -207,8 +208,13 @@ TradeBlock? blockToShow(TradeBlock? block,
         {required TradeBlock? shown, required bool hasAccount}) =>
     block == TradeBlock.loading && hasAccount ? shown : block;
 
+/// The text of a [ReasonBox].
+const reasonText = TextStyle(
+    fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onWarning);
+
 /// Why the button is off, or why the last try was refused. When it is that the
-/// ledger cannot be used, [block], there is a button to try again.
+/// ledger cannot be used, [block], there is a button to try again, or to start
+/// over if it is damaged.
 class ReasonBox extends StatelessWidget {
   const ReasonBox(this.text, {super.key, this.block});
 
@@ -235,16 +241,13 @@ class ReasonBox extends StatelessWidget {
                       color: AppColors.onWarning, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(text,
-                        style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.onWarning)),
+                    child: Text(text, style: reasonText),
                   ),
                 ],
               ),
             ),
             if (block == TradeBlock.storage) const _RetryButton(),
+            if (block == TradeBlock.ledgerDamaged) const StartOverButton(),
           ],
         ),
       );
@@ -268,15 +271,28 @@ class _RetryButtonState extends State<_RetryButton> {
   }
 
   @override
+  Widget build(BuildContext context) =>
+      ReasonButton(AppLocalizations.of(context)!.offlineRetry,
+          onPressed: _busy ? null : _retry);
+}
+
+/// The button in a [ReasonBox].
+class ReasonButton extends StatelessWidget {
+  const ReasonButton(this.label, {super.key, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
   Widget build(BuildContext context) => TextButton(
-        onPressed: _busy ? null : _retry,
+        onPressed: onPressed,
         style: TextButton.styleFrom(
           foregroundColor: AppColors.onWarning,
           disabledForegroundColor: AppColors.onWarning.withValues(alpha: 0.75),
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 28),
         ),
-        child: Text(AppLocalizations.of(context)!.offlineRetry,
+        child: Text(label,
             style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 decoration: TextDecoration.underline)),

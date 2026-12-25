@@ -151,6 +151,21 @@ void main() {
           findsOneWidget);
     });
 
+    test('a damaged ledger', (tester, app) async {
+      await app.openPortfolio();
+      await app.damageLedger();
+      await tester.ensureVisible(find.text('Yeniden başla'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yeniden başla'));
+      await tester.pumpAndSettle();
+      for (final text in ['Vazgeç', 'Yeniden başla']) {
+        final button = find.widgetWithText(FilledButton, text);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(button.hitTestable(), findsOneWidget);
+      }
+    });
+
     test('a new level', levelUp: true, (tester, app) async {
       await tester.ensureVisible(find.text('Devam'));
       await tester.pumpAndSettle();

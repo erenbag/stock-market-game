@@ -10,6 +10,8 @@ String tradeBlockText(AppLocalizations l10n, TradeBlock block) =>
       TradeBlock.loading => l10n.blockLoading,
       TradeBlock.clockUnsynced => l10n.blockClockUnsynced,
       TradeBlock.storage => l10n.blockStorage,
+      TradeBlock.ledgerDamaged => l10n.blockLedgerDamaged,
+      TradeBlock.marketReset => l10n.blockMarketReset,
       TradeBlock.appOutdated => l10n.blockAppOutdated,
       TradeBlock.clockBehind => l10n.blockClockBehind,
       TradeBlock.dataEnded => l10n.blockDataEnded,
@@ -31,6 +33,8 @@ String tradeErrorText(AppLocalizations l10n, TradeError error) =>
       TradeError.alreadyClosed => l10n.errorAlreadyClosed,
       TradeError.overflow => l10n.errorOverflow,
       TradeError.storage => l10n.errorStorage,
+      TradeError.ledgerDamaged => l10n.blockLedgerDamaged,
+      TradeError.marketReset => l10n.blockMarketReset,
       TradeError.levelLocked => l10n.errorLevelLocked,
     };
 

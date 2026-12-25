@@ -410,6 +410,14 @@ class LedgerRows {
           LessonPopupsCompanion.insert(lessonId: id, seenMs: timeMs),
           onConflict: DoNothing());
 
+  Future<Map<String, String>> readSettings() async => {
+        for (final row in await _db.select(_db.settings).get())
+          row.key: row.value,
+      };
+
+  Future<bool> hasTrade() async =>
+      (await (_db.select(_db.trades)..limit(1)).get()).isNotEmpty;
+
   /// The settings that are whole numbers.
   Future<Map<String, int>> readIntSettings() async => {
         for (final row in await _db.select(_db.settings).get())
@@ -426,7 +434,7 @@ class LedgerRows {
       );
 
   /// Stores [value] whatever was there; null removes the setting.
-  Future<void> writeSetting(String key, int? value) async {
+  Future<void> writeSetting(String key, Object? value) async {
     if (value == null) {
       await (_db.delete(_db.settings)..where((s) => s.key.equals(key))).go();
     } else {

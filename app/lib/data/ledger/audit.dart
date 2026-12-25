@@ -163,6 +163,16 @@ Future<List<String>> runAudit(
   });
 }
 
+/// Whether SQLite finds the file of [db] intact and [runAudit] finds nothing.
+/// Throws if the ledger cannot be read. A ledger without its starting state is
+/// not sound.
+Future<bool> isLedgerSound(LedgerDatabase db) async {
+  final rows = await db.customSelect('PRAGMA integrity_check').get();
+  return rows.length == 1 &&
+      rows.single.data.values.single == 'ok' &&
+      (await runAudit(db)).isEmpty;
+}
+
 const _sqliteError = 1;
 
 /// A-13: replays all trades and compares quantity, cost and kind with

@@ -523,6 +523,28 @@ void main() {
         h.dispose();
       });
 
+      tradingTest('a damaged ledger, the question and a failure', height: 640,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.openPortfolio();
+        await app.damageLedger();
+        await check(tester);
+        await tester.ensureVisible(find.text('Yeniden başla'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Yeniden başla'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        app.account.failNextStartOver = true;
+        final confirm = find.widgetWithText(FilledButton, 'Yeniden başla');
+        await tester.ensureVisible(confirm);
+        await tester.pumpAndSettle();
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Yeniden başlanamadı'), findsOneWidget);
+        await check(tester);
+        h.dispose();
+      });
+
       tradingTest('portfolio, from top to bottom', market: fundMarket,
           height: 640, textScale: scale, (tester, app) async {
         final h = tester.ensureSemantics();

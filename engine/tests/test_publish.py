@@ -456,6 +456,18 @@ def test_add_prices_daily_candles_use_market_day_and_split_equals_whole():
     assert all(k.t_ms % HOUR == 0 for k in whole.candles_1h["X"])
 
 
+def test_first_daily_candle_is_never_trimmed():
+    # The app recognises a market by it (app/lib/domain/market_marker.dart).
+    first = Candle(LAUNCH, 4000, 4100, 3950, 4050)
+    last = Candle(LAUNCH + 9 * DAY, 4200, 4300, 4100, 4210)
+    data = PublicData(
+        candles_1m={"X": [first, last]}, candles_1d={"X": [first, last]}
+    )
+    data.trim(LAUNCH + 509 * DAY)
+    assert data.candles_1m == {"X": []}
+    assert data.candles_1d == {"X": [Candle(LAUNCH, 4000, 4100, 3950, 4050), last]}
+
+
 def test_trim_keeps_dividends_400_days_but_news_and_earnings_30_days():
     now = LAUNCH
     data = PublicData(

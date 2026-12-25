@@ -190,18 +190,25 @@ class _MiniTaskState extends State<_MiniTask> {
   /// Why the last try to store the lesson failed, as it was then.
   TradeBlock? _notSaved;
 
-  bool _hadProgress = false;
+  /// Whether there was an account that a lesson can be stored in.
+  bool _couldSave = false;
 
   bool get _isRight => _answer == widget.task.answer;
 
-  /// Stores an answer that was given before there was an account, once there is
-  /// one. A failure after that is not tried again without the player.
+  bool get _isDamaged =>
+      AppScope.accountOf(context).tradeBlock(AppScope.of(context).nowMs()) ==
+      TradeBlock.ledgerDamaged;
+
+  /// Stores an answer that was given before there was an account, or while its
+  /// ledger was damaged, once there is one that works. A failure after that is
+  /// not tried again without the player.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final hasProgress = AppScope.accountOf(context).progress != null;
-    final appeared = hasProgress && !_hadProgress;
-    _hadProgress = hasProgress;
+    final canSave =
+        AppScope.accountOf(context).progress != null && !_isDamaged;
+    final appeared = canSave && !_couldSave;
+    _couldSave = canSave;
     if (appeared && _notSaved != null && !_saving) unawaited(_save());
   }
 
@@ -288,7 +295,8 @@ class _MiniTaskState extends State<_MiniTask> {
             ),
           ),
         ] else if (_notSaved case final reason?)
-          ..._notSavedNote(l10n, reason),
+          ..._notSavedNote(
+              l10n, _isDamaged ? TradeBlock.ledgerDamaged : reason),
       ],
     );
   }
@@ -297,10 +305,12 @@ class _MiniTaskState extends State<_MiniTask> {
         const SizedBox(height: 4),
         ReasonBox(switch (reason) {
           TradeBlock.storage => l10n.lessonNotSavedStorage,
+          TradeBlock.ledgerDamaged => l10n.lessonNotSavedDamaged,
           TradeBlock.appOutdated => l10n.lessonNotSavedOutdated,
           _ => l10n.lessonNotSavedNoAccount,
-        }),
-        if (reason != TradeBlock.appOutdated) ...[
+        }, block: reason == TradeBlock.ledgerDamaged ? reason : null),
+        if (reason != TradeBlock.appOutdated &&
+            reason != TradeBlock.ledgerDamaged) ...[
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _saving ? null : () => unawaited(_save(again: true)),
