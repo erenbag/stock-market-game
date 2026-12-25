@@ -9,7 +9,7 @@ from market_engine.universe import build_universe
 
 ROOT = Path(__file__).resolve().parents[2]
 
-BANNED = ("kazan", "gerçek borsa", "sinyal")
+BANNED = ("kazan", "gerçek borsa", "sinyal", "en iyi", "ücretsiz")
 
 # Large companies on the real exchange. The game has invented ones only.
 REAL_COMPANIES = (
@@ -66,8 +66,13 @@ def test_name_is_written_in_its_own_block_only(texts, config):
 
 
 @pytest.mark.parametrize("name", ["ad", "kisa-aciklama", "uzun-aciklama"])
-def test_no_banned_word_and_no_real_company(texts, name):
-    assert words_found(texts[name], BANNED + REAL_COMPANIES) == []
+def test_no_banned_word(texts, name):
+    assert words_found(texts[name], BANNED) == []
+
+
+@pytest.mark.parametrize("name", ["ad", "kisa-aciklama", "uzun-aciklama"])
+def test_no_real_company(texts, name):
+    assert words_found(texts[name], REAL_COMPANIES) == []
 
 
 @pytest.mark.parametrize(
@@ -76,11 +81,16 @@ def test_no_banned_word_and_no_real_company(texts, name):
         ("Para kazanmanın yolu", "kazan"),
         ("GERÇEK BORSADA oyna", "gerçek borsa"),
         ("Al SİNYALİ", "sinyal"),
-        ("İŞ BANKASI'nın hissesi", "İş Bankası"),
+        ("EN İYİSİ bu", "en iyi"),
+        ("ÜCRETSİZDİR", "ücretsiz"),
     ],
 )
-def test_words_are_found_in_capitals_and_with_suffixes(text, word):
-    assert words_found(text, BANNED + REAL_COMPANIES) == [word]
+def test_banned_words_are_found_in_capitals_and_with_suffixes(text, word):
+    assert words_found(text, BANNED) == [word]
+
+
+def test_real_companies_are_found_in_capitals_and_with_suffixes():
+    assert words_found("İŞ BANKASI'nın hissesi", REAL_COMPANIES) == ["İş Bankası"]
 
 
 @pytest.mark.parametrize(
