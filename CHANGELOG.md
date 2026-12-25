@@ -16,7 +16,7 @@ and the project follows [Semantic Versioning](https://semver.org/) (`0.x` until 
 - Config: the engine and `sync_config` reject a `commission_rate` outside 0 <= rate < 1.
 - Publish and genesis retry the Pages deploy once after a 20 s pause; deploy-pages can miss an artifact uploaded moments earlier in the same job (actions/deploy-pages#451). Seen on the first live genesis.
 
-Phase 6a: new news model, to be tagged `engine-v0.4.0`. It is dormant: `LIVE_SCHEDULE` is empty, so published prices do not change yet (ADR-0012).
+Phase 6a: new news model, to be tagged `engine-v0.4.0`. It goes live at 2026-12-28T00:00:00Z (`LIVE_SCHEDULE`); prices before that moment do not change (ADR-0012).
 
 ### Added
 - Engine: news model 2. About 90 % of the effect of an item is in its first tick; the hour after it is uncertain. New kinds `major` and `long_term` (effect runs 21 days); every rumour is confirmed (7 in 10) or denied after 10 minutes to 24 hours (`rumor_confirmed`, `rumor_denied`). Some news leaks a little beforehand, and moves of the same size happen without news.

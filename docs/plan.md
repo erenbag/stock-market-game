@@ -265,13 +265,13 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinl
 
 ## Faz 6: Haber ve eğitim
 
-**Önce 6a (motor):** yeni haber modeli ([plan](superpowers/plans/2026-12-23-faz-6a-haber-modeli.md), [ADR-0012](adr/0012-news-effect-at-once.md)). İlk PR modeli uykuda getirir (`LIVE_SCHEDULE` boş), ikincisi geçiş anını yazar. İlki birleşti ([PR #87](https://github.com/erenbag/stock-market-game/pull/87)); geçiş anı henüz yazılmadı.
+**Önce 6a (motor):** yeni haber modeli ([plan](superpowers/plans/2026-12-23-faz-6a-haber-modeli.md), [ADR-0012](adr/0012-news-effect-at-once.md)). İlk PR (#87) modeli uykuda getirdi, ikincisi geçiş anını yazdı: 2026-12-28 00.00 UTC (Türkiye 03.00). Durum sürüm 3'ü getirdiği için geri alınmaz ([`runbook.md`](runbook.md) 15).
 
 **Durum (2026-12-25):** 6.1-6.5'in kodu `worktree-phase-6-education` dalında bitti. Açık olanlar:
 
-- telefonda ölçüm ve deneme (NFR-01, NFR-02, TalkBack, Faz 5 sürümünün üstüne kurulum), fazın son incelemesi, PR (önce Faz 5, PR #80, birleşir);
+- telefonda ölçüm ve deneme (NFR-01, NFR-02, TalkBack, Faz 5 sürümünün üstüne kurulum), PR (önce Faz 5, PR #80, birleşir);
 - küçük ve büyük ofis görselleri: dosyaları gelene kadar 2. ve 3. seviyede ev masası görünür (`office_picture.dart`);
-- yayın şartı: `haber` ve `tuzak-soylenti` dersleri yeni haber modelini anlatır. Bu dersleri taşıyan sürüm oyunculara en erken model geçişinden **7 gün sonra** verilir: eski modelin söylentileri 7 gün listede kalır ve sonuçları hiç gelmez.
+- yayın şartı: `haber` ve `tuzak-soylenti` dersleri yeni haber modelini anlatır. Bu dersleri taşıyan sürüm oyunculara en erken model geçişinden **7 gün sonra** (4 Ocak 2027) verilir: eski modelin söylentileri 7 gün listede kalır ve sonuçları hiç gelmez.
 
 **Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
 **Test yaklaşımı:** seviye kuralları için saf birim testleri (`LevelRules.evaluate(portfolioHistory) -> Level`), ders içeriği için içerik doğrulama testi (her dersin anlatım/örnek/mini görevi var, "Unutma: gerçek hayatta" notu gereken derslerde var), widget testleri.

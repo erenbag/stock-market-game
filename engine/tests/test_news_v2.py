@@ -569,9 +569,10 @@ def test_earnings_effects():
 # --- Frozen inputs and templates ---------------------------------------------------------
 
 
-def test_model_is_frozen_and_not_live_yet():
+def test_model_is_frozen_and_live_from_28_december():
     assert MODELS == {2: NewsModel(2)}
-    assert LIVE_SCHEDULE == ()
+    # 2026-12-28T00:00:00Z. Published prices depend on this row: never change it.
+    assert LIVE_SCHEDULE == ((2, 1798416000000),)
     with pytest.raises(FrozenInstanceError):
         MODEL.accuracy = 0.8
 
