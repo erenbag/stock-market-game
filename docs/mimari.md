@@ -71,7 +71,7 @@ Akış: motor durumu okur, ilerler, pencereleri yazar (ADR-0001, 0003, 0004); Pa
 
 ### Haber ve seviye akışı (Faz 6)
 
-1. Haber listesi her tick'te bir kez hesaplanır; liste ve okunmamış noktası aynı sonucu kullanır. Uygulama öne gelince ilk yenileme bitene kadar haber saati durur (`MarketController.checkedNowMs`), sunucuya ulaşılmadan hiçbir haber "görüldü" sayılmaz (`clockChecked`).
+1. Haber listesi her tick'te bir kez hesaplanır; liste ve okunmamış noktası aynı sonucu kullanır. Uygulama öne gelince ilk yenileme bitene kadar haber saati durur; soğuk açılışta da ilk yenileme bitene kadar verinin üretildiği anı geçmez (`MarketController.checkedNowMs`; değer tablosundaki bilançolar da bu saate bakar). Sunucuya ulaşılmadan hiçbir haber "görüldü" sayılmaz (`clockChecked`).
 2. Seviye; defter açılınca, piyasa günü kapanınca, yeni veri inince ve ders bitince değerlendirilir ([`veri-modeli.md`](veri-modeli.md) §6). Şartlar üretilen `levelRules`'tan gelir.
 3. Kilitler ekranda gösterilir, ama yeni zarar kesi ve sektör fonu alımını reddeden defterdir (`levelLocked`). Mum, gösterge ve değer tablosu yalnız ekranda kilitlidir; fiyatı etkilemezler.
 4. Ders pop-up'ı (`LessonOffers`) ve seviye penceresi (`LevelUpWindow`) uygulamanın gezginini izler; açık pencerenin üstüne çıkmaz, onun kapanmasını bekler.

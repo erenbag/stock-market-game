@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stockgame/data/market_repository.dart';
+import 'package:stockgame/data/schema.dart';
 
 import '../support/chart_market.dart';
 import '../support/trading_app.dart';
@@ -103,6 +107,32 @@ void main() {
     await app.tickAt(noon + 10000);
     // 44.00 x 1000000 / 3120000.00 and 44.00 / 24.00.
     for (final text in ['44,00', '14,10', '1,83']) {
+      expect(_inRow('FNDK', text), findsOneWidget, reason: text);
+    }
+  });
+
+  tradingTest('a report counts only once the clock is checked',
+      market: () => valuationMarket(nextFndk: 4400, nextReports: const [
+            EarningsRecord(
+                companyId: 'FNDK',
+                timeMs: noon + 600000,
+                netIncomeKurus: 18000000,
+                bookValuePerShareKurus: 2750),
+          ]), (tester, app) async {
+    await _open(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    app.now = noon + 1200000;
+    final refresh = app.source.refreshGate = Completer<RefreshResult>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    // The price is that of the other screens, the reports are the old ones.
+    for (final text in ['44,00', '14,10', '1,83']) {
+      expect(_inRow('FNDK', text), findsOneWidget, reason: text);
+    }
+    refresh.complete(RefreshResult.unchanged);
+    await tester.pumpAndSettle();
+    // 44.00 x 1000000 / (360000.00 x 13) and 44.00 / 27.50.
+    for (final text in ['44,00', '9,40', '1,60']) {
       expect(_inRow('FNDK', text), findsOneWidget, reason: text);
     }
   });

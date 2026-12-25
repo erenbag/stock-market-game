@@ -53,8 +53,10 @@ MarketSnapshot newsMarket(
   int hours = 4,
   List<EarningsRecord> earnings = const [],
   List<DividendRecord> dividends = const [],
+  int generatedAtMs = 0,
 }) =>
     handSnapshot(
+      generatedAtMs: generatedAtMs,
       universe: newsUniverse,
       windows: [
         ticksFrom(noon, {

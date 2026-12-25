@@ -12,14 +12,15 @@ MarketSnapshot handSnapshot({
   List<EarningsRecord> earnings = const [],
   List<NewsItem> news = const [],
   Universe universe = const Universe(sectors: [], companies: [], funds: []),
+  int generatedAtMs = 0,
 }) {
   return MarketSnapshot(
-    manifest: const Manifest(
+    manifest: Manifest(
       schemaVersion: 1,
-      generatedAtMs: 0,
+      generatedAtMs: generatedAtMs,
       tickSeconds: 10,
-      windows: [],
-      files: {},
+      windows: const [],
+      files: const {},
     ),
     universe: universe,
     windows: windows,

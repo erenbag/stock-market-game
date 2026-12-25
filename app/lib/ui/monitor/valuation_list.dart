@@ -56,15 +56,19 @@ class _ValuationListState extends State<ValuationList> {
           trigger: LessonTrigger.valuationTable,
           child: _table(
               context,
-              _rows(snapshot, playback, controller.nowMs()),
+              _rows(snapshot, playback,
+                  now: controller.nowMs(),
+                  reportsUntil: controller.checkedNowMs()),
               controller.status == MarketStatus.stale),
         );
       },
     );
   }
 
-  List<ValueRow> _rows(
-          MarketSnapshot snapshot, MarketPlayback playback, int now) =>
+  /// The prices are those of the other screens at [now]. A report is news, so
+  /// it counts from when the news list may show it.
+  List<ValueRow> _rows(MarketSnapshot snapshot, MarketPlayback playback,
+          {required int now, required int reportsUntil}) =>
       sortValueRows([
         for (final company in snapshot.universe.companies)
           switch (playback.priceAt(company.id, now)) {
@@ -73,7 +77,7 @@ class _ValuationListState extends State<ValuationList> {
                 priceKurus: price,
                 ratios: price == null
                     ? const Valuation()
-                    : valuationAt(snapshot, company, price, now),
+                    : valuationAt(snapshot, company, price, reportsUntil),
               ),
           },
       ], _column, descending: _descending);

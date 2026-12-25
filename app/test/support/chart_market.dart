@@ -63,7 +63,10 @@ MarketSnapshot _withHours(List<int> closes) {
 /// Four companies at [noon]. Fındıkvadi: 40.00 x 1000000 / (4 x 60000.00 x 13)
 /// = 12.82 and 40.00 / 24.00 = 1.67. Çaybahçe has only 3 reports, Derinsu has
 /// no price. The tick after [noon] Fındıkvadi is at [nextFndk].
-MarketSnapshot valuationMarket({int nextFndk = 4000}) {
+MarketSnapshot valuationMarket({
+  int nextFndk = 4000,
+  List<EarningsRecord> nextReports = const [],
+}) {
   Company company(String id, String name) => Company(
       id: id, name: name, sectorId: 'food', sharesOutstanding: 1000000);
   List<EarningsRecord> reports(String id, int count,
@@ -99,6 +102,7 @@ MarketSnapshot valuationMarket({int nextFndk = 4000}) {
       ...reports('DRSU', 4, net: 6000000, book: 2400),
       ...reports('CYBH', 3, net: 6000000, book: 2288),
       ...reports('AKMH', 4, net: 2403846, book: 1218),
+      ...nextReports,
     ],
   );
 }

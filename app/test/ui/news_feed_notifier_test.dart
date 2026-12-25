@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stockgame/data/ledger/progress_store.dart';
+import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/news/news_feed_notifier.dart';
 
@@ -52,6 +55,32 @@ void main() {
     feed.dispose();
     ticks.tick();
     expect(told, 2);
+  });
+
+  test('at a cold start nothing from after the data was made', () async {
+    final source = FakeSource(
+        cached: newsMarket([
+          newsAt(-60, 'major', 'breakthrough'),
+          newsAt(3600, 'fundamental', 'recall'),
+        ], generatedAtMs: noon),
+        deviceNowMs: () => noon + 7200000); // 2 h ahead
+    final refresh = source.refreshGate = Completer<RefreshResult>();
+    final market = MarketController(source: source);
+    addTearDown(market.dispose);
+    final feed = NewsFeedNotifier(market: market, ticker: _Ticks());
+    addTearDown(feed.dispose);
+    final seen = _progress(tab: noon - 60000);
+    unawaited(market.start());
+    await pumpEventQueue();
+    expect([for (final i in feed.items) i.timeMs], [noon - 60000]);
+    expect((feed.isUnread(seen), feed.canMark), (false, false));
+
+    source.clock.offsetMs = 5000 - 7200000; // the server knows better
+    refresh.complete(RefreshResult.unchanged);
+    await pumpEventQueue();
+    expect([for (final i in feed.items) i.timeMs], [noon - 60000]);
+    expect((feed.nowMs, feed.isUnread(seen), feed.canMark),
+        (noon + 5000, false, true));
   });
 
   test('up to when news counts as seen', () {

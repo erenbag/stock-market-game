@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
@@ -41,6 +42,9 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   int? _heldNowMs;
   bool _clockChecked = false;
 
+  /// Whether a refresh that counts has ended since the start, well or not.
+  bool _clockTried = false;
+
   /// True while a refresh is running (the retry button disables itself).
   bool get refreshing => _inFlight != null;
 
@@ -68,10 +72,19 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   /// Server-estimated "now" in epoch ms.
   int nowMs() => _source.clock.nowMs();
 
-  /// [nowMs], but it stands still from a pause until the first refresh after
-  /// the resume has ended, well or not: the device clock may have been changed
-  /// in between. For what must not show the future even for a moment.
-  int checkedNowMs() => _heldNowMs ?? nowMs();
+  /// [nowMs] for what must not show the future even for a moment: the device
+  /// clock may have been changed while the app was closed or paused. So until
+  /// the first refresh has ended it is at most the time the data was made, and
+  /// from a pause until the first refresh after the resume has ended it stands
+  /// still. A failed refresh ends both too, and then this is as wrong as
+  /// [nowMs] (decided, issue #84).
+  int checkedNowMs() {
+    final now = _heldNowMs ?? nowMs();
+    final snapshot = _snapshot;
+    return _clockTried || snapshot == null
+        ? now
+        : min(now, snapshot.manifest.generatedAtMs);
+  }
 
   /// Whether the server has been reached since the start and the last pause.
   /// If not, [nowMs] may be wrong by as much as the device clock was changed.
@@ -167,6 +180,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     if (_disposed) return;
     _settled = true;
     if (!_inFlightIsOld) {
+      _clockTried = true;
       _heldNowMs = null;
       _clockChecked |= reached;
     }
