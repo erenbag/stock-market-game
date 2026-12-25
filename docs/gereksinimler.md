@@ -86,17 +86,39 @@ Kod vardır (Faz 6). Küçük ve büyük ofis görselleri henüz yoktur; 2. ve 3
 - Verilen: büyük ofis. Olduğunda: haber akışı izlenir. O zaman: haber erken ya da fiyat ucuz verilmez (ofis rahatlık sağlar, kazanç sağlamaz).
 
 ### FR-13 Kayıtsız (misafir) oynama
-Kaynak: Ekranlar (giriş). Faz 7.
-- Verilen: yeni kurulum. Olduğunda: uygulama açılır. O zaman: kayıt istenmeden oynanır (anonim kimlik); misafire silme uyarısı yalnızca bir kez gösterilir.
+Kaynak: Ekranlar (giriş). Faz 7. İlk mağaza sürümü yalnız misafirle çıkar ([ADR-0013](adr/0013-guest-without-server-identity.md)).
+- Verilen: yeni kurulum. Olduğunda: uygulama açılır. O zaman: kayıt istenmeden oynanır; misafirin sunucuda kimliği yoktur ve sunucuya oyuncu verisi gitmez.
+- Verilen: uyarıyı görmemiş misafir. Olduğunda: ilk işlemini yapar (tur geçildiyse de). O zaman: bir kez "İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya da telefon değiştirirsen kaybolur." yazar; aynı bilgi Profil'de kalıcı durur.
 
-### FR-14 Hesaba bağlama
-Kaynak: Ekranlar (giriş), Teknik yapı. Faz 7.
-- Verilen: ilerlemesi olan misafir. Olduğunda: Google ya da e-postayla hesap açar. O zaman: aynı kimlik hesaba bağlanır, ilerleme kaybolmaz ve yeni cihazda geri yüklenir.
+### FR-14 Hesap ve geri yükleme
+Kaynak: Ekranlar (giriş), Teknik yapı. Faz 7, Bölüm C: ilk mağaza sürümünden sonraki sürüm.
+- Verilen: ilerlemesi olan misafir. Olduğunda: hesap açar (Google; e-posta ayrıca kararlaştırılır). O zaman: defter hesaba yüklenir, telefondaki ilerleme değişmez.
+- Verilen: hesabında kopya olan oyuncu. Olduğunda: yeni telefonda giriş yapar. O zaman: defter geri gelir; para, hisse, emir, unvan ve dersler aynıdır.
 
 ### FR-15 Tur ve "Sen yokken" özeti
 Kaynak: Ekranlar (akış). Faz 7.
-- Verilen: ilk giriş. Olduğunda: 2 dakikalık tur başlar. O zaman: oyuncu ilk alımı yapar (tur geçilebilir).
-- Verilen: oyuncu bir süre yoktu. Olduğunda: uygulama açılır. O zaman: "Sen yokken" özeti fiyat değişimini, haberleri, temettüyü ve tetiklenen zarar keseni gösterir.
+
+**Tur** (en çok 2 dakika):
+- Verilen: hiç işlemi olmayan yeni defter ve inmiş piyasa verisi. Olduğunda: uygulama açılır. O zaman: tur gerçek ekranların üstünde adım adım ilerler: monitöre dokun → bir hisse seç → AL → adet gir ve onayla → "İlk hisseni aldın. Değeri Portföy'de." Veri yoksa tur bekler.
+- Verilen: tur. O zaman: alım gerçektir (deftere yazılır, komisyon kesilir), hazır adet 1'dir, hisseyi oyuncu seçer ve bunun öneri olmadığı yazar. "Turu geç" her adımda görünür. Tur sırasında ders pop-up'ı çıkmaz ve görüldü sayılmaz.
+- Verilen: tur bitmeden kapanan uygulama. Olduğunda: yeniden açılır. O zaman: tur baştan başlar; alım yapıldıysa bitmiş sayılır. Geçilen ya da biten tur bir daha çıkmaz.
+
+**"Sen yokken" özeti:**
+- Verilen: uygulamadan ayrılmış oyuncu. Olduğunda: geri döner, sunucuya ulaşılır ve kaçan olaylar uygulanır. O zaman: aşağıdaki tabloya göre özet görünür. İnternet yoksa özet bekler, oyun beklemez.
+
+| Yokluk | Para olayı var | Para olayı yok |
+| --- | --- | --- |
+| 1 saatten az | Altta kısa bildirim, pencere yok | Hiçbir şey |
+| 1-8 saat | Pencere | Hiçbir şey |
+| 8 saat - 7 gün | Pencere: değer değişimi, olaylar, en çok 3 haber | Aynı pencere, "Emirlerinde ve temettüde hareket olmadı" |
+| 7 günden çok | Aynı; süre günle yazılır, "7 günden eski haberlerin çoğu listede yok" eklenir | Aynı |
+
+- **Para olayı:** zarar kes satışı, kapanan zarar kes, gerçekleşen ya da gerçekleşmeyen fon emri, 0'dan büyük temettü. En yeni 5 satır yazılır, fazlası "ve {n} hareket daha" olur ve Portföy'e götürür. Yokluk 2 günü geçtiyse ve satış varsa fiyatın yaklaşık olduğu yazılır.
+- **Süre ve değer:** süre piyasa zamanıyla (imleçle) ölçülür, cihaz saatiyle değil. Değer değişimi = şimdiki toplam − ayrılırkenki toplam; biri bilinmiyorsa satır çıkmaz.
+- **Haber:** yalnız eldeki ya da yokken satılan şirketlerin en yeni 3 haberi; iyi/kötü etiketi ve "al/sat" sözü yoktur. Yeni unvan varsa tek satır yazılır.
+- Verilen: özet görülmeden kapanan uygulama. Olduğunda: yeniden açılır. O zaman: aynı özet yeniden çıkar; görülen özet bir daha çıkmaz.
+- Verilen: açılışta birden çok pencere. O zaman: sıra tur ya da piyasa sıfırlama → özet → seviye penceresi → ders pop-up'ıdır; pencere pencerenin üstüne çıkmaz, açık işlem penceresi beklenir.
+- Verilen: açık uygulama. Olduğunda: zarar kes çalışır ya da fon emri kapanır. O zaman: aynı cümle altta bildirim olarak bir kez görünür.
 
 ### FR-16 Gezinme ve ekranlar
 Kaynak: Ekranlar ve akış. Faz 4.
@@ -127,12 +149,12 @@ Kaynak: Teknik yapı (yayın). Faz 3.
 | NFR-04 | İlk indirme boyutu | ≤ 2 MB (1 yıllık geçmiş dahil); ölçülen 815 KiB (2026-12-17) | Öneri |
 | NFR-05 | Yayın hattı gecikme toleransı | ≥ 6 sa (pencere 12 sa, her çalışmada yenilenir) | Öneri |
 | NFR-06 | Determinizm | Aynı tohum ve girdi aynı çıktı; bölünmüş ve tek seferlik ilerleme aynı | Karar |
-| NFR-07 | Kişisel veri en az | Misafir anonim; hesapta yalnızca giriş kimliği ve ilerleme | Karar |
+| NFR-07 | Kişisel veri en az | Misafirden hiçbir kişisel veri toplanmaz; hesapta (sonraki sürüm) yalnızca e-posta, kullanıcı kimliği ve ilerleme | Karar |
 | NFR-08 | Yaş uyumu | Play Console'da 13+; gerçek para, şans kutusu, yatırım tavsiyesi yok | Karar |
 | NFR-09 | Erişilebilirlik | Yazı ölçeği %200'de taşma yok; renge tek başına anlam yüklenmez (▲▼ simgesi de var) | Öneri |
 | NFR-10 | Çeviri hazırlığı | Ekran metni ARB'de, motor `template_id`+`params`; ilk sürüm Türkçe | Karar |
 | NFR-11 | Yön | Yalnızca dikey; yatay zorlamada dikey kalır | Karar |
-| NFR-12 | Desteklenen en eski Android | Flutter varsayılanı `flutter.minSdkVersion` (`app/android/app/build.gradle.kts`; Flutter 3.50.3 için API 24, Android 7.0) | Mevcut ayar, onay bekliyor |
+| NFR-12 | Desteklenen en eski Android | `minSdk` 24 (Android 7.0). Bugün `flutter.minSdkVersion` ile aynıdır (`app/android/app/build.gradle.kts`, Flutter 3.50.3); Flutter yükseltmesi bu değeri kendiliğinden değiştirmemelidir | Karar (2026-12-25) |
 | NFR-13 | Para doğruluğu | Kuruş tamsayı, en çok 2 ondalık; kuruş altı yarım yukarı | Karar |
 | NFR-14 | Gizli bilgi | Tohum, anahtar, imza dosyaları ve Supabase servis anahtarı commit edilmez | Karar (`CLAUDE.md`; Supabase: [ADR-0008](adr/0008-supabase-instead-of-firebase.md)) |
 
@@ -211,10 +233,10 @@ Uydurulmadı; karar gelene kadar ilgili değer "öneri"dir.
 1. **Uygulama açılış süresi (NFR-02):** ≤ 3 sn hedefi karar değil; "orta segment" cihaz tanımı yok. Faz 4'te referans cihaz Samsung Galaxy A36 5G seçildi ve ölçüldü (ortanca 480 ms); hedef hâlâ öneri.
 2. **İlk indirme boyutu (NFR-04):** ≤ 2 MB hedefi öneri; canlıya almada ölçüldü: 1 yıllık geçmiş ve 3 tick penceresiyle 834.648 bayt (815 KiB; en büyüğü `candles/1m.json.gz` 292 KiB) (APK boyutu bu sayıya dahil mi, ayrı mı?).
 3. **Gecikme toleransı (NFR-05):** ≥ 6 sa öneri. Pencere 12 sa ve her çalışma yeniler (`plan.md`); 6 sa hedefinin tanımı (en kötü çalıştırma boşluğu mu?) onaylanmalı.
-4. **Desteklenen en eski Android (NFR-12):** şimdilik Flutter varsayılanı (`flutter.minSdkVersion`); bilinçli bir karar verilmedi.
+4. **Desteklenen en eski Android (NFR-12):** kapandı (2026-12-25). `minSdk` 24, Android 7.0.
 5. **Erişilebilirlik (NFR-09):** %200 yazı ölçeği hedefi öneri; ekran okuyucu ve kontrast oranı kapsamı belirsiz.
 6. **AL ekranında risk göstergesi ve büyük alımda "Emin misin?":** kapandı (2026-12-23). Alım sonrası tek hissenin payı portföyün %50'sini aşınca uyarılır, engellenmez (FR-04).
-7. **"Sen yokken" özetinin kapsamı ve 2 dakikalık turun içeriği (`tasarim.md` > öneri):** FR-15 yalnızca asgari davranışı yazar.
+7. **"Sen yokken" özetinin kapsamı ve 2 dakikalık turun içeriği (`tasarim.md` > öneri):** kapandı (2026-12-25). Özet tablosu ve tur adımları FR-15'te.
 8. **Seviye atlama şartları ve unvanlar (FR-12):** kapandı (2026-12-23, #20). Şartlar FR-12'de ve `config/levels.json`'da; unvanlar Stajyer, Yatırımcı, Uzman. Rakamlar oynanışa göre değişebilir.
 9. **Zarar kes tetiği kapalıyken (FR-05):** kapandı (2026-12-23). Tick yoksa saatlik, sonra günlük mumdan bulunur (FR-05, `veri-modeli.md` §7).
 10. **Sinyalin tanımı (FR-10):** kapandı (2026-12-23). Sinyal = söylenti, tutması = doğrulanması (FR-10).

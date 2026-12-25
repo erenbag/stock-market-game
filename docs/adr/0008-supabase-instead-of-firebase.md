@@ -1,6 +1,6 @@
 # ADR-0008: Supabase (Firebase yerine)
 
-- **Durum:** Kabul edildi. `tasarim.md`'deki "Giriş: Firebase (öneri)" ifadesinin yerine geçer.
+- **Durum:** Kabul edildi. `tasarim.md`'deki "Giriş: Firebase (öneri)" ifadesinin yerine geçer. Anonim giriş ve `linkIdentityWithIdToken` ile bağlama kısmı 2026-12-25'te değişti: yerine [ADR-0013](0013-guest-without-server-identity.md) geçer; Supabase kararı geçerlidir.
 - **Tarih:** 2026-12-16
 
 ## Bağlam
