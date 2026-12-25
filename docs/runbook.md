@@ -44,6 +44,7 @@ Teşhis: çalışmanın logunda hangi adım kırıldığına ve `error:` satır�
 | `advance`: `the ... made again ... differ` (fiyat, mum, haber, bilanço, temettü ya da fon) | Yeniden üretilen veri yayımlanandan farklı | 15 |
 | `advance`: `published tick window ... is missing` ya da `... is unreadable` | Yayının bir fiyat dosyası eksik ya da bozuk | 4 |
 | `advance`/`drill`: `LIVE_SCHEDULE ...` (çıkış 2 ya da 3) | Geçiş çizelgesi hatalı: an pencere başında değil, sıra yanlış ya da model yok | 15 |
+| `advance`: `unsupported state version: 3 (expected 2; ...)` | Eski bir `Publish` "Re-run" ile çalıştırılmış; mesajdaki `genesis` önerisine uyma | `gh workflow run publish.yml --ref main` |
 | `advance`: `MARKET_SEED does not match` | Tohum yanlış/kayıp | 5 |
 | `advance`: durum çözülemiyor (GCM) | `STATE_KEY` yanlış/kayıp ya da durum bozuk | 5, 9 |
 | `... environment variable ... missing or empty` (çıkış 2) | Secret tanımlı değil | 6 (secret'ı ekle), sonra yeniden çalıştır |
