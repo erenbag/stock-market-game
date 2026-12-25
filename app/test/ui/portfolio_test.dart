@@ -36,7 +36,11 @@ MarketSnapshot _fullMarket() {
       sectors: base.universe.sectors,
       companies: [
         for (final id in ids)
-          Company(id: id, name: 'Bulutkuşu Yazılım $id', sectorId: 'tech'),
+          Company(
+              id: id,
+              name: 'Bulutkuşu Yazılım $id',
+              sectorId: 'tech',
+              sharesOutstanding: 120000000),
       ],
       funds: base.universe.funds,
     ),

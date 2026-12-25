@@ -1,4 +1,4 @@
-# Ekran tasarımları (Faz 4 ve 5)
+# Ekran tasarımları (Faz 4, 5 ve 6)
 
 Onay: 2026-12-18 (kullanıcı). Figma: https://www.figma.com/design/521ZnTmIDNU3gGGPwVcMpL
 ("borsa-oyunu — Faz 4", bölüm "Faz 4 ekranları"). Çelişkide `docs/tasarim.md` esastır.
@@ -22,7 +22,7 @@ Bileşenler: `StockRow` (Up/Down), `TabBar` (Ofis/Eğitim/Profil), `MonitorHeade
 
 ## Faz 5 ekranları (360×800 dp)
 
-Figma: aynı dosya, bölüm "Faz 5 ekranları". Durum: **çizildi 2026-12-23, kullanıcı onayı bekliyor**;
+Figma: aynı dosya, bölüm "Faz 5 ekranları". Durum: **çizildi 2026-12-23, onaylandı 2026-12-25**;
 kullanıcının "beklemeden devam et" talimatıyla kod bu çizimlere göre yazılır, istenen değişiklik sonradan uygulanır.
 
 | Çerçeve | İçerik |
@@ -41,6 +41,25 @@ kullanıcının "beklemeden devam et" talimatıyla kod bu çizimlere göre yazı
 | 20 · Portföy (boş) | Toplam değer, ilk alıma yönlendirme |
 
 Monitör başlığında nakdin üstünde "Portföy ▲ %x · Nakit" yazar (`docs/tasarim.md` > Ekranlar ve akış).
+
+## Faz 6 ekranları (360×800 dp)
+
+Durum: **onaylandı 2026-12-25**. Figma çağrı sınırı dolduğu için ekranlar Figma yerine bir HTML sayfasında çizildi (sayfa depoda değildir). Çizimden sonra değişen: iki mumun da içi dolu. Ofis görselleri geçicidir.
+
+| Çerçeve | İçerik |
+|---|---|
+| 21 · Monitör › Haber | Haber listesi; 3. çerçevedeki yer tutucunun yerini alır |
+| 22 · Hissenin haberleri | Hisse ekranındaki Haber düğmesinden açılır |
+| 23 · Ders listesi | Seviyelere bölünür, tamamlanma sayısı; 6a'nın yerini alır |
+| 24 · Ders sayfası | Anlatım, örnek, mini görev, "Unutma: gerçek hayatta" |
+| 25 · Pop-up | İlk karşılaşmada başlık ve tek cümle; "Dersi aç" / "Şimdi değil" |
+| 26 · Seviye penceresi | `config/levels.json`'daki her şart için bir satır ve ilerleme: hedef tutar, gün, en büyük hisse payı, ders. Satır sayısı sabit değildir; şart eklenince liste uzar |
+| 27 · Seviye atlama | Yeni unvan, ofis ve açılan araçlar |
+| 28, 29 · Küçük ofis, büyük ofis | 2. ve 3. seviyenin arka planı; monitör alanı aynı yerde kalır |
+| 30 · Kilitli araçlar | Kilit simgesi ve "2. seviyede açılır" |
+| 31 · Mum grafiği | Çizgi / Mum seçimi (2. seviye) |
+| 32 · Göstergeler | Ortalama ve RSI (3. seviye) |
+| 33 · Değer tablosu | Piyasa'nın üçüncü bölümü: F/K, PD/DD (3. seviye) |
 
 ## Belirteçler (`app/lib/ui/theme.dart`)
 

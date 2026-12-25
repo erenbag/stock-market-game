@@ -1,26 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
-import '../../data/market_snapshot.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
 import '../../domain/chart_series.dart';
+import '../../domain/lesson.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
+import '../education/lesson_popup.dart';
+import '../news/news_feed_notifier.dart';
+import '../news/stock_news_sheet.dart';
+import '../sector_names.dart';
 import '../theme.dart';
 import '../trade/trade_sheet.dart';
 import '../widgets/change_label.dart';
 import '../widgets/detail_parts.dart';
 import '../widgets/stale_banner.dart';
 import '../../market_controller.dart';
-import 'price_chart.dart';
+import 'stock_chart.dart';
 
-/// Builds the candle series for the chart; injectable for tests.
-typedef SeriesBuilder = List<Candle> Function(
-    MarketSnapshot, String, ChartPeriod, int nowMs);
-
-/// Stock detail: price, change, line chart and the buttons that open the
+/// Stock detail: price, change, chart and the buttons that open the
 /// buy/sell sheet. The company id arrives as the route argument.
 class StockScreen extends StatefulWidget {
   const StockScreen({
@@ -40,47 +40,22 @@ class StockScreen extends StatefulWidget {
 
 class _StockScreenState extends State<StockScreen> {
   Ticker? _ticker;
-  ChartPeriod _period = ChartPeriod.day;
+  NewsFeedNotifier? _news;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticker ??= Ticker(nowMs: AppScope.of(context).nowMs)..start();
+    final market = AppScope.of(context);
+    final ticker = _ticker ??= Ticker(nowMs: market.nowMs)..start();
+    _news ??= NewsFeedNotifier(
+        market: market, ticker: ticker, companyId: widget.companyId);
   }
 
   @override
   void dispose() {
+    _news?.dispose();
     _ticker?.dispose();
     super.dispose();
-  }
-
-  String _sectorName(AppLocalizations l10n, Universe u, String sectorId) {
-    for (final s in u.sectors) {
-      if (s.id != sectorId) continue;
-      return switch (s.nameKey) {
-        'sector_tech' => l10n.sectorTech,
-        'sector_energy' => l10n.sectorEnergy,
-        'sector_food' => l10n.sectorFood,
-        'sector_transport' => l10n.sectorTransport,
-        'sector_health' => l10n.sectorHealth,
-        _ => sectorId,
-      };
-    }
-    return sectorId;
-  }
-
-  void _showNews(AppLocalizations l10n) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      barrierLabel: l10n.windowClose,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(l10n.newsComingSoon, style: AppText.body),
-        ),
-      ),
-    );
   }
 
   @override
@@ -104,23 +79,13 @@ class _StockScreenState extends State<StockScreen> {
         final now = c.nowMs();
         final price = playback.priceAt(company.id, now);
         final bp = playback.changeTodayBp(company.id, now);
-        final candles = widget.seriesBuilder(snapshot, company.id, _period, now);
-        final closes = [for (final k in candles) k.c];
         final end = playback.dataEndMs;
-        return Scaffold(
+        final screen = Scaffold(
           body: SafeArea(
             child: Column(
               children: [
                 DetailHeader(
-                  trailing: OutlinedButton(
-                    onPressed: () => _showNews(l10n),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.accent,
-                      side: const BorderSide(color: AppColors.accent),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(l10n.stockNews),
-                  ),
+                  trailing: StockNewsButton(name: company.name, feed: _news!),
                 ),
                 if (c.status == MarketStatus.stale && end != null)
                   StaleBanner(lastUpdateMs: end),
@@ -133,7 +98,7 @@ class _StockScreenState extends State<StockScreen> {
                         Text(company.name, style: AppText.title),
                         const SizedBox(height: 2),
                         Text(
-                          '${company.id} · ${_sectorName(l10n, snapshot.universe, company.sectorId)}',
+                          '${company.id} · ${sectorName(l10n, snapshot.universe, company.sectorId)}',
                           style: const TextStyle(
                               fontSize: 13, color: AppColors.textMuted),
                         ),
@@ -152,17 +117,12 @@ class _StockScreenState extends State<StockScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        PriceChart(
-                          closes: closes,
+                        StockChart(
+                          snapshot: snapshot,
+                          companyId: company.id,
+                          nowMs: now,
                           color: changeColor(bp),
-                          semanticsLabel: l10n
-                              .stockChartSemantics(periodLabel(l10n, _period)),
-                        ),
-                        const SizedBox(height: 12),
-                        PeriodSelector(
-                          periods: ChartPeriod.values,
-                          selected: _period,
-                          onSelected: (p) => setState(() => _period = p),
+                          seriesBuilder: widget.seriesBuilder,
                         ),
                         const SizedBox(height: 24),
                         _tradeButtons(l10n, company),
@@ -174,6 +134,7 @@ class _StockScreenState extends State<StockScreen> {
             ),
           ),
         );
+        return LessonCue(trigger: LessonTrigger.stockScreen, child: screen);
       },
     );
   }

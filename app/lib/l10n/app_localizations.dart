@@ -104,8 +104,8 @@ abstract class AppLocalizations {
   /// No description provided for @officeLevelChip.
   ///
   /// In tr, this message translates to:
-  /// **'Seviye 1 · Stajyer · Ev masası'**
-  String get officeLevelChip;
+  /// **'Seviye {level} · {name} · {office}'**
+  String officeLevelChip(String level, String name, String office);
 
   /// No description provided for @officeMonitorLabel.
   ///
@@ -131,11 +131,479 @@ abstract class AppLocalizations {
   /// **'Profil'**
   String get tabProfile;
 
-  /// No description provided for @learnComingSoon.
+  /// No description provided for @learnYourLevel.
   ///
   /// In tr, this message translates to:
-  /// **'Dersler yakında'**
-  String get learnComingSoon;
+  /// **'Seviyen'**
+  String get learnYourLevel;
+
+  /// No description provided for @learnLevelName.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviye {level} · {name}'**
+  String learnLevelName(String level, String name);
+
+  /// No description provided for @learnNextLevel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonraki: {name}'**
+  String learnNextLevel(String name);
+
+  /// No description provided for @levelNameIntern.
+  ///
+  /// In tr, this message translates to:
+  /// **'Stajyer'**
+  String get levelNameIntern;
+
+  /// No description provided for @levelNameInvestor.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yatırımcı'**
+  String get levelNameInvestor;
+
+  /// No description provided for @levelNameExpert.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uzman'**
+  String get levelNameExpert;
+
+  /// No description provided for @officeLevelUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviye —'**
+  String get officeLevelUnknown;
+
+  /// No description provided for @officeNameHome.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ev masası'**
+  String get officeNameHome;
+
+  /// No description provided for @officeNameSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Küçük ofis'**
+  String get officeNameSmall;
+
+  /// No description provided for @officeNameBig.
+  ///
+  /// In tr, this message translates to:
+  /// **'Büyük ofis'**
+  String get officeNameBig;
+
+  /// No description provided for @levelNext.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonraki seviye: {name} · {office}'**
+  String levelNext(String name, String office);
+
+  /// No description provided for @levelTarget.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hedef değer'**
+  String get levelTarget;
+
+  /// No description provided for @levelTargetValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'{value} / {target}'**
+  String levelTargetValue(String value, String target);
+
+  /// No description provided for @levelTargetMet.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: toplam değerin hedefin üstünde.'**
+  String get levelTargetMet;
+
+  /// No description provided for @levelTargetLeft.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hedefe {amount} var.'**
+  String levelTargetLeft(String amount);
+
+  /// No description provided for @levelTargetUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Toplam değerin şu an hesaplanamıyor: bir fiyat eksik.'**
+  String get levelTargetUnknown;
+
+  /// No description provided for @levelDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'Art arda gün'**
+  String get levelDays;
+
+  /// No description provided for @levelDaysCount.
+  ///
+  /// In tr, this message translates to:
+  /// **'{held}/{days} gün'**
+  String levelDaysCount(String held, String days);
+
+  /// No description provided for @levelDaysNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hedefin üstünde kapanan piyasa günleri. Gün, saat {time} olunca kapanır.'**
+  String levelDaysNote(String time);
+
+  /// No description provided for @levelShare.
+  ///
+  /// In tr, this message translates to:
+  /// **'En büyük hissenin payı'**
+  String get levelShare;
+
+  /// No description provided for @levelShareMet.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: en çok {limit} olabilir.'**
+  String levelShareMet(String limit);
+
+  /// No description provided for @levelShareLimit.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok {limit} olabilir.'**
+  String levelShareLimit(String limit);
+
+  /// No description provided for @levelHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: {days} gün sağlandı.'**
+  String levelHeld(String days);
+
+  /// No description provided for @levelHeldForGood.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: portföyün düşse de bu şart kaybolmaz.'**
+  String get levelHeldForGood;
+
+  /// No description provided for @levelLessons.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviye dersleri'**
+  String levelLessons(String level);
+
+  /// No description provided for @levelLessonsMet.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: bütün dersler bitti.'**
+  String get levelLessonsMet;
+
+  /// No description provided for @levelLessonsLeft.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kalan: {titles}'**
+  String levelLessonsLeft(String titles);
+
+  /// No description provided for @levelResetNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bir gün hedefin altında ya da tek hissede {limit} sınırının üstünde kapanırsa gün sayısı sıfırdan başlar.'**
+  String levelResetNote(String limit);
+
+  /// No description provided for @levelToLessons.
+  ///
+  /// In tr, this message translates to:
+  /// **'Derslere git'**
+  String get levelToLessons;
+
+  /// No description provided for @levelHighest.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şu an en yüksek seviyedesin.'**
+  String get levelHighest;
+
+  /// No description provided for @levelForGood.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviyen kalıcıdır; portföyün düşse de değişmez.'**
+  String get levelForGood;
+
+  /// No description provided for @levelTools.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açık araçların'**
+  String get levelTools;
+
+  /// No description provided for @levelOk.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam'**
+  String get levelOk;
+
+  /// No description provided for @levelUpReached.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviyeye geçtin'**
+  String levelUpReached(String level);
+
+  /// No description provided for @levelUpTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni unvanın: {name}'**
+  String levelUpTitle(String name);
+
+  /// No description provided for @levelUpTools.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açılan araçlar'**
+  String get levelUpTools;
+
+  /// No description provided for @levelUpContinue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Devam'**
+  String get levelUpContinue;
+
+  /// No description provided for @toolStopLoss.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes'**
+  String get toolStopLoss;
+
+  /// No description provided for @toolSectorFund.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör fonları'**
+  String get toolSectorFund;
+
+  /// No description provided for @toolCandleChart.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum grafiği'**
+  String get toolCandleChart;
+
+  /// No description provided for @toolIndicators.
+  ///
+  /// In tr, this message translates to:
+  /// **'Göstergeler'**
+  String get toolIndicators;
+
+  /// No description provided for @toolValuation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değer tablosu'**
+  String get toolValuation;
+
+  /// No description provided for @lockUntil.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviyede açılır'**
+  String lockUntil(String level);
+
+  /// No description provided for @lockNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'{tool} {level}. seviyede açılır.'**
+  String lockNote(String tool, String level);
+
+  /// No description provided for @lockConditions.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şartları gör'**
+  String get lockConditions;
+
+  /// No description provided for @lockFundBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör fonu alımı {level}. seviyede açılır.'**
+  String lockFundBuy(String level);
+
+  /// No description provided for @lockFundBuyHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör fonu alımı {level}. seviyede açılır. Elindeki payı satabilirsin.'**
+  String lockFundBuyHeld(String level);
+
+  /// No description provided for @learnLevel.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviye'**
+  String learnLevel(String level);
+
+  /// No description provided for @learnCount.
+  ///
+  /// In tr, this message translates to:
+  /// **'{done}/{total} ders'**
+  String learnCount(String done, String total);
+
+  /// No description provided for @learnCountUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'{total} ders'**
+  String learnCountUnknown(String total);
+
+  /// No description provided for @lessonDone.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamamlandı'**
+  String get lessonDone;
+
+  /// No description provided for @lessonNext.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıradaki ders'**
+  String get lessonNext;
+
+  /// No description provided for @lessonBroken.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders açılamadı'**
+  String get lessonBroken;
+
+  /// No description provided for @lessonBrokenBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu dersin metni okunamadı. Öbür dersleri okuyabilirsin.'**
+  String get lessonBrokenBody;
+
+  /// No description provided for @lessonNotFound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders bulunamadı'**
+  String get lessonNotFound;
+
+  /// No description provided for @lessonExample.
+  ///
+  /// In tr, this message translates to:
+  /// **'Örnek'**
+  String get lessonExample;
+
+  /// No description provided for @lessonTask.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mini görev'**
+  String get lessonTask;
+
+  /// No description provided for @lessonTaskHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bir yanıta dokun.'**
+  String get lessonTaskHint;
+
+  /// No description provided for @lessonTaskAgain.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeniden deneyebilirsin.'**
+  String get lessonTaskAgain;
+
+  /// No description provided for @lessonRight.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğru.'**
+  String get lessonRight;
+
+  /// No description provided for @lessonWrong.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanlış.'**
+  String get lessonWrong;
+
+  /// No description provided for @lessonCompleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı · {level}. seviyede {count}'**
+  String lessonCompleted(String level, String count);
+
+  /// No description provided for @lessonRealLife.
+  ///
+  /// In tr, this message translates to:
+  /// **'Unutma: gerçek hayatta'**
+  String get lessonRealLife;
+
+  /// No description provided for @lessonNotSavedNoAccount.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı olarak kaydedilemedi: hesabın henüz açılmadı. İnternet bağlantını kontrol edip tekrar dene.'**
+  String get lessonNotSavedNoAccount;
+
+  /// No description provided for @lessonNotSavedStorage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı olarak kaydedilemedi. Telefonunda yer açıp tekrar dene.'**
+  String get lessonNotSavedStorage;
+
+  /// No description provided for @lessonNotSavedOutdated.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ders tamamlandı olarak kaydedilemedi: hesap kaydın uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.'**
+  String get lessonNotSavedOutdated;
+
+  /// No description provided for @lessonPopupOpen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dersi aç'**
+  String get lessonPopupOpen;
+
+  /// No description provided for @lessonPopupLater.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şimdi değil'**
+  String get lessonPopupLater;
+
+  /// No description provided for @candleUp.
+  ///
+  /// In tr, this message translates to:
+  /// **'yükseliş'**
+  String get candleUp;
+
+  /// No description provided for @candleDown.
+  ///
+  /// In tr, this message translates to:
+  /// **'düşüş'**
+  String get candleDown;
+
+  /// No description provided for @candleFlat.
+  ///
+  /// In tr, this message translates to:
+  /// **'değişmedi'**
+  String get candleFlat;
+
+  /// No description provided for @candleOpen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açılış {price}'**
+  String candleOpen(String price);
+
+  /// No description provided for @candleHigh.
+  ///
+  /// In tr, this message translates to:
+  /// **'En yüksek {price}'**
+  String candleHigh(String price);
+
+  /// No description provided for @candleLow.
+  ///
+  /// In tr, this message translates to:
+  /// **'En düşük {price}'**
+  String candleLow(String price);
+
+  /// No description provided for @candleClose.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kapanış {price}'**
+  String candleClose(String price);
+
+  /// No description provided for @lessonCandleSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Örnek mum, {direction}: açılış {open}, en yüksek {high}, en düşük {low}, kapanış {close}'**
+  String lessonCandleSemantics(
+    String direction,
+    String open,
+    String high,
+    String low,
+    String close,
+  );
+
+  /// No description provided for @lessonChartSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Örnek grafik, {count} mum.'**
+  String lessonChartSemantics(String count);
+
+  /// No description provided for @lessonChartCandle.
+  ///
+  /// In tr, this message translates to:
+  /// **'{number}. mum {direction}, kapanış {close}.'**
+  String lessonChartCandle(String number, String direction, String close);
 
   /// No description provided for @profileTitle.
   ///
@@ -215,11 +683,389 @@ abstract class AppLocalizations {
   /// **'⚠ Veri güncel değil · son güncelleme {time}'**
   String staleBanner(String time);
 
-  /// No description provided for @newsComingSoon.
+  /// No description provided for @newsKindFundamental.
   ///
   /// In tr, this message translates to:
-  /// **'Haberler yakında'**
-  String get newsComingSoon;
+  /// **'Açıklama'**
+  String get newsKindFundamental;
+
+  /// No description provided for @newsKindMajor.
+  ///
+  /// In tr, this message translates to:
+  /// **'Büyük haber'**
+  String get newsKindMajor;
+
+  /// No description provided for @newsKindLongTerm.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uzun vadeli'**
+  String get newsKindLongTerm;
+
+  /// No description provided for @newsKindRumor.
+  ///
+  /// In tr, this message translates to:
+  /// **'Söylenti'**
+  String get newsKindRumor;
+
+  /// No description provided for @newsKindRumorConfirmed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulandı'**
+  String get newsKindRumorConfirmed;
+
+  /// No description provided for @newsKindRumorDenied.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yalanlandı'**
+  String get newsKindRumorDenied;
+
+  /// No description provided for @newsKindSector.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör'**
+  String get newsKindSector;
+
+  /// No description provided for @newsKindEarnings.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bilanço'**
+  String get newsKindEarnings;
+
+  /// No description provided for @newsKindDividend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Temettü'**
+  String get newsKindDividend;
+
+  /// No description provided for @newsKindUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haber'**
+  String get newsKindUnknown;
+
+  /// No description provided for @newsNew.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni'**
+  String get newsNew;
+
+  /// No description provided for @newsToday.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bugün'**
+  String get newsToday;
+
+  /// No description provided for @newsYesterday.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dün'**
+  String get newsYesterday;
+
+  /// No description provided for @newsTimeToday.
+  ///
+  /// In tr, this message translates to:
+  /// **'bugün {time}'**
+  String newsTimeToday(String time);
+
+  /// No description provided for @newsTimeYesterday.
+  ///
+  /// In tr, this message translates to:
+  /// **'dün {time}'**
+  String newsTimeYesterday(String time);
+
+  /// No description provided for @newsFirstRumor.
+  ///
+  /// In tr, this message translates to:
+  /// **'İlk söylenti · {time}'**
+  String newsFirstRumor(String time);
+
+  /// No description provided for @newsLaterConfirmed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonradan doğrulandı'**
+  String get newsLaterConfirmed;
+
+  /// No description provided for @newsLaterDenied.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonradan yalanlandı'**
+  String get newsLaterDenied;
+
+  /// No description provided for @newsListEnd.
+  ///
+  /// In tr, this message translates to:
+  /// **'7 günden eski haberler gösterilmez; uzun vadeli haberler 21 gün kalır.'**
+  String get newsListEnd;
+
+  /// No description provided for @newsEmptyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şu an haber yok'**
+  String get newsEmptyTitle;
+
+  /// No description provided for @newsEmptyBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şirket ve sektör haberleri çıkınca burada görünür.'**
+  String get newsEmptyBody;
+
+  /// No description provided for @newsOfCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} · Haber'**
+  String newsOfCompany(String company);
+
+  /// No description provided for @newsUnreadSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haber, okunmamış haber var'**
+  String get newsUnreadSemantics;
+
+  /// No description provided for @newsMillionsTl.
+  ///
+  /// In tr, this message translates to:
+  /// **'{amount} milyon TL'**
+  String newsMillionsTl(String amount);
+
+  /// No description provided for @newsEarnings.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} bilançosunu açıkladı: haftalık net kâr {amount}.'**
+  String newsEarnings(String company, String amount);
+
+  /// No description provided for @newsEarningsCompared.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} bilançosunu açıkladı: haftalık net kâr {amount}, geçen haftaya göre {change}.'**
+  String newsEarningsCompared(String company, String amount, String change);
+
+  /// No description provided for @newsEarningsLoss.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} bilançosunu açıkladı: haftalık net zarar {amount}.'**
+  String newsEarningsLoss(String company, String amount);
+
+  /// No description provided for @newsDividend.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hisse başına {amount} temettü dağıtacak. Hak kazanmak için hisseyi {time} öncesinde almış olmak gerekir.'**
+  String newsDividend(String company, String amount, String time);
+
+  /// No description provided for @newsDividendPast.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hisse başına {amount} temettü dağıttı. {time} öncesinde hissesi olanlar hak kazandı.'**
+  String newsDividendPast(String company, String amount, String time);
+
+  /// No description provided for @newsUnknownCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hakkında yeni bir haber var.'**
+  String newsUnknownCompany(String company);
+
+  /// No description provided for @newsUnknownSector.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektörü hakkında yeni bir haber var.'**
+  String newsUnknownSector(String sector);
+
+  /// No description provided for @newsUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasada yeni bir haber var.'**
+  String get newsUnknown;
+
+  /// No description provided for @newsContractWin.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} büyük bir sipariş aldı.'**
+  String newsContractWin(String company);
+
+  /// No description provided for @newsNewProduct.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} yeni ürününü tanıttı, ilk günlerde satışlar iyi gidiyor.'**
+  String newsNewProduct(String company);
+
+  /// No description provided for @newsCostCut.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} giderlerini azalttığını açıkladı.'**
+  String newsCostCut(String company);
+
+  /// No description provided for @newsExportDeal.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} yurt dışına yeni bir satış anlaşması imzaladı.'**
+  String newsExportDeal(String company);
+
+  /// No description provided for @newsFactoryFire.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} fabrikasında yangın çıktı, üretim durdu.'**
+  String newsFactoryFire(String company);
+
+  /// No description provided for @newsLawsuitLost.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} açılan davayı kaybetti ve tazminat ödeyecek.'**
+  String newsLawsuitLost(String company);
+
+  /// No description provided for @newsRecall.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} kusurlu ürünleri geri çağırdı.'**
+  String newsRecall(String company);
+
+  /// No description provided for @newsSupplierProblem.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} tedarikçisiyle yaşadığı sorun yüzünden teslimatları geciktirdi.'**
+  String newsSupplierProblem(String company);
+
+  /// No description provided for @newsRumorTakeover.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kulislerde konuşuluyor: büyük bir firma {company} şirketini satın almak istiyor.'**
+  String newsRumorTakeover(String company);
+
+  /// No description provided for @newsRumorBigOrder.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddia edildi: {company} çok büyük bir sipariş almak üzere.'**
+  String newsRumorBigOrder(String company);
+
+  /// No description provided for @newsRumorNewInvention.
+  ///
+  /// In tr, this message translates to:
+  /// **'Duyumlara göre {company} önemli bir buluş yaptı.'**
+  String newsRumorNewInvention(String company);
+
+  /// No description provided for @newsRumorRecordSales.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddiaya göre {company} rekor satış yaptı.'**
+  String newsRumorRecordSales(String company);
+
+  /// No description provided for @newsRumorCeoLeaving.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kulislerde konuşuluyor: {company} genel müdürü görevden ayrılıyor.'**
+  String newsRumorCeoLeaving(String company);
+
+  /// No description provided for @newsRumorDebtTrouble.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddia edildi: {company} borçlarını ödemekte zorlanıyor.'**
+  String newsRumorDebtTrouble(String company);
+
+  /// No description provided for @newsRumorFactoryStop.
+  ///
+  /// In tr, this message translates to:
+  /// **'Duyumlara göre {company} bir fabrikasını kapatmayı düşünüyor.'**
+  String newsRumorFactoryStop(String company);
+
+  /// No description provided for @newsRumorLostClient.
+  ///
+  /// In tr, this message translates to:
+  /// **'İddiaya göre {company} en büyük müşterisini kaybetti.'**
+  String newsRumorLostClient(String company);
+
+  /// No description provided for @newsSectorBoom.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektöründe talep arttı, şirketler memnun.'**
+  String newsSectorBoom(String sector);
+
+  /// No description provided for @newsSectorSupport.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektörüne yeni destekler geldi.'**
+  String newsSectorSupport(String sector);
+
+  /// No description provided for @newsSectorSlump.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektöründe satışlar yavaşladı.'**
+  String newsSectorSlump(String sector);
+
+  /// No description provided for @newsSectorRule.
+  ///
+  /// In tr, this message translates to:
+  /// **'{sector} sektörü için yeni kurallar geldi, maliyetler artacak.'**
+  String newsSectorRule(String sector);
+
+  /// No description provided for @newsAccountingScandal.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hesaplarında büyük bir usulsüzlük ortaya çıktı.'**
+  String newsAccountingScandal(String company);
+
+  /// No description provided for @newsLicenseRevoked.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} ana ürününün satış iznini kaybetti.'**
+  String newsLicenseRevoked(String company);
+
+  /// No description provided for @newsMergerOffer.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} için resmi satın alma teklifi geldi.'**
+  String newsMergerOffer(String company);
+
+  /// No description provided for @newsBreakthrough.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} sektörü değiştirecek bir buluşu resmen duyurdu.'**
+  String newsBreakthrough(String company);
+
+  /// No description provided for @newsNewFactory.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} yeni bir fabrika kuruyor, üretim aylar içinde artacak.'**
+  String newsNewFactory(String company);
+
+  /// No description provided for @newsResearchProgram.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} uzun soluklu bir araştırma programı başlattı.'**
+  String newsResearchProgram(String company);
+
+  /// No description provided for @newsStrongRival.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} karşısında güçlü bir rakip pazara girdi.'**
+  String newsStrongRival(String company);
+
+  /// No description provided for @newsAgingProducts.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} ürünleri eskiyor, müşteriler yavaş yavaş azalıyor.'**
+  String newsAgingProducts(String company);
+
+  /// No description provided for @newsRumorConfirmedCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} söylentiyi doğruladı.'**
+  String newsRumorConfirmedCompany(String company);
+
+  /// No description provided for @newsRumorConfirmedDocuments.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hakkındaki söylenti belgelerle doğrulandı.'**
+  String newsRumorConfirmedDocuments(String company);
+
+  /// No description provided for @newsRumorDeniedCompany.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} söylentiyi yalanladı.'**
+  String newsRumorDeniedCompany(String company);
+
+  /// No description provided for @newsRumorDeniedSource.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} hakkındaki söylentinin asılsız olduğu ortaya çıktı.'**
+  String newsRumorDeniedSource(String company);
 
   /// No description provided for @portfolioTotalValue.
   ///
@@ -616,6 +1462,12 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.'**
   String get errorStorage;
+
+  /// No description provided for @errorLevelLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu işlem daha yüksek bir seviyede açılır. Seviye atlamak için dersleri tamamla ve portföyünü büyüt.'**
+  String get errorLevelLocked;
 
   /// No description provided for @marketStocks.
   ///
@@ -1141,6 +1993,12 @@ abstract class AppLocalizations {
   /// **'Fiyat bu düzeye ya da altına inince hisseler o anki piyasa fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.'**
   String get stopNotePrice;
 
+  /// No description provided for @stopNoteNews.
+  ///
+  /// In tr, this message translates to:
+  /// **'Büyük bir haberde fiyat birden düşerse satış daha düşük fiyattan olabilir.'**
+  String get stopNoteNews;
+
   /// No description provided for @stopNoteClosed.
   ///
   /// In tr, this message translates to:
@@ -1158,6 +2016,12 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.'**
   String get stopReplaceNote;
+
+  /// No description provided for @stopReplaceLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu emri iptal edersen yenisini ancak {level}. seviyede koyabilirsin.'**
+  String stopReplaceLocked(String level);
 
   /// No description provided for @stopCancel.
   ///
@@ -1231,12 +2095,6 @@ abstract class AppLocalizations {
   /// **'Sağlık'**
   String get sectorHealth;
 
-  /// No description provided for @learnBody.
-  ///
-  /// In tr, this message translates to:
-  /// **'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.'**
-  String get learnBody;
-
   /// No description provided for @profileLevelLabel.
   ///
   /// In tr, this message translates to:
@@ -1246,8 +2104,8 @@ abstract class AppLocalizations {
   /// No description provided for @profileLevelValue.
   ///
   /// In tr, this message translates to:
-  /// **'1 · Stajyer'**
-  String get profileLevelValue;
+  /// **'{level} · {name}'**
+  String profileLevelValue(String level, String name);
 
   /// No description provided for @profileLanguageLabel.
   ///
@@ -1278,6 +2136,200 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Sürüm {version} ({build})'**
   String profileVersion(String version, String build);
+
+  /// No description provided for @chartLine.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çizgi'**
+  String get chartLine;
+
+  /// No description provided for @chartCandles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum'**
+  String get chartCandles;
+
+  /// No description provided for @chartLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum grafiği {candleLevel}. seviyede, göstergeler {indicatorLevel}. seviyede açılır.'**
+  String chartLocked(String candleLevel, String indicatorLevel);
+
+  /// No description provided for @candleLegend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeşil mum yükseliş, kırmızı mum düşüş. Bir mum: {span}.'**
+  String candleLegend(String span);
+
+  /// No description provided for @spanMinutes.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} dakika'**
+  String spanMinutes(int count);
+
+  /// No description provided for @spanHours.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} saat'**
+  String spanHours(int count);
+
+  /// No description provided for @spanDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} gün'**
+  String spanDays(int count);
+
+  /// No description provided for @spanCandles.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} mum'**
+  String spanCandles(int count);
+
+  /// No description provided for @indicatorsNotDaily.
+  ///
+  /// In tr, this message translates to:
+  /// **'Göstergeler 1G\'de kullanılamaz. 1H, 1A ya da Tümü\'nü seç.'**
+  String get indicatorsNotDaily;
+
+  /// No description provided for @indicatorAverage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ortalama ({span})'**
+  String indicatorAverage(String span);
+
+  /// No description provided for @indicatorRsi.
+  ///
+  /// In tr, this message translates to:
+  /// **'RSI ({span})'**
+  String indicatorRsi(String span);
+
+  /// No description provided for @indicatorRsiSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'RSI 100 üzerinden {value}'**
+  String indicatorRsiSemantics(String value);
+
+  /// No description provided for @notCalculable.
+  ///
+  /// In tr, this message translates to:
+  /// **'hesaplanamıyor'**
+  String get notCalculable;
+
+  /// No description provided for @candleChartSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum grafiği, {period}'**
+  String candleChartSemantics(String period);
+
+  /// No description provided for @candleChartSummary.
+  ///
+  /// In tr, this message translates to:
+  /// **'{up} mum yükseliş, {down} mum düşüş, {flat} mum değişmedi. İlk fiyat {open}, son fiyat {close}, en yüksek {high}, en düşük {low}.'**
+  String candleChartSummary(
+    String up,
+    String down,
+    String flat,
+    String open,
+    String close,
+    String high,
+    String low,
+  );
+
+  /// No description provided for @chartAverageCandles.
+  ///
+  /// In tr, this message translates to:
+  /// **'{chart}, {count} mumluk ortalama ile'**
+  String chartAverageCandles(String chart, String count);
+
+  /// No description provided for @chartAverageHours.
+  ///
+  /// In tr, this message translates to:
+  /// **'{chart}, {count} saatlik ortalama ile'**
+  String chartAverageHours(String chart, String count);
+
+  /// No description provided for @chartAverageDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'{chart}, {count} günlük ortalama ile'**
+  String chartAverageDays(String chart, String count);
+
+  /// No description provided for @marketValuation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değer'**
+  String get marketValuation;
+
+  /// No description provided for @valuationLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değer tablosu {level}. seviyede açılır'**
+  String valuationLocked(String level);
+
+  /// No description provided for @valuationLockedBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisselerin fiyatını, şirketin kârıyla (F/K) ve defter değeriyle (PD/DD) yan yana gösterir.'**
+  String get valuationLockedBody;
+
+  /// No description provided for @valuationNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'— : hesaplanamıyor. Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.'**
+  String get valuationNote;
+
+  /// No description provided for @valuationNoteSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çizgi olan yerde oran hesaplanamıyor: Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.'**
+  String get valuationNoteSemantics;
+
+  /// No description provided for @valuationName.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ad'**
+  String get valuationName;
+
+  /// No description provided for @valuationPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyat'**
+  String get valuationPrice;
+
+  /// No description provided for @valuationPe.
+  ///
+  /// In tr, this message translates to:
+  /// **'F/K'**
+  String get valuationPe;
+
+  /// No description provided for @valuationPb.
+  ///
+  /// In tr, this message translates to:
+  /// **'PD/DD'**
+  String get valuationPb;
+
+  /// No description provided for @valuationAscending.
+  ///
+  /// In tr, this message translates to:
+  /// **'{column}, artan sırada'**
+  String valuationAscending(String column);
+
+  /// No description provided for @valuationDescending.
+  ///
+  /// In tr, this message translates to:
+  /// **'{column}, azalan sırada'**
+  String valuationDescending(String column);
+
+  /// No description provided for @valuationRowSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'{name}, fiyat {price}, F/K {pe}, PD/DD {pb}'**
+  String valuationRowSemantics(String name, String price, String pe, String pb);
+
+  /// No description provided for @valuationRowNoPriceSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'{name}, fiyat yok, F/K {pe}, PD/DD {pb}'**
+  String valuationRowNoPriceSemantics(String name, String pe, String pb);
 
   /// No description provided for @stockLoading.
   ///

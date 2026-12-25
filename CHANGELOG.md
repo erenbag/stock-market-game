@@ -41,6 +41,28 @@ Phase 2b: process, quality and security docs.
 - GitHub Actions pinned to commit SHAs, with least-privilege permissions and concurrency groups.
 - Repository settings: branch protection on `main`, CodeQL and private vulnerability reporting enabled.
 
+## [app-v0.4.0] - unreleased
+
+Phase 6: news, lessons, levels and chart tools. The code is finished; the measurements on a phone and the final review are open. The pictures of the small and the big office are not in the app yet: levels 2 and 3 show the home desk.
+
+### Added
+- App: the News tab and the news of a stock (#38): company, sector, earnings and dividend news in one list by day, with the kind of news but no hint whether it is good or bad. A rumour gets its result only once that is published. News is listed for 7 days, long-term news for 21. "New" and a dot mark what the player has not seen; news the app does not know gets a general text.
+- App: 17 lessons in Turkish for levels 1 to 3 (#39), each with an example and a mini task with three answers, and a note on real life where the game differs from it. All of them can be read at every level. The first time a player meets a topic a pop-up offers its lesson, at most one each time a screen is opened; "Not now" is for good.
+- App: levels (#40): the level is raised when its conditions were met at the daily closes, also those during an absence, and is never taken back. A window shows every condition and how far the player is; another one announces the new title, office and tools.
+- App: tools open by level (#41): new stop-loss orders, buying sector funds and candles at level 2, indicators and the value table at level 3. Locked tools say so and lead to the conditions. Orders and holdings that are there already keep working.
+- App: candle chart, moving average and RSI on the stock screen, and a table of all stocks with price, P/E and P/B in the Market tab (#42). They are calculated from published values; nothing is traded at them.
+- Config: the conditions for reaching a level are in the new `config/levels.json`; `sync_config` validates the file strictly and generates `app/lib/config/level_rules.g.dart` (#20).
+- App: ledger schema v2 stores earned levels and shown lesson pop-ups. An existing ledger is migrated in one transaction after a backup, which is removed only when the audit of the migrated ledger is clean (#40).
+
+### Changed
+- App: market data is verified and parsed off the UI isolate; a refresh that finds the same manifest and signature reads no data files again, and the timer stops in the background (#72).
+- App: the office chip and the profile show the real level, and a dash while the account is not open.
+- App: the stop-loss sheet says that major news can make the sale happen at a lower price.
+
+### Fixed
+- App: a stop-loss that is worked out from candles after a long absence no longer gets a better price than one that fires while the prices are still there: it also counts the close of the candle. Sales that are booked already do not change.
+- App: after a resume the news stands still until the first refresh has ended, so a phone clock set ahead shows no future news in that time.
+
 ## [app-v0.3.0] - 2026-12-23
 
 Phase 5: trading (stocks, funds, stop-loss, dividends, portfolio; [PR #80](https://github.com/erenbag/stock-market-game/pull/80)).

@@ -18,7 +18,10 @@ import 'data/site_verifier.dart';
 import 'l10n/app_localizations.dart';
 import 'market_controller.dart';
 import 'ui/app_shell.dart';
+import 'ui/education/lesson_popup.dart';
+import 'ui/education/lesson_screen.dart';
 import 'ui/fund/fund_screen.dart';
+import 'ui/level/level_up_dialog.dart';
 import 'ui/stock/stock_screen.dart';
 import 'ui/theme.dart';
 
@@ -68,7 +71,7 @@ Future<void> main() async {
   return (market: market, account: account);
 }
 
-class StockGameApp extends StatelessWidget {
+class StockGameApp extends StatefulWidget {
   const StockGameApp({
     super.key,
     this.locale = const Locale('tr'),
@@ -88,27 +91,37 @@ class StockGameApp extends StatelessWidget {
   final ToLocal? toLocal;
 
   @override
+  State<StockGameApp> createState() => _StockGameAppState();
+}
+
+class _StockGameAppState extends State<StockGameApp> {
+  final _lessonOffers = LessonOffers();
+  final _levelUpWindow = LevelUpWindow();
+
+  @override
   Widget build(BuildContext context) {
     return AppScope(
-      controller: controller,
-      account: account,
-      toLocal: toLocal ?? deviceLocalTime,
+      controller: widget.controller,
+      account: widget.account,
+      toLocal: widget.toLocal ?? deviceLocalTime,
       child: MaterialApp(
         title: GameConfig.gameName,
         theme: buildAppTheme(),
-        locale: locale,
+        locale: widget.locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
-        home: const AppShell(),
+        home: AppShell(),
+        navigatorObservers: [_lessonOffers, _levelUpWindow],
         onGenerateRoute: (settings) {
           final id = settings.arguments;
           if (id is! String) return null;
           final screen = switch (settings.name) {
             StockScreen.routeName => StockScreen(companyId: id),
             FundScreen.routeName => FundScreen(fundId: id),
+            LessonScreen.routeName => LessonScreen(id),
             _ => null,
           };
           if (screen == null) return null;

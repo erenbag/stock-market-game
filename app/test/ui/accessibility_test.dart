@@ -11,7 +11,10 @@ import 'package:stockgame/account_controller.dart';
 import '../support/fake_market_source.dart';
 import '../support/fixture_site.dart';
 import '../support/fixture_snapshot.dart';
+import '../support/chart_market.dart';
+import '../support/news_market.dart';
 import '../support/trading_app.dart';
+import '../support/trading_desk.dart' show noon;
 
 const _failed = RefreshResult.failed('offline');
 final _snap = fixtureSnapshot();
@@ -148,6 +151,99 @@ void main() {
       });
     });
 
+    group('chart tools and value table $tag', () {
+      final scale = large ? 2.0 : 1.0;
+      Future<void> check(WidgetTester tester) async {
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) {
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+      }
+
+      Future<void> tap(WidgetTester tester, String text) async {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      for (final locale in const [Locale('tr'), Locale('en')]) {
+        final tr = locale.languageCode == 'tr';
+        final name = locale.languageCode;
+        tradingTest('unlocked, $name', market: () => chartMarket(hours: 720),
+            locale: locale, textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          tester.view.physicalSize = const Size(360, 2000);
+          await app.openStock();
+          await check(tester);
+          await tap(tester, tr ? '1A' : '1M');
+          await tap(tester, tr ? 'Göstergeler' : 'Indicators');
+          await check(tester);
+          await tap(tester, tr ? 'Mum' : 'Candles');
+          await check(tester);
+          h.dispose();
+        });
+
+        tradingTest('locked, $name', startLevel: 1, locale: locale,
+            textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          tester.view.physicalSize = const Size(360, 2000);
+          await app.openStock();
+          await check(tester);
+          h.dispose();
+        });
+
+        for (final level in [2, 3]) {
+          tradingTest('value table at level $level, $name',
+              startLevel: level, market: valuationMarket,
+              locale: locale, textScale: scale, (tester, app) async {
+            final h = tester.ensureSemantics();
+            tester.view.physicalSize = const Size(360, 2000);
+            await tester.tap(find.bySemanticsLabel(tr ? 'Monitör' : 'Monitor'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(tr ? 'Değer' : 'Value'));
+            await tester.pumpAndSettle();
+            await check(tester);
+            h.dispose();
+          });
+        }
+      }
+    });
+
+    group('news $tag', () {
+      final scale = large ? 2.0 : 1.0;
+      Future<void> check(WidgetTester tester) async {
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) {
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+      }
+
+      tradingTest('list, dots and window', market: () => newsMarket(longNews),
+          height: 640, textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await _openMonitor(tester);
+        await check(tester); // the dot on the tab
+        await tester.tap(find.byType(Tab).at(1));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.drag(find.byType(ListView), const Offset(0, -3000));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.tap(find.byType(Tab).first);
+        await tester.pumpAndSettle();
+        await app.openStock('SFBT');
+        await app.tickAt(noon + 10000);
+        await check(tester); // the dot on the button
+        await tester.tap(find.text('Haber'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        h.dispose();
+      });
+    });
+
     group('trade sheet $tag', () {
       final scale = large ? 2.0 : 1.0;
       Future<void> check(WidgetTester tester) async {
@@ -178,7 +274,9 @@ void main() {
         h.dispose();
       });
 
-      tradingTest('sell and its result', height: 640, textScale: scale,
+      // High enough that the screen behind need not scroll at 100%: a button
+      // that is partly scrolled away would count as too small.
+      tradingTest('sell and its result', height: 720, textScale: scale,
           (tester, app) async {
         final h = tester.ensureSemantics();
         await app.buy(1000);
@@ -205,6 +303,135 @@ void main() {
         await check(tester);
         h.dispose();
       });
+
+      tradingTest('lesson pop-up', height: 640, textScale: scale,
+          lessonPopups: true, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.openStock();
+        expect(find.text('Dersi aç'), findsOneWidget);
+        await check(tester);
+        for (final label in ['Şimdi değil', 'Dersi aç']) {
+          await tester.ensureVisible(find.text(label));
+          await tester.pumpAndSettle();
+          expect(find.text(label).hitTestable(), findsOneWidget);
+        }
+        await tester.tap(find.text('Şimdi değil'));
+        await tester.pumpAndSettle();
+        h.dispose();
+      });
+
+      tradingTest('lesson list, from top to bottom', height: 640,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.account.completeLesson('al-sat');
+        await tester.tap(find.text('Eğitim'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        final last = find.text('Çeşitlendirme');
+        for (var i = 0; i < 20 && last.hitTestable().evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView), const Offset(0, -300));
+          await tester.pumpAndSettle();
+          await check(tester);
+        }
+        expect(last.hitTestable(), findsOneWidget);
+        h.dispose();
+      });
+
+      for (final level in [1, 3]) {
+        tradingTest('level window at level $level', height: 640,
+            startLevel: level, textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          await check(tester);
+          await tester.tap(find.textContaining('Seviye $level · '));
+          await tester.pumpAndSettle();
+          await check(tester);
+          await tester.drag(
+              find.byType(SingleChildScrollView), const Offset(0, -3000));
+          await tester.pumpAndSettle();
+          await check(tester);
+          expect(
+              find
+                  .text(level == 1 ? 'Derslere git' : 'Tamam')
+                  .hitTestable(),
+              findsOneWidget);
+          h.dispose();
+        });
+      }
+
+      tradingTest('new level', height: 640, startLevel: 3, levelUp: true,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.ensureVisible(find.text('Devam'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.tap(find.text('Devam'));
+        await tester.pumpAndSettle();
+        expect(find.text('Devam'), findsNothing);
+        h.dispose();
+      });
+
+      tradingTest('locked fund and stop-loss', market: fundMarket, height: 640,
+          startLevel: 1, textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.buy(10);
+        await _openMonitor(tester);
+        await tester.tap(find.text('Fon'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.tap(find.byType(Tab).last);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('stop-C1')), 100,
+            scrollable: find
+                .descendant(
+                    of: find.byType(CustomScrollView),
+                    matching: find.byType(Scrollable))
+                .first);
+        await tester.pumpAndSettle();
+        await check(tester);
+        await app.openFund('TKFN');
+        await tester.ensureVisible(find.text('Şartları gör'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        h.dispose();
+      });
+
+      for (final (id, wrong, right) in [
+        ('mum-grafikleri', 'Yükseliş mumu', 'Düşüş mumu'),
+        ('komisyon', '10 TL', '100 TL'),
+        ('trend', '40, 47, 40, 47, 40, 47', '40, 43, 41, 45, 43, 47'),
+      ]) {
+        tradingTest('lesson $id, wrong, not stored and done', height: 640,
+            textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          await app.openLesson(id);
+          await check(tester);
+          Future<void> tap(String text) async {
+            await tester.scrollUntilVisible(find.text(text), 100,
+                scrollable: find.byType(Scrollable).last);
+            await tester.pumpAndSettle();
+            await check(tester);
+            await tester.ensureVisible(find.text(text));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(text));
+            await tester.pumpAndSettle();
+            await check(tester);
+          }
+
+          await tap(wrong);
+          app.account.failNextLesson = true;
+          await tap(right);
+          await tap('Tekrar dene');
+          expect(app.account.progress!.lessonsDone.keys, [id]);
+          await tester.drag(
+              find.byType(SingleChildScrollView), const Offset(0, -3000));
+          await tester.pumpAndSettle();
+          await check(tester);
+          h.dispose();
+        });
+      }
 
       for (final block in TradeBlock.values) {
         tradingTest('closed: ${block.name}', height: 640, textScale: scale,
@@ -409,6 +636,10 @@ void main() {
     barrierTest('the news sheet', sheet, (tester, app) async {
       await app.openStock();
       await tester.tap(find.text('Haber'));
+      await tester.pumpAndSettle();
+    });
+    barrierTest('the level sheet', sheet, (tester, app) async {
+      await tester.tap(find.textContaining('Seviye 3 · '));
       await tester.pumpAndSettle();
     });
     barrierTest('the question', find.byType(AlertDialog), (tester, app) async {

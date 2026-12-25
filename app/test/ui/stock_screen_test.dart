@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:stockgame/app_scope.dart';
+import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/chart_series.dart';
@@ -26,7 +27,13 @@ MarketSnapshot _snapshot() {
     manifest: base.manifest,
     universe: const Universe(
       sectors: [Sector(id: 'tech', nameKey: 'sector_tech', risk: 6)],
-      companies: [Company(id: 'A', name: 'Alfa', sectorId: 'tech')],
+      companies: [
+        Company(
+            id: 'A',
+            name: 'Alfa',
+            sectorId: 'tech',
+            sharesOutstanding: 1000000)
+      ],
       funds: [],
     ),
     windows: [
@@ -54,7 +61,9 @@ class Call {
 }
 
 class Env {
-  Env(this.calls, this.setNow);
+  Env(this.calls, this.setNow, this.controller, this.source);
+  final FakeSource source;
+  final MarketController controller;
   final List<Call> calls;
   final void Function(int) setNow;
 }
@@ -96,7 +105,7 @@ Future<Env> _pump(
     ),
   ));
   await tester.pump();
-  return Env(calls, (v) => now = v);
+  return Env(calls, (v) => now = v, controller, source);
 }
 
 void main() {
@@ -140,11 +149,11 @@ void main() {
     expect(env.calls.last.period, ChartPeriod.day);
   });
 
-  testWidgets('News button opens the coming-soon sheet', (tester) async {
+  testWidgets('News button opens the news of the stock', (tester) async {
     await _pump(tester);
     await tester.tap(find.text('Haber'));
     await tester.pumpAndSettle();
-    expect(find.text('Haberler yakında'), findsOneWidget);
+    expect(find.text('Alfa · Haber'), findsOneWidget);
   });
 
   testWidgets('10 s later the price and the last chart point update',
@@ -159,6 +168,42 @@ void main() {
     expect(env.calls.last.nowMs, newNow);
     final chart = tester.widget<PriceChart>(find.byType(PriceChart));
     expect(chart.closes.last, 100 + newNow % 1000);
+  });
+
+  testWidgets('the series is built once for a tick and a period',
+      (tester) async {
+    final env = await _pump(tester);
+    expect(env.calls, hasLength(1));
+    // The same tick: other news of the market, another look of the chart.
+    env.setNow(_t0 + 9000);
+    await env.controller.refreshNow();
+    await tester.pump();
+    await tester.tap(find.text('Mum'));
+    await tester.pump();
+    await tester.tap(find.text('Çizgi'));
+    await tester.pump();
+    expect(env.calls, hasLength(1));
+    env.setNow(_t0 + 10000);
+    await tester.pump(const Duration(seconds: 10));
+    expect(env.calls, hasLength(2));
+    await tester.tap(find.text('1H'));
+    await tester.pump();
+    expect(env.calls, hasLength(3));
+    await tester.tap(find.text('Göstergeler'));
+    await tester.pump();
+    expect(env.calls, hasLength(3));
+  });
+
+  testWidgets('new data within the same tick builds the series again',
+      (tester) async {
+    final env = await _pump(tester);
+    expect(env.calls, hasLength(1));
+    env.source
+      ..cached = _snapshot()
+      ..results.add(RefreshResult.updated);
+    await env.controller.refreshNow();
+    await tester.pump();
+    expect(env.calls, hasLength(2));
   });
 
   testWidgets('chart colour follows the sign of today change', (tester) async {

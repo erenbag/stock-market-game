@@ -73,6 +73,8 @@ void main() {
         '▼ %11,11',
         'Fiyat bu düzeye ya da altına inince hisseler o anki piyasa '
             'fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.',
+        'Büyük bir haberde fiyat birden düşerse satış daha düşük fiyattan '
+            'olabilir.',
         'Uygulama kapalıyken de geçerlidir: satış, uygulamayı bir sonraki '
             'açışında hesabına işlenir.',
         'Emir tetiklenince elindeki hisselerden en çok 500 adet satılır. '

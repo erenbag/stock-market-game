@@ -77,12 +77,15 @@ mixin OrderSheet<T extends StatefulWidget> on State<T> {
   /// closes the sheet and shows [doneText]; a refusal is shown in the sheet, or
   /// as a message once the sheet is gone.
   ///
+  /// [onDone] comes last and only after a finished order.
+  ///
   /// The callbacks other than [confirm] may run when the sheet is gone.
   Future<void> submitOrder({
     Future<bool?> Function()? confirm,
     required Future<OrderResult> Function(AccountController account) send,
     required String? Function(OrderResult result) doneText,
     required String Function(TradeError error) refusalText,
+    void Function(OrderResult result)? onDone,
   }) async {
     if (busy) return;
     // The sheet may be gone when the order ends; these are not.
@@ -130,5 +133,6 @@ mixin OrderSheet<T extends StatefulWidget> on State<T> {
     if (text != null) {
       showOrderMessage(messenger, Icons.check, AppColors.up, text);
     }
+    onDone?.call(result);
   }
 }

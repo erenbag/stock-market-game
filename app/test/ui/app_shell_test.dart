@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,8 +8,10 @@ import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/main.dart';
 import 'package:stockgame/market_controller.dart';
 import 'package:stockgame/ui/monitor/monitor_screen.dart';
+import 'package:stockgame/ui/news/news_tab.dart';
 
 import '../support/fake_market_source.dart';
+import '../support/fixture_snapshot.dart';
 import '../support/trading_app.dart';
 import '../support/hand_snapshot.dart';
 
@@ -42,22 +45,49 @@ void main() {
     testWidgets('opens on the office with bottom tabs and level chip',
         (tester) async {
       await pumpApp(tester);
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
       expect(find.text('Ofis'), findsOneWidget);
       expect(find.text('Eğitim'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
       expect(find.text('Piyasa'), findsNothing);
     });
 
-    testWidgets('bottom tabs switch to learn and profile placeholders',
+    testWidgets('bottom tabs switch to the lessons and the profile',
         (tester) async {
       await pumpApp(tester);
       await tester.tap(find.text('Eğitim'));
       await tester.pumpAndSettle();
-      expect(find.text('Dersler yakında'), findsOneWidget);
+      expect(find.text('Al-sat'), findsOneWidget);
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
-      expect(find.text('Dersler yakında'), findsNothing);
+      expect(find.text('Al-sat'), findsNothing);
+    });
+
+    testWidgets('every icon of the bottom bar stands out from its background',
+        (tester) async {
+      await pumpApp(tester);
+      double contrast(Color a, Color b) {
+        final (x, y) = (a.computeLuminance(), b.computeLuminance());
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+      }
+
+      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      for (final (tab, icon) in [
+        ('Ofis', Icons.home_outlined),
+        ('Eğitim', Icons.school_outlined),
+        ('Profil', Icons.person_outline),
+      ]) {
+        // Each has an icon for both states, one of them invisible.
+        final icons = find.byIcon(icon, skipOffstage: false).evaluate();
+        expect(icons, isNotEmpty);
+        for (final element in icons) {
+          final color = IconTheme.of(element).color!;
+          expect(contrast(color, bar.indicatorColor!), greaterThanOrEqualTo(3),
+              reason: '$tab, selected');
+          expect(contrast(color, bar.backgroundColor!), greaterThanOrEqualTo(3),
+              reason: tab);
+        }
+      }
     });
 
     testWidgets('tapping the monitor opens it; "← Ofis" returns',
@@ -72,7 +102,7 @@ void main() {
 
       await tester.tap(find.text('← Ofis'));
       await tester.pumpAndSettle();
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
       expect(find.text('Haber'), findsNothing);
     });
 
@@ -83,20 +113,22 @@ void main() {
       expect(find.text('Haber'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
     });
 
     testWidgets('monitor tabs show their bodies', (tester) async {
       await pumpApp(tester);
       await openMonitor(tester);
-      await tester.tap(find.text('Haber'));
-      await tester.pumpAndSettle();
-      expect(find.text('Haberler yakında'), findsOneWidget);
-      await tester.tap(find.text('Portföy'));
       // No market data yet: a spinner, which never settles.
+      await tester.tap(find.text('Haber'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Haberler yakında'), findsNothing);
+      expect(find.byType(NewsTab), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.text('Portföy'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(NewsTab), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Toplam değer'), findsNothing);
     });
@@ -203,7 +235,7 @@ void main() {
     });
 
     test('start is idempotent', () async {
-      final source = FakeSource();
+      final source = FakeSource(cached: fixtureSnapshot());
       final c = MarketController(source: source);
       addTearDown(c.dispose);
       await c.start();

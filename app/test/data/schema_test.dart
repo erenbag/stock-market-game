@@ -26,6 +26,89 @@ void main() {
     expect(u.companies.length, 20);
     expect(u.sectors, isNotEmpty);
     expect(u.funds, isNotEmpty);
+    expect(u.companies.first.id, 'BLKS');
+    expect(u.companies.first.sharesOutstanding, 120000000);
+  });
+
+  group('shares_outstanding', () {
+    Object? universe(Map<String, Object?> shares) => {
+          'sectors': <Object?>[],
+          'companies': [
+            {'id': 'A', 'name': 'Alfa', 'sector_id': 'tech', ...shares},
+          ],
+          'funds': <Object?>[],
+        };
+    test('1 is allowed', () {
+      final u = Universe.fromJson(universe({'shares_outstanding': 1}));
+      expect(u.companies.single.sharesOutstanding, 1);
+    });
+    for (final (name, bad) in <(String, Map<String, Object?>)>[
+      ('missing', {}),
+      ('zero', {'shares_outstanding': 0}),
+      ('negative', {'shares_outstanding': -1}),
+      ('a double', {'shares_outstanding': 1.0}),
+    ]) {
+      test('rejected: $name', () {
+        expect(() => Universe.fromJson(universe(bad)),
+            throwsA(isA<SchemaException>()));
+      });
+    }
+  });
+
+  // A DateTime ends at 8.64e15 ms; the last day is left for the time zone.
+  const latest = 8639999913600000;
+  const tooLate = latest + 1;
+
+  group('news time_ms', () {
+    List<Object?> news(int timeMs) => [
+          for (final t in [1798780730000, timeMs])
+            {
+              'id': 'n$t',
+              'time_ms': t,
+              'kind': 'fundamental',
+              'template_id': 'recall',
+              'company_id': 'A',
+              'sector_id': null,
+              'params': <String, dynamic>{},
+            },
+        ];
+    test('up to the last day that a DateTime knows', () {
+      expect(NewsItem.listFromJson(news(0)).last.timeMs, 0);
+      expect(NewsItem.listFromJson(news(latest)).last.timeMs, 8639999913600000);
+    });
+    for (final bad in [-1, tooLate, 9000000000000000]) {
+      test('one row with $bad: the file is refused', () {
+        expect(() => NewsItem.listFromJson(news(bad)),
+            throwsA(isA<SchemaException>()));
+      });
+    }
+  });
+
+  group('news follow_up_of', () {
+    Map<String, dynamic> row() => {
+          'id': '1798780730000-SFBT-rumor_confirmed_documents',
+          'time_ms': 1798780730000,
+          'kind': 'rumor_confirmed',
+          'template_id': 'rumor_confirmed_documents',
+          'company_id': 'SFBT',
+          'sector_id': null,
+          'params': {'company': 'SFBT'},
+        };
+    test('is read', () {
+      final n = NewsItem.fromJson(row()
+        ..['follow_up_of'] = '1798774910000-SFBT-rumor_new_invention');
+      expect(n.followUpOf, '1798774910000-SFBT-rumor_new_invention');
+      expect(n.kind, 'rumor_confirmed');
+    });
+    test('may be missing or null', () {
+      expect(NewsItem.fromJson(row()).followUpOf, isNull);
+      expect(
+          NewsItem.fromJson(row()..['follow_up_of'] = null).followUpOf, isNull);
+    });
+    test('rejected: not a string', () {
+      expect(() => NewsItem.fromJson(row()..['follow_up_of'] = 5),
+          throwsA(isA<SchemaException>()));
+    });
   });
 
   test('tick windows have the expected length for every company', () {
@@ -139,12 +222,36 @@ void main() {
         };
     Map<String, dynamic> file(Object? dividends) =>
         {'earnings': <Object?>[], 'dividends': dividends};
+    Map<String, dynamic> report() => {
+          'company_id': 'A',
+          'time_ms': 1798524000000,
+          'week_index': 2973,
+          'net_income_kurus': 694683698,
+          'eps_kurus': 8,
+          'book_value_per_share_kurus': 2554,
+        };
+    Map<String, dynamic> reports(Object? earnings) =>
+        {'earnings': earnings, 'dividends': <Object?>[]};
+
+    test('earnings parse, a loss too', () {
+      final c = Corporate.fromJson(reports([
+        report(),
+        report()..['net_income_kurus'] = -5,
+      ]));
+      expect(c.earnings, hasLength(2));
+      expect(c.earnings.first.companyId, 'A');
+      expect(c.earnings.first.timeMs, 1798524000000);
+      expect(c.earnings.first.netIncomeKurus, 694683698);
+      expect(c.earnings.first.bookValuePerShareKurus, 2554);
+      expect(c.earnings.last.netIncomeKurus, -5);
+    });
 
     test('dividends parse, unknown fields are ignored', () {
       final c = Corporate.fromJson(
           file([dividend()..['future'] = 'x'])..['future'] = 1);
       expect(c.dividends, hasLength(1));
       expect(c.dividends.single.companyId, 'A');
+      expect(c.dividends.single.announceMs, 1798524000000);
       expect(c.dividends.single.exMs, 1798696800000);
       expect(c.dividends.single.amountPerShareKurus, 85);
     });
@@ -154,8 +261,11 @@ void main() {
       expect(c.dividends.single.amountPerShareKurus, 0);
     });
     test('the published fixture parses', () {
-      expect(Corporate.fromJson(_json(files['corporate.json']!)).dividends,
-          isEmpty);
+      final c = Corporate.fromJson(_json(files['corporate.json']!));
+      expect(c.dividends, isEmpty);
+      expect(c.earnings, hasLength(12));
+      expect(c.earnings.first.companyId, 'FNDK');
+      expect(c.earnings.first.netIncomeKurus, 694683698);
     });
     for (final (name, bad) in <(String, Object?)>[
       ('not an object', <Object?>[]),
@@ -163,6 +273,25 @@ void main() {
       ('dividends not a list', file(<String, Object?>{})),
       ('dividend not an object', file([1])),
       ('company_id not a string', file([dividend()..['company_id'] = 1])),
+      ('announce_ms a double', file([dividend()..['announce_ms'] = 1.0])),
+      ('announce_ms missing', file([dividend()..remove('announce_ms')])),
+      ('announce_ms negative', file([dividend()..['announce_ms'] = -1])),
+      ('announce_ms too late', file([dividend()..['announce_ms'] = tooLate])),
+      ('ex_ms negative', file([dividend()..['ex_ms'] = -1])),
+      ('ex_ms too late', file([dividend()..['ex_ms'] = tooLate])),
+      ('report time_ms negative', reports([report()..['time_ms'] = -1])),
+      ('report time_ms too late', reports([report()..['time_ms'] = tooLate])),
+      ('no earnings', {'dividends': <Object?>[]}),
+      ('earnings not a list', reports(<String, Object?>{})),
+      ('report not an object', reports([1])),
+      ('report company_id missing', reports([report()..remove('company_id')])),
+      ('report time_ms a double', reports([report()..['time_ms'] = 1.0])),
+      ('net income a double', reports([report()..['net_income_kurus'] = 1.5])),
+      ('net income missing', reports([report()..remove('net_income_kurus')])),
+      (
+        'book value negative',
+        reports([report()..['book_value_per_share_kurus'] = -1])
+      ),
       ('ex_ms a double', file([dividend()..['ex_ms'] = 1.0])),
       ('ex_ms missing', file([dividend()..remove('ex_ms')])),
       ('amount a double', file([dividend()..['amount_per_share_kurus'] = 8.5])),

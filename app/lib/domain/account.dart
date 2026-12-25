@@ -68,6 +68,9 @@ enum TradeError {
   alreadyClosed,
   overflow,
   storage,
+
+  /// The player's level is too low for this kind of order.
+  levelLocked,
 }
 
 /// One row of `trades`. Stock trades have [priceKurus], fund trades [navE4].

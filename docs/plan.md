@@ -103,7 +103,7 @@ Barındırma kökünde. Bütün zamanlar UTC epoch milisaniye (`*_ms`), fiyatlar
 
 Mum kovaları UTC'ye hizalıdır (`t_ms` kovanın başlangıcı); günlük mum istisnadır: piyasa gününe hizalanır ve 21:00 UTC'de (Türkiye 00:00) başlar (`config/game.json` > `market_day_start_utc_hour`). Fon NAV anı da aynı sınırdır.
 
-**Uygulama için sözleşme (gelecek veri dosyada durur):** dosyalar "şimdi"den ~12 saat ilerisini içerir. `news.json`, `corporate.json` ve `funds.json` yayınlanan pencerelerin içindeki ileri tarihli kayıtları da taşır; mum dosyaları da pencerelerin sonuna kadar üretilmiş mumları içerir. Bu yüzden uygulama:
+**Uygulama için sözleşme (gelecek veri dosyada durur):** dosyalar "şimdi"den 12-18 saat ilerisini içerir. `news.json`, `corporate.json` ve `funds.json` yayınlanan pencerelerin içindeki ileri tarihli kayıtları da taşır; mum dosyaları da pencerelerin sonuna kadar üretilmiş mumları içerir. Bu yüzden uygulama:
 
 - her şeyi (tick, mum, haber, bilanço, temettü, fon fiyatı) sunucu saatiyle düzeltilmiş cihaz saatine göre kırpar; `time_ms` / `announce_ms` / `day_ms` / mum `t_ms` "şimdi"den sonra olan kayıt gösterilmez,
 - "şimdi"yi içeren (ona taşan) mum kovasını dosyadan almaz; o kovayı tick'lerden, kovanın başından "şimdi"ye kadar yeniden kurar (aksi hâlde mumun `h`/`l`/`c` değeri geleceği gösterir).
@@ -265,18 +265,24 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinl
 
 ## Faz 6: Haber ve eğitim
 
-**Önce 6a (motor):** yeni haber modeli ([plan](superpowers/plans/2026-12-23-faz-6a-haber-modeli.md), [ADR-0012](adr/0012-news-effect-at-once.md)). İlk PR (#87) modeli uykuda getirdi, ikincisi geçiş anını yazdı: 2026-12-28 00.00 UTC (Türkiye 03.00).
+**Önce 6a (motor):** yeni haber modeli ([plan](superpowers/plans/2026-12-23-faz-6a-haber-modeli.md), [ADR-0012](adr/0012-news-effect-at-once.md)). İlk PR (#87) modeli uykuda getirdi, ikincisi geçiş anını yazdı: 2026-12-28 00.00 UTC (Türkiye 03.00). Durum sürüm 3'ü getirdiği için geri alınmaz ([`runbook.md`](runbook.md) 15).
+
+**Durum (2026-12-25):** 6.1-6.5'in kodu `worktree-phase-6-education` dalında bitti. Açık olanlar:
+
+- telefonda ölçüm ve deneme (NFR-01, NFR-02, TalkBack, Faz 5 sürümünün üstüne kurulum), PR (önce Faz 5, PR #80, birleşir);
+- küçük ve büyük ofis görselleri: dosyaları gelene kadar 2. ve 3. seviyede ev masası görünür (`office_picture.dart`);
+- yayın şartı: `haber` ve `tuzak-soylenti` dersleri yeni haber modelini anlatır. Bu dersleri taşıyan sürüm oyunculara en erken model geçişinden **7 gün sonra** (4 Ocak 2027) verilir: eski modelin söylentileri 7 gün listede kalır ve sonuçları hiç gelmez.
 
 **Bitiş ölçütü:** haber akışı ve şirket haberleri görünüyor; 1-3. seviye dersleri tamamlanabiliyor; ölçütler sağlanınca seviye atlanıyor ve ofis değişiyor.
 **Test yaklaşımı:** seviye kuralları için saf birim testleri (`LevelRules.evaluate(portfolioHistory) -> Level`), ders içeriği için içerik doğrulama testi (her dersin anlatım/örnek/mini görevi var, "Unutma: gerçek hayatta" notu gereken derslerde var), widget testleri.
 
-- 6.1 Haber ekranı ve hisse ekranındaki Haber düğmesi (okunmamış noktası); haber metni `template_id` + `params`'tan ARB ile kurulur. Test: bilinmeyen `template_id` gelirse uygulama çökmez, genel bir metin gösterir.
-- 6.2 Ders içeriği (`app/assets/lessons/tr/*.json`; İngilizce sonra `en/`): 1-3. seviye konuları dokümandaki tabloya göre; ilk karşılaşmada geçilebilir pop-up; Eğitim sekmesinde tamamlanma oranı.
-- 6.3 Seviye: atlama şartı (portföy hedefi + süre + tek hisseye yığmama), unvan geri alınmaz; rakamlar `config/game.json`'a eklenir (geçici); yığmama ölçüsü Faz 5'teki `concentration_warn_share` ile aynıdır.
-- 6.4 Ofis değişimi: Ev masası → Küçük ofis → Büyük ofis görselleri; seviye kilitleri (zarar kes 2. seviyede, göstergeler 3. seviyede).
-- 6.5 Göstergeler (3. seviye): ortalama ve RSI uygulamada mumlardan hesaplanır (gösterge fiyat üretmez, kuralı bozmaz); şirket değer tablosu (F/K, PD/DD) motorun bilanço dosyasından.
+- ✅ 6.1 Haber ekranı ve hisse ekranındaki Haber düğmesi (okunmamış noktası); haber metni `template_id` + `params`'tan ARB ile kurulur ([#38](https://github.com/erenbag/stock-market-game/issues/38)). Test: bilinmeyen `template_id` gelirse uygulama çökmez, genel bir metin gösterir.
+- ✅ 6.2 Ders içeriği (`app/assets/lessons/tr/*.json`; İngilizce sonra `en/`): 1-3. seviye konuları dokümandaki tabloya göre, 17 ders; hepsi her seviyede okunabilir; ilk karşılaşmada geçilebilir pop-up; Eğitim sekmesinde tamamlanma oranı ([#39](https://github.com/erenbag/stock-market-game/issues/39)).
+- ✅ 6.3 Seviye: atlama şartı (portföy hedefi + süre + tek hisseye yığmama + bulunulan seviyenin dersleri), unvan geri alınmaz ([#40](https://github.com/erenbag/stock-market-game/issues/40), [#20](https://github.com/erenbag/stock-market-game/issues/20)). Rakamlar `config/levels.json`'dadır; `scripts/sync_config.py` onlardan `app/lib/config/level_rules.g.dart` dosyasını üretir. Yığmama sınırı oradaki `max_stock_share`'dir; bugün Faz 5'teki `concentration_warn_share` ile aynı değerdedir (0,5), ama ayrı ayardır.
+- 6.4 Ofis değişimi: Ev masası → Küçük ofis → Büyük ofis görselleri (son ikisi eksik); ✅ seviye kilitleri: zarar kes, sektör fonu alımı ve mum grafiği 2. seviyede, göstergeler ve değer tablosu 3. seviyede açılır. Aracın seviyesi config'te değil koddadır: `app/lib/domain/level_rules.dart` > `requiredLevel` ([#41](https://github.com/erenbag/stock-market-game/issues/41)).
+- ✅ 6.5 Mum grafiği (2. seviye) ve göstergeler (3. seviye): ortalama ve RSI uygulamada mumlardan hesaplanır (gösterge fiyat üretmez, kuralı bozmaz); şirket değer tablosu (F/K, PD/DD) motorun bilanço dosyasından ([#42](https://github.com/erenbag/stock-market-game/issues/42)).
 
-**Gereksinimler:** FR-09, 10, 11, 12; NFR-10 (seviye rakamları #20'ye bağlı). **Güvenlik:** bu faza özgü madde yok; dersler yatırım tavsiyesi içermez (`CLAUDE.md` kuralı, içerik doğrulama testi). **Yayın/işletme:** iç sürüm; ders içeriği uygulamayla gelir, ayrı yayın kanalı yok.
+**Gereksinimler:** FR-09, 10, 11, 12; NFR-10. **Güvenlik:** MASVS Faz 6 ([`guvenlik.md`](guvenlik.md)); dersler yatırım tavsiyesi içermez (`CLAUDE.md` kuralı, içerik doğrulama testi). **Yayın/işletme:** iç sürüm; ders içeriği uygulamayla gelir, ayrı yayın kanalı yok.
 
 ## Faz 7: Hesap ve yayın
 
@@ -337,4 +343,4 @@ Not: Faz 7 için Firebase yerine Supabase seçildi ([ADR-0008](adr/0008-supabase
 
 ## Açık sorular
 
-Şimdilik yok. Seviye atlama rakamları Faz 6 planında, lig kuralları 2. aşamada sorulacak.
+Şimdilik yok. Seviye atlama şartları 2026-12-23'te kararlaştırıldı ([Faz 6 planı](superpowers/plans/2026-12-23-faz-6-haber-egitim.md) > Kararlar); lig kuralları 2. aşamada sorulacak.

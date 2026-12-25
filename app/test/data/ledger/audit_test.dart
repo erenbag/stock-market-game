@@ -52,9 +52,9 @@ UPDATE cash_ledger SET time_ms = $timeMs WHERE id = $id''';
     expect(await runAudit(db), isEmpty);
   });
 
-  test('a ledger without its starting state fails A-10 and A-11', () async {
+  test('a ledger without its starting state fails A-10, A-11 and A-14', () async {
     final empty = await openMemoryLedger(marketMs: null);
-    expect(await runAudit(empty), ['A-10', 'A-11']);
+    expect(await runAudit(empty), ['A-10', 'A-11', 'A-14']);
   });
 
   test('A-1 balance differs from the sum of the amounts', () async {
@@ -270,6 +270,53 @@ INSERT INTO fund_orders VALUES (4, 'fund-order-4', 'F1', 'sell', NULL, 32333333,
     test('pending sales exceed the position by 1 micro-unit', () async {
       await finds(['A-12'], '''
 INSERT INTO fund_orders VALUES (4, 'fund-order-4', 'F1', 'sell', NULL, 32333334, 'pending', 6000, NULL)''');
+    });
+  });
+
+  group('A-14', () {
+    // The cursor is at 6000.
+    String reach(int level, int attainedMs) => '''
+INSERT INTO level_events VALUES ($level, $attainedMs);
+UPDATE progress SET level = $level''';
+
+    test('two levels at the same instant are fine', () async {
+      await finds([], '${reach(2, 6000)};${reach(3, 6000)}');
+    });
+    test('a later level that was reached earlier', () async {
+      await finds(['A-14'], '${reach(2, 5000)};${reach(3, 4999)}');
+    });
+    test('an event without its level', () async {
+      await finds(['A-14'], 'INSERT INTO level_events VALUES (2, 6000)');
+    });
+    test('a level without its event', () async {
+      await finds(['A-14'], '''
+DROP TRIGGER progress_transition;
+UPDATE progress SET level = 2''');
+    });
+    test('no level at all', () async {
+      await finds(['A-14'], '''
+DROP TRIGGER progress_no_delete;
+DELETE FROM progress''');
+    });
+    test('a gap in the levels', () async {
+      await finds(['A-14'], '''
+DROP TRIGGER level_events_in_order;
+DROP TRIGGER progress_transition;
+INSERT INTO level_events VALUES (3, 6000);
+UPDATE progress SET level = 2''');
+    });
+    test('a level ahead of the cursor',
+        () => finds(['A-14'], reach(2, 6001)));
+    for (final table in ['lesson_progress', 'lesson_popups']) {
+      test('$table at the cursor',
+          () => finds([], "INSERT INTO $table VALUES ('komisyon', 6000)"));
+      test('$table ahead of the cursor',
+          () => finds(['A-14'], "INSERT INTO $table VALUES ('komisyon', 6001)"));
+    }
+    test('comes after A-13', () async {
+      await finds(['A-13', 'A-14'], '''
+INSERT INTO level_events VALUES (2, 6000);
+UPDATE positions SET cost_basis_kurus = 25284 WHERE instrument_id = 'C1\'''');
     });
   });
 

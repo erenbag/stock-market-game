@@ -1,6 +1,6 @@
 # Veri modeli (cihaz SQLite + Supabase)
 
-> **Durum: Cihaz veritabanı kesinleşti (2026-12-23, Faz 5 planı onayı).** Yalnız §10 (Supabase, Faz 7) taslaktır. Değişiklik önce burada yapılır.
+> **Durum: Cihaz veritabanı kesinleşti (2026-12-23, Faz 5 planı onayı).** Kodda şema v2 vardır (Faz 6; §3, §4, §5, §8). Yalnız §10 (Supabase, Faz 7) taslaktır; şema v2'nin oradaki kuralları (birleştirme ve geri yükleme) da taslağa dahildir. Değişiklik önce burada yapılır.
 
 Bu doküman "oyuncunun parası, işlemleri ve ilerlemesi nerede, hangi kısıtla ve hangi işlem sınırıyla saklanır" sorusuna cevap verir. Gerekçeler: para ve yuvarlama kuralı [ADR-0005](adr/0005-integer-kurus-micro-units.md), yerel veritabanı [ADR-0007](adr/0007-on-device-sqlite-drift.md), bulut [ADR-0008](adr/0008-supabase-instead-of-firebase.md), fon emri fiyatı [ADR-0011](adr/0011-forward-priced-fund-orders.md). Gereksinimler: `docs/gereksinimler.md` (FR-04…FR-08, FR-13, FR-14, FR-17, NFR-07, NFR-13).
 
@@ -8,7 +8,7 @@ Bu doküman "oyuncunun parası, işlemleri ve ilerlemesi nerede, hangi kısıtla
 
 - **Tek gerçek kaynak cihazdır.** Al-sat telefonda olur, kayıt yerel SQLite'tır (drift). Supabase Faz 7'de yalnızca yedek ve taşımadır.
 - **Para tam sayıdır.** Bütün tutarlar `INTEGER` kuruş (`*_kurus`); hisse adedi tam sayı; fon payı `INTEGER` mikro-pay (10⁻⁶ pay); NAV `INTEGER` `nav_e4`. Şemada `REAL` sütun yoktur.
-- **Defter değişmez.** `cash_ledger`, `trades` ve `dividend_payouts` yalnızca eklenir; güncelleme ve silme tetikleyiciyle reddedilir. Düzeltme ters kayıtla yapılır; yalnızca temettü satırı ters çevrilebilir, işlemler kesindir. Emirler (`stop_orders`, `fund_orders`) silinmez; yalnız açık durumdan kapalı duruma bir kez geçer.
+- **Defter değişmez.** `cash_ledger`, `trades`, `dividend_payouts`, `level_events`, `lesson_progress` ve `lesson_popups` yalnızca eklenir; güncelleme ve silme tetikleyiciyle reddedilir. Düzeltme ters kayıtla yapılır; yalnızca temettü satırı ters çevrilebilir, işlemler kesindir. Emirler (`stop_orders`, `fund_orders`) silinmez; yalnız açık durumdan kapalı duruma bir kez geçer.
 - **Bağlar veritabanında da denetlenir.** Defter satırının tutarı bağlı olduğu işlemin ya da temettünün tutarına eşit olmak zorundadır (tetikleyici); iş hesabı (komisyon, pay) uygulamadadır, tetikleyicide değil.
 - **Fiyat saklanmaz.** Fiyat, mum, haber, bilanço, temettü takvimi ve NAV indirilen dosyalardan okunur (`docs/plan.md` > Çıktı dosyaları). Veritabanında yalnızca bir işlemin gerçekleştiği fiyat kayıt olarak durur.
 - **Bloke tutar saklanmaz, hesaplanır.** Bekleyen fon alımlarının `amount_kurus + komisyon` toplamıdır. **Kullanılabilir nakit = bakiye − bloke.** Bekleyen fon satışındaki pay ikinci kez satılamaz.
@@ -24,6 +24,7 @@ Motor fiyatı zaten kuruş tamsayı yayımlar; uygulamada ondalıktan dönüşü
 | Mum (zarar kes yedeği) | `candles/1h` (son 31 gün), `candles/1d` (tümü) | kuruş |
 | Fon NAV | `funds.json`: `{fund_id: [[day_ms, nav_e4]]}`. Değerleme: `day_ms ≤ now` olan en son NAV. Emir: emirden sonraki ilk NAV (§7) | TL × 10⁴ |
 | Temettü | `corporate.json` > `dividends`: `company_id`, `ex_ms`, `amount_per_share_kurus`; `announce_ms`'ten 400 gün sonrasına kadar dosyada kalır (ex = duyuru + 2 gün → ex'ten sonra ≈ 398 gün) | kuruş/hisse |
+| Bilanço (Faz 6: haber ve değer tablosu) | `corporate.json` > `earnings`: `company_id`, `time_ms`, `net_income_kurus` (negatif olabilir), `book_value_per_share_kurus`; hisse sayısı `universe.json` > `shares_outstanding` | kuruş |
 | Başlangıç parası | `GameConfig.startingCashKurus` (`config/game.json` > `starting_cash` × 100) | kuruş |
 | Komisyon oranı | `GameConfig.commissionPpm` (milyonda; 1000 = binde 1) | ppm |
 | Yoğunlaşma eşiği | `GameConfig.concentrationWarnBp` (on binde; 5000 = %50) | baz puan |
@@ -40,8 +41,10 @@ Hesaplar; yuvarlama yönü (`half_up`, `floor`) ADR-0005'teki kuraldır, burada 
 | Pozisyon değeri | hisse: `qty × fiyat`; fon: `half_up(qty × nav_e4 / 10⁸)` |
 | Portföy değeri | `bakiye + Σ pozisyon değeri` (bloke tutar bakiyenin içindedir) |
 | Yoğunlaşma uyarısı | Alım sonrası bu hissenin değeri, alım sonrası portföy değerinin `concentration_warn_bp` payını **aşarsa** "Emin misin?" sorulur; alım engellenmez |
+| F/K (Faz 6, yalnız gösterim) | `half_up(fiyat × hisse sayısı / (son 4 bilançonun net kârı × 13))`; 4 bilanço yoksa ya da toplam `≤ 0` ise yok |
+| PD/DD (Faz 6, yalnız gösterim) | `half_up(fiyat / son defter değeri)`; bilanço yoksa ya da değer 0 ise yok |
 
-Temettü maliyeti düşürmez; ayrı gelir olarak görünür.
+Oranlar iki ondalığa yuvarlanır ve saklanmaz. Temettü maliyeti düşürmez; ayrı gelir olarak görünür.
 
 ## 3. ER diyagramı
 
@@ -56,9 +59,11 @@ erDiagram
     fund_orders ||--o| trades : "fund_order_id"
     trades }o--|| positions : "instrument_id (türetilir)"
     progress ||--o{ lesson_progress : ""
+    progress ||--o{ level_events : "level (tetikleyici)"
+    lesson_popups
 ```
 
-Yabancı anahtarlar tek yönlüdür: işlem emrine bağlanır, emir işleme bağlanmaz (döngü yok). Emir ile işlemin tutarlılığını A-8 denetler.
+Yabancı anahtarlar tek yönlüdür: işlem emrine bağlanır, emir işleme bağlanmaz (döngü yok). Emir ile işlemin tutarlılığını A-8 denetler. `level_events` ve `lesson_popups` şema v2 ile geldi (Faz 6); yabancı anahtarları yoktur, seviyenin olaylarla uyumunu tetikleyiciler ve A-14 denetler.
 
 ## 4. Tablolar (SQLite DDL)
 
@@ -180,6 +185,14 @@ CREATE TABLE lesson_progress (
   lesson_id    TEXT    PRIMARY KEY,
   completed_ms INTEGER NOT NULL
 ) STRICT AS LessonProgressRow;
+CREATE TABLE level_events (            -- one row per title earned
+  level       INTEGER PRIMARY KEY CHECK (level >= 2),
+  attained_ms INTEGER NOT NULL         -- market time
+) STRICT AS LevelEventRow;
+CREATE TABLE lesson_popups (           -- shown once, opened or skipped
+  lesson_id TEXT    PRIMARY KEY,
+  seen_ms   INTEGER NOT NULL
+) STRICT AS LessonPopupRow;
 CREATE TABLE settings (           -- device-local preferences, never synced
   "key" TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -202,6 +215,18 @@ CREATE TRIGGER dividend_payouts_no_update BEFORE UPDATE ON dividend_payouts
 BEGIN SELECT RAISE(ABORT, 'payouts_append_only'); END;
 CREATE TRIGGER dividend_payouts_no_delete BEFORE DELETE ON dividend_payouts
 BEGIN SELECT RAISE(ABORT, 'payouts_append_only'); END;
+CREATE TRIGGER level_events_no_update BEFORE UPDATE ON level_events
+BEGIN SELECT RAISE(ABORT, 'levels_append_only'); END;
+CREATE TRIGGER level_events_no_delete BEFORE DELETE ON level_events
+BEGIN SELECT RAISE(ABORT, 'levels_append_only'); END;
+CREATE TRIGGER lesson_progress_no_update BEFORE UPDATE ON lesson_progress
+BEGIN SELECT RAISE(ABORT, 'lessons_append_only'); END;
+CREATE TRIGGER lesson_progress_no_delete BEFORE DELETE ON lesson_progress
+BEGIN SELECT RAISE(ABORT, 'lessons_append_only'); END;
+CREATE TRIGGER lesson_popups_no_update BEFORE UPDATE ON lesson_popups
+BEGIN SELECT RAISE(ABORT, 'popups_append_only'); END;
+CREATE TRIGGER lesson_popups_no_delete BEFORE DELETE ON lesson_popups
+BEGIN SELECT RAISE(ABORT, 'popups_append_only'); END;
 
 -- Running balance must equal previous balance + amount.
 CREATE TRIGGER cash_ledger_balance BEFORE INSERT ON cash_ledger
@@ -293,11 +318,32 @@ WHEN OLD.status <> 'pending' OR NEW.status = 'pending'
 BEGIN SELECT RAISE(ABORT, 'fund_order_transition'); END;
 CREATE TRIGGER fund_orders_no_delete BEFORE DELETE ON fund_orders
 BEGIN SELECT RAISE(ABORT, 'fund_orders_no_delete'); END;
+
+-- Levels are earned one at a time, and only after their event is recorded.
+CREATE TRIGGER level_events_in_order BEFORE INSERT ON level_events
+WHEN NEW.level IS NOT (SELECT level + 1 FROM progress WHERE id = 1)
+BEGIN SELECT RAISE(ABORT, 'level_order'); END;
+CREATE TRIGGER progress_transition BEFORE UPDATE ON progress
+WHEN NEW.id IS NOT OLD.id OR NEW.level IS NOT OLD.level + 1
+  OR NOT EXISTS (SELECT 1 FROM level_events e WHERE e.level = NEW.level)
+BEGIN SELECT RAISE(ABORT, 'level_transition'); END;
+CREATE TRIGGER progress_no_delete BEFORE DELETE ON progress
+BEGIN SELECT RAISE(ABORT, 'progress_no_delete'); END;
 ```
+
+### İlerleme (şema v2, Faz 6)
+
+v2 yalnız ekler: `level_events`, `lesson_popups` ve ilerleme tetikleyicileri. `progress`, `lesson_progress` ve `settings` tabloları v1'deki gibidir.
+
+- **Seviye:** seviye atlanırken tek işlemde önce `level_events` satırı, sonra `progress.level + 1` yazılır. `attained_ms` şartların sağlandığı andır, uygulamanın açıldığı an değil. Unvan geri alınmaz.
+- **Şartlar veritabanında değildir:** `config/levels.json`'dadır; `scripts/sync_config.py` onlardan `app/lib/config/level_rules.g.dart` dosyasını üretir. Rakam değişince kazanılmış satırlar kalır.
+- **Portföy geçmişi saklanmaz:** gün kapanışları `trades`, `cash_ledger`, günlük mum ve NAV'dan yeniden kurulur.
+- **Zaman:** `completed_ms` ve `seen_ms`, yazıldığı andaki `market_cursor.applied_ms`'tir; cihaz saatinden etkilenmez.
+- **`settings` anahtarları** (cihazda kalır, eşitlenmez): `news_seen_ms` (Haber sekmesinde görülen en yeni haberin zamanı), `news_seen_ms:<şirket>` (aynısı hisse penceresi için), `level_shown` (penceresi gösterilen en yüksek seviye). Haber işareti yoksa defterin açılışından 24 saat öncesine kadarki haberler görülmüş sayılır. Sunucuya ulaşılmadan haber işareti yazılmaz.
 
 ## 5. Değişmezler ve denetim sorguları
 
-Her değişmezin bir denetimi (A-n) vardır: A-1…A-12 SQL sorgusu, A-13 Dart'ta yeniden hesaplama. Sağlıklı veritabanında **hiçbiri bulgu vermez**. T-02 ve T-17 bütün A-1…A-13 denetimlerini çalıştırır; diğer testler sonunda aynı seti çalıştırır.
+Her değişmezin bir denetimi (A-n) vardır: A-1…A-12 ve A-14 SQL sorgusu, A-13 Dart'ta yeniden hesaplama. Sağlıklı veritabanında **hiçbiri bulgu vermez**. T-02 ve T-17 bütün A-1…A-14 denetimlerini çalıştırır; diğer testler sonunda aynı seti çalıştırır.
 
 | # | Değişmez | Veritabanı uygulaması | Denetim |
 | --- | --- | --- | --- |
@@ -314,6 +360,7 @@ Her değişmezin bir denetimi (A-n) vardır: A-1…A-12 SQL sorgusu, A-13 Dart't
 | I-11 | İmleç vardır, geri gitmez ve hiçbir defter satırı ya da temettü kaydı (`skipped` dahil) imleçten ileride değildir | `market_cursor_monotonic`, `market_cursor_no_delete` | A-11 |
 | I-12 | Bloke nakit bakiyeyi, bekleyen satış payı pozisyonu aşmaz | §6 denetimleri | A-12 |
 | I-13 | `positions` satırları (adet, maliyet, tür) işlemlerden yeniden hesaplananla aynıdır | §6 adım 5 | A-13 |
+| I-14 | `progress.level` = 1 + `level_events` satır sayısı; olayların seviyeleri 2'den başlar ve boşluksuzdur, `attained_ms` seviye arttıkça azalmaz (iki seviye aynı anda kazanılmış olabilir); `attained_ms`, `completed_ms` ve `seen_ms` imleçten ileride değildir | `level_events_in_order`, `progress_transition`, `*_no_update`, `*_no_delete` (sıra ve seviye); zamanlar yalnız denetimde | A-14 |
 
 Hisse başına tek etkin zarar kes `one_active_stop` indeksiyle sağlanır.
 
@@ -411,6 +458,16 @@ UNION ALL
 SELECT o.fund_id FROM fund_orders o LEFT JOIN positions p ON p.instrument_id = o.fund_id
 WHERE o.status = 'pending' AND o.side = 'sell'
 GROUP BY o.fund_id HAVING SUM(o.qty) > COALESCE(MAX(p.qty), 0);
+-- A-14 the level follows its events; no progress is ahead of the cursor
+SELECT 'level' WHERE (SELECT level FROM progress) IS NOT 1 + (SELECT COUNT(*) FROM level_events)
+UNION ALL
+SELECT 'event' FROM (SELECT level, attained_ms, ROW_NUMBER() OVER (ORDER BY level) AS n,
+                            LAG(attained_ms) OVER (ORDER BY level) AS prev FROM level_events)
+WHERE level <> n + 1 OR attained_ms < prev
+UNION ALL
+SELECT 'time' WHERE (SELECT applied_ms FROM market_cursor) < (SELECT MAX(attained_ms) FROM level_events)
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(completed_ms) FROM lesson_progress)
+   OR (SELECT applied_ms FROM market_cursor) < (SELECT MAX(seen_ms) FROM lesson_popups);
 ```
 
 **A-13 (Dart, `audit.dart`):** SQL'de yuvarlama tekrarlanmaz; denetim `trades`'i `id` sırasıyla yeniden oynatır. Alış: adet `+qty`, maliyet `+gross + commission`. Satış: düşen maliyet §2'deki `removed_cost` (aynı `half_up` işlevi), adet `−qty`. Sonuç her araç için `positions` satırıyla (`qty`, `cost_basis_kurus`, `instrument_kind`) aynı olmalıdır. Bulgu sayılır: işlemi olan aracın satırı yoksa, işlemi olmayan aracın satırında adet ya da maliyet 0 değilse, ya da aynı aracın işlemlerinde tür karışıksa.
@@ -446,11 +503,17 @@ Her işlem drift `transaction(() async { … })` ile yazılır; drift yalnızca 
 
 Satış komisyonu brütü aşamaz (oran `< 1` olduğundan); satış nakdi eksiye düşüremez.
 
-**Zarar kes emri** (hisse başına tek etkin emir): hissenin o tick'te fiyatı yoksa ya da 0 ise → `noPrice`; `qty ≤ 0` ya da tetik `≤ 0` → `invalidQty`; `qty > positions.qty` → `insufficientQty`; etkin emir varsa → `stopExists`; tetik güncel fiyattan düşük değilse → `triggerNotBelowPrice`. `INSERT stop_orders (active, created_ms = now)`.
+**Zarar kes emri** (hisse başına tek etkin emir): `progress.level` 2'den küçükse → `levelLocked`; hissenin o tick'te fiyatı yoksa ya da 0 ise → `noPrice`; `qty ≤ 0` ya da tetik `≤ 0` → `invalidQty`; `qty > positions.qty` → `insufficientQty`; etkin emir varsa → `stopExists`; tetik güncel fiyattan düşük değilse → `triggerNotBelowPrice`. `INSERT stop_orders (active, created_ms = now)`.
 
-**Fon emri** (ADR-0011): fonun `now`'da bilinen NAV'ı yoksa ya da 0 ise → `noPrice` (yoksa emir sonsuza kadar bekleyebilir); `amount_kurus ≤ 0` (AL) ya da `qty ≤ 0` (SAT) → `invalidQty`. AL: `amount_kurus + komisyon ≤ bakiye − bloke`, değilse `insufficientCash`; tutar bilinen son NAV'da 0 paya düşüyorsa `amountTooSmall`. SAT: `qty ≤ positions.qty − bekleyen satış payı`, değilse `insufficientQty`; bilinen son NAV'da brüt 0 ise `amountTooSmall`. `INSERT fund_orders (pending, created_ms = now)`. Nakit ve pozisyon NAV gelene kadar değişmez.
+**Fon emri** (ADR-0011): AL'da fon sektör fonuysa ve `progress.level` 2'den küçükse → `levelLocked`; fonun `now`'da bilinen NAV'ı yoksa ya da 0 ise → `noPrice` (yoksa emir sonsuza kadar bekleyebilir); `amount_kurus ≤ 0` (AL) ya da `qty ≤ 0` (SAT) → `invalidQty`. AL: `amount_kurus + komisyon ≤ bakiye − bloke`, değilse `insufficientCash`; tutar bilinen son NAV'da 0 paya düşüyorsa `amountTooSmall`. SAT: `qty ≤ positions.qty − bekleyen satış payı`, değilse `insufficientQty`; bilinen son NAV'da brüt 0 ise `amountTooSmall`. `INSERT fund_orders (pending, created_ms = now)`. Nakit ve pozisyon NAV gelene kadar değişmez.
 
 **İptal** (zarar kes ve fon emri): emir hâlâ açıksa `status = 'cancelled'`, `closed_ms = now`; değilse (hiç olmayan emir kimliğinde de) `alreadyClosed` (adım d'de gerçekleşen olay da yazılmış kalır).
+
+**Seviye kilidi** yalnız bu iki yeni emri tutar. Satış, iptal, bekleyen fon emrinin gerçekleşmesi ve zarar kesin tetiklenmesi seviyeye bakmaz; evrende olmayan fon kilitli sayılmaz. Önceki sürümden gelen etkin zarar kes ve sektör fonu bu yüzden 1. seviyede de çalışır.
+
+**Seviye değerlendirmesi** (`ProgressStore.evaluate`): tek transaction; bütün `trades` ve `cash_ledger` satırlarından gün kapanışlarını kurar, şartlar sağlandıkça `level_events` ve `progress` yazar (uzun yokluktan sonra iki seviye olabilir). Yalnız imlecin geçtiği kapanışlar sayılır: imleç tam kapanıştayken aynı tick'teki işlem o günü hâlâ değiştirebilir. `attained_ms` = şartların sağlandığı an ile bir alt seviyenin `attained_ms`'inden geç olanı. `AccountController` onu yakalama ve emirlerle aynı kuyrukta, ayrı bir iş olarak çalıştırır (bekleyen emirler önce geçer): uygulama açılınca, yeni bir piyasa günü kapanınca, yeni piyasa verisi inince ve ders tamamlanınca; her tick'te değil. Hatası işlemi kapatmaz.
+
+**Ders, pop-up ve görüldü işaretleri** defter açıksa yazılır; `clockBehind` ve `dataEnded` engellemez. Aynı ders ya da pop-up ikinci kez yazılmaz, ilk zaman kalır. `settings`'teki değerler geri gitmez.
 
 ## 7. Piyasa olayları (zarar kes, temettü, fon emri)
 
@@ -478,7 +541,7 @@ Uygulama açılışında, her yeni tick'te ve bütün emir ve iptal işlemlerini
 **Mum yedeği:** her an için o anı kapsayan en ince kaynak kullanılır: tick (son 2 gün), 1 sa mum (31 gün), 1 gün mum (tümü). Başından okunan bir piyasa gününün tamamı tick ve 1 sa mumda yoksa (1 sa mumların başladığı gün yarımdır) o gün günlük mumdan okunur; böylece kaynaklar arasında boşluk ve çakışma olmaz. İmleç ya da emir günün içindeyse kalan saatler tick ve 1 sa mumdan okunur; aradaki yalnız günlük mumun kapsadığı saatler bilinmeyen dilimdir: olay üretmez, tarama o gün içindeki bir sonraki ince kaynaktan sürer. Günün kalanında ince kaynak hiç yoksa günlük mumun kapanışına bakılır. Günlük mum da yoksa boşluktur. 1 dk mum kullanılmaz.
 
 - Kovanın son tick'i: `t_ms + süre − 10 sn` (1 sa: `t_ms + 3 590 000`, 1 gün: `t_ms + 86 390 000`; 10 sn `manifest.tick_seconds`'tır).
-- Tetik: `low ≤ tetik` olan ilk kova. Fiyat: `open ≤ tetik` ise `open`, değilse tetik fiyatı. Olay anı: kovanın son tick'i.
+- Tetik: `low ≤ tetik` olan ilk kova. Fiyat: `min(open, tetik, close)`. Olay anı: kovanın son tick'i. Kapanış, mum içindeki sıçrama tetiğin altında kaldıysa tetik fiyatı verilmesin diye eklendi; böylece kapalı durmak ortalamada tick'ten iyi fiyat vermez. Önceden kaydedilmiş satışlar değişmez; denetim (A-8) yalnız `fiyat ≤ tetik` ister, eski fiyatları da kabul eder.
 - Kova, son tick'i olay aralığında ve `created_ms`'ten sonraysa adaydır; satış fiyatı böylece her zaman `≤ tetik` ve anı `> created_ms` olur (`trades_match_stop_order`).
 - İmlecin (`applied_ms`) ya da emrin verildiği anın içinde kaldığı kovada düşük, o andan önce olmuş olabilir: yalnız `close ≤ tetik` ise tetiklenir, fiyat `close`.
 
@@ -490,21 +553,22 @@ Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışı
 
 - drift `schemaVersion` = `PRAGMA user_version`; `meta.schema_version` aynı değeri taşır, açılışta karşılaştırılır (uyuşmazlık → `LedgerVersionMismatch`: yazma yok, hata ekranı). İlk sürüm 1'dir.
 - Göç `MigrationStrategy.onUpgrade` + `stepByStep`, sürüm başına bir adım, tek işlem içinde. `meta.schema_version` ve `user_version` aynı işlemde yazılır.
-- **Göç öncesi yedek:** yalnız dosyanın sürümü uygulamanınkinden eskiyse, hiçbir şey değişmeden önce, `VACUUM INTO` ile aynı özel klasöre `ledger.sqlite.backup-v<eski sürüm>` yazılır (dosya adı veritabanınınkinden türer). Önce `.tmp` adıyla yazılır, `user_version` ve `quick_check` ile denetlenir, diske boşaltılır, sonra adı değiştirilir; bu yüzden sağlam bir yedeğin yerine yarım ya da bozuk bir kopya geçmez. Yedek alınamazsa (disk dolu gibi) göç başlamaz ve dosya eski sürümde kalır. Yedekler yalnız başarılı bir açılıştan sonra silinir. Defter dosyası yokken duran yedek kayıp bir defterindir: yeni defter oluşturulmadan önce adı `ledger.sqlite.lost-v<sürüm>` olur (varsa `-2`, `-3`…; eskisinin üzerine yazılmaz) ve hiçbir açılış onu silmez. Adı değiştirilemezse yeni defter oluşturulmaz.
-- **Göç sonrası denetim (ilk v2 ile uygulanacak):** göç yapılan açılışta `runAudit` çalışır; bir şey bildirirse yedek silinmez.
-- Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; `drift_dev schema generate` bunlardan test yardımcılarını (`app/test/generated/ledger_schemas/`) üretir. Her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-13 boş döner.
+- **Göç öncesi yedek:** yalnız dosyanın sürümü uygulamanınkinden eskiyse, hiçbir şey değişmeden önce, `VACUUM INTO` ile aynı özel klasöre `ledger.sqlite.backup-v<eski sürüm>` yazılır (dosya adı veritabanınınkinden türer). Önce `.tmp` adıyla yazılır, `user_version` ve `quick_check` ile denetlenir, diske boşaltılır, sonra adı değiştirilir; bu yüzden sağlam bir yedeğin yerine yarım ya da bozuk bir kopya geçmez. Yedek alınamazsa (disk dolu gibi) göç başlamaz ve dosya eski sürümde kalır. Yedekler yalnız başarılı bir açılıştan ve temiz bir denetimden sonra silinir. Defter dosyası yokken duran yedek kayıp bir defterindir: yeni defter oluşturulmadan önce adı `ledger.sqlite.lost-v<sürüm>` olur (varsa `-2`, `-3`…; eskisinin üzerine yazılmaz) ve hiçbir açılış onu silmez. Adı değiştirilemezse yeni defter oluşturulmaz.
+- **v1 → v2 (Faz 6):** §4'teki `level_events`, `lesson_popups` ve ilerleme tetikleyicileri eklenir; var olan satırlara dokunulmaz (`meta.schema_version` dışında) ve satır eklenmez. v1 `progress` satırını (1, 1) defter oluşturulurken yazar ve bir daha değiştirmez, `lesson_progress`'e hiç yazmaz; bu yüzden göçten sonra seviye 1, `level_events` boştur ve A-14 temizdir.
+- **Göç sonrası denetim:** açılışta tamamlanmış bir yedek duruyorsa `runAudit` çalışır; yalnız bulgu yoksa yedek silinir. Denetim uzun defterde saniyeler sürebildiğinden açılışı ve işlemi bekletmez: açılış dönmeden defterin o anki hâli belleğe kopyalanır, denetim ayrı bir isolate'te bu kopyada çalışır (`LedgerDatabase.openAudit`). Bu yüzden açılıştan sonraki işlemler o açılışın sonucunu ne gizler ne bozar, defterin arada kapanması da denetimi etkilemez. Bulgu varsa ya da denetim çalışamıyorsa defter açık ve işlem serbest kalır, yedek durur, sonraki açılışlar o günkü hâli yeniden denetler; `AccountController` bunu uygulama açılışı başına bir kez cihaz günlüğüne yazar: yalnız denetim kodları (`LedgerAuditFindings([A-13])`) ya da `ledgerErrorForLog`'dan geçmiş hata; tutar ve kimlik yazılmaz. Uygulama denetim bitmeden kapanırsa yedek kalır ve sonraki açılış denetler. Sınır: yedek kaldıysa ya da uygulama denetim bitmeden kapandıysa sonraki açılış o günkü hâli denetler; arada yapılan işlemler (örneğin maliyeti yanlış bir pozisyonun tamamını satmak) bulguyu gizleyebilir ve yedek o zaman silinir.
+- Her sürümün şeması `drift_dev schema dump` ile `app/drift_schemas/` altına konur; `drift_dev schema generate` bunlardan test yardımcılarını (`app/test/generated/ledger_schemas/`) üretir, `drift_dev schema steps` ise göç adımlarının şema tanımlarını (`app/lib/data/ledger/ledger_steps.dart`). CI üçünün güncel olduğunu denetler; eski sürümlerin dökümü değişmez. `app/test/fixtures/ledger_v1.sqlite` Faz 5 uygulamasının yazdığı gerçek bir v1 dosyasıdır. Her göç için `SchemaVerifier` testi: eski sürüm + örnek veri → yeni sürüm, şema eşleşir ve A-1…A-14 boş döner.
 - Göç asla satır silmez; `cash_ledger`, `trades`, `dividend_payouts` satırları göçten önce ve sonra aynıdır (T-16).
 - Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz (`LedgerTooNew`), güncelleme istenir.
 - Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
 
-## 9. Faz 5 test listesi
+## 9. Defter test listesi
 
-Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, tekrar yazmaz. Her test sonunda A-1…A-13 çalışır.
+Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, tekrar yazmaz. Her test sonunda A-1…A-14 çalışır.
 
 | # | Test | Beklenen |
 | --- | --- | --- |
 | T-01 | `trade_exception_mid_transaction_rolls_back` | Defter adımından (§6 hisse adım 4) sonra hata fırlatılır; `trades`, `cash_ledger`, `positions`, `market_cursor` değişmez |
-| T-02 | `killed_process_mid_trade_keeps_invariants` | Ayrı süreç döngüde işlem yazarken 20 ayrı anda öldürülür (SIGKILL; Windows'ta `TerminateProcess`); yeniden açılışta A-1…A-13 boş, onaylanmış her işlem yerinde, son işlem ya tam vardır ya yoktur, defter yeni işlem kabul eder. Süreç çökmesini kanıtlar; elektrik kesintisini değil |
+| T-02 | `killed_process_mid_trade_keeps_invariants` | Ayrı süreç döngüde işlem yazarken 20 ayrı anda öldürülür (SIGKILL; Windows'ta `TerminateProcess`); yeniden açılışta A-1…A-14 boş, onaylanmış her işlem yerinde, son işlem ya tam vardır ya yoktur, defter yeni işlem kabul eder. Süreç çökmesini kanıtlar; elektrik kesintisini değil |
 | T-03 | `buy_writes_trade_ledger_position_consistently` | FR-04 örneği: 100.000,00 TL, 10 × 42,10 → nakit 9.957.858 kuruş, adet 10, maliyet 42.142 |
 | T-04 | `duplicate_client_order_id_applies_once` | Aynı kimlikle iki gönderim → tek `trades` satırı, ikinci çağrı ilk işlemi döner |
 | T-05 | `commission_rounding_boundaries` | brüt 42.500 → 43 (0,425 → 0,43); 42.400 → 42 (0,424 → 0,42); 500 → 1; 499 → 0; 1 → 0 |
@@ -519,7 +583,7 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-14 | `fund_round_trip_never_gains` | Sabit tohumlu tutar ve NAV: aynı NAV'da al-sat geliri ≤ ödenen tutar |
 | T-15 | `overflow_uses_bigint_or_rejects` | Çok büyük pay × NAV doğru hesaplanır ya da reddedilir, sessiz taşma yok |
 | T-16 | `migration_vN_to_vN+1_preserves_ledger` | Her göç için; `SchemaVerifier` + değişmez tablolar aynı |
-| T-17 | `random_operation_sequences_keep_invariants` | Tohumlu rastgele AL/SAT/zarar kes/fon/temettü/hata dizileri (≥ 1.000 adım); her adımdan sonra A-1…A-13 boş |
+| T-17 | `random_operation_sequences_keep_invariants` | Tohumlu rastgele AL/SAT/zarar kes/fon/temettü/hata dizileri (≥ 1.000 adım); her adımdan sonra A-1…A-14 boş |
 | T-18 | `order_transition_rules` | Kapanmış zarar kes ya da fon emri değişmez ve silinmez (`INSERT OR REPLACE` dahil); tetik fiyatı, tutar ve pay değiştirilemez |
 | T-19 | `rounding_vectors_match_adr_0005` | Ortak test vektörleri Dart ve Python'da aynı sonucu verir (ADR-0005) |
 | T-20 | `zero_dividend_skipped_once` | `amount_per_share_kurus = 0` → `skipped` satırı, defter satırı yok; yordam iki kez → tek satır |
@@ -533,6 +597,12 @@ Konum `app/test/data/`. `docs/test-stratejisi.md` bu listeye bağlantı verir, t
 | T-28 | `non_integer_values_rejected` | `INTEGER` sütuna `0.5` ya da `'abc'` yazmak (`STRICT`) reddedilir |
 | T-29 | `replay_audit_catches_wrong_cost` | Maliyeti ya da türü bozulmuş pozisyon A-13 bulgusu verir |
 | T-30 | `same_instant_events_all_applied_once` | Aynı `ex_ms`'te iki temettü ve aynı anda fon gerçekleşmesi → üçü de uygulanır, yordam yeniden çalışınca hiçbiri yinelenmez |
+| T-31 | `v1 to v2` | Faz 5 uygulamasının yazdığı v1 dosyası (işlemler, etkin ve tetiklenmiş zarar kes, bekleyen fon emirleri, temettü) göç eder: her v1 satırı aynı, iki sürüm numarası 2, seviye 1, şema yeni defterinkiyle aynı, denetimler boş |
+| T-32 | `v1 to v2` | Göçün her ifadesinde sırayla hata → dosya v1 kalır, içerik ve yedek aynı; sonraki açılış göçü tamamlar. Commit'ten önce öldürülen uygulamanın dosyası da v1'dir |
+| T-33 | `v1 to v2` | Göçten sonra denetim bulgu verirse ya da çalışamazsa yedek kalır (sonraki açılışlarda da) ve yalnız kodlar bir kez günlüğe yazılır; temizse silinir. Açılış ve yazma denetimi beklemez; denetim açılıştaki hâli görür |
+| T-34 | `level_rules` | Sırasız olay → `level_order`; olaysız, geri giden ya da atlayan seviye → `level_transition`; seviye, ders ve pop-up satırlarında güncelleme, silme ve `INSERT OR REPLACE` reddedilir |
+| T-35 | `progress_test` | Seviye, şartın sağlandığı kapanışın zamanıyla bir kez yazılır; uzun yokluk, eski dosya, ileri alınmış saat ve düşen portföy sonucu bozmaz; olay ile seviye arasında hata → ikisi de yok |
+| T-36 | `level_lock_test` | 1. seviyede zarar kes ve sektör fonu alımı → `levelLocked`, satır yok; v1'den gelen emir tetiklenir ve iptal edilir, sektör fonu satılır |
 
 ## 10. Supabase (Faz 7, taslak)
 
@@ -581,12 +651,15 @@ create policy snapshots_update_own on public.progress_snapshots
 | --- | --- |
 | `meta` (`install_id` hariç), `cash_ledger`, `trades`, `positions`, `stop_orders`, `fund_orders`, `market_cursor`, `dividend_payouts`, `progress`, `lesson_progress`, `schema_version` | `settings`, `install_id`, indirilen fiyat dosyaları, cihaz bilgisi, konum, iletişim bilgisi; `profiles`'ta takma ad dışında kişisel veri yok (NFR-07) |
 
-Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-13'ten biri bulgu verirse geri alınır. Sıra önemlidir, tablo tablo yazmak `trade_order_mismatch` ile reddedilir (tetikleyici, işlem yazılırken emrin açık olmasını ister):
+Şema v2 ile (Faz 6) `level_events` ve `lesson_popups` da buluta gider; `payload`'ın `schema_version` değeri 1 ya da 2 olabilir. İki kopya çakışınca seviye ve ders kayıtlarında birleşim alınır: eski kopyayı seçmek kazanılmış unvanı geri alamaz. Öbür kopyadan gelen zaman seçilen kopyanın imlecinden ileride olabilir; bu yüzden birleşen `attained_ms`, `completed_ms` ve `seen_ms` değerleri seçilen kopyanın `applied_ms`'iyle sınırlanır (`min`), sonra `attained_ms` seviye sırasıyla azalmaz yapılır (bir öncekinden küçükse onun değeri yazılır). Yoksa A-14 geri yüklemeyi reddeder.
+
+Geri yüklemede `payload` boş bir veritabanına tek işlemde yazılır; A-1…A-14'ten biri bulgu verirse geri alınır. Sıra önemlidir, tablo tablo yazmak `trade_order_mismatch` ile reddedilir (tetikleyici, işlem yazılırken emrin açık olmasını ister):
 
 1. `meta`; `install_id` pakette yoktur, yeni cihazda yeniden üretilir (sütun boş olamaz).
 2. İşlemle sonuçlanmış her emir için sırayla: emir açık olarak (`active`/`pending`, `closed_ms` boş), işlemi (`trades`), sonra emrin gerçek `status` ve `closed_ms` değeri. Üç adım emir emir yapılır: bir hissede aynı anda tek etkin emir olabilir (`one_active_stop`).
 3. Kalan emirler (açık, `cancelled`, `void`) ve emre bağlı olmayan işlemler oldukları gibi.
-4. `dividend_payouts`, `cash_ledger` (`id` sırasıyla), `positions`, `market_cursor`, `progress`, `lesson_progress`.
+4. `dividend_payouts`, `cash_ledger` (`id` sırasıyla), `positions`, `market_cursor`, `lesson_progress`.
+5. `progress` 1. seviyeyle başlar; her unvan için sırayla `level_events` satırı, sonra `progress.level + 1` yazılır (tetikleyiciler hazır bir seviyeyi kabul etmez). `lesson_popups` olduğu gibi yazılır.
 
 RLS testleri yerel Supabase CLI ile: A kullanıcısı B'nin satırını okuyamaz, yazamaz; `anon` rolü hiçbir satırı göremez. Lig gelince işlemlerin sunucuda doğrulanması ayrı ADR'dir.
 

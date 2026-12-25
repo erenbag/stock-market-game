@@ -92,7 +92,11 @@ List<Candle> flatCandles(int from, int to, int size,
 }
 
 DividendRecord dividend(int ex, int amount, {String company = 'A'}) =>
-    DividendRecord(companyId: company, exMs: ex, amountPerShareKurus: amount);
+    DividendRecord(
+        companyId: company,
+        announceMs: ex - 172800000,
+        exMs: ex,
+        amountPerShareKurus: amount);
 
 String describe(MarketEvent e) => switch (e) {
       DividendDue() =>
@@ -434,6 +438,98 @@ void main() {
       // Hourly candles that ticks also cover are not read.
       expect(run(market(hours: [candle(w0, 4100, 4200, 3900, 4100)]), cursor),
           isEmpty);
+    });
+  });
+
+  group('the price of a stop-loss from a candle', () {
+    // 2026-12-29 00:00 UTC; its last tick is 00:59:50.
+    const h = 1798502400000;
+    // 2026-11-21 21:00 UTC; its last tick is 20:59:50 the next day.
+    const d = 1795294800000;
+
+    List<String> hourly(int o, int hi, int l, int c, {int cursor = h - 10000}) =>
+        all(
+            handSnapshot(c1h: {
+              'A': [candle(h, o, hi, l, c)],
+            }),
+            account(cursor, stops: [stop(1, 9000, created: cursor)]),
+            1798505990000);
+    List<String> daily(int o, int hi, int l, int c, {int cursor = d - 10000}) =>
+        all(
+            handSnapshot(c1d: {
+              'A': [candle(d, o, hi, l, c)],
+            }),
+            account(cursor, stops: [stop(1, 9000, created: cursor)]),
+            1795381190000);
+
+    test('a whole hour: the lowest of open, trigger and close', () {
+      expect(hourly(9500, 9600, 8000, 8200), ['1798505990000 stop 1 8200']);
+      expect(hourly(9500, 9600, 8900, 9300), ['1798505990000 stop 1 9000']);
+      expect(hourly(8800, 9200, 8700, 9100), ['1798505990000 stop 1 8800']);
+      expect(hourly(8800, 8900, 8400, 8500), ['1798505990000 stop 1 8500']);
+      expect(hourly(9500, 9600, 9001, 9100), isEmpty);
+      // The ledger voids an order at a price of 0, as it does for a tick.
+      expect(hourly(9500, 9600, 0, 0), ['1798505990000 stop 1 0']);
+    });
+
+    test('a whole day: the lowest of open, trigger and close', () {
+      expect(daily(9500, 9600, 8000, 8200), ['1795381190000 stop 1 8200']);
+      expect(daily(9500, 9600, 8900, 9300), ['1795381190000 stop 1 9000']);
+      expect(daily(8800, 9200, 8700, 9100), ['1795381190000 stop 1 8800']);
+      expect(daily(8800, 8900, 8400, 8500), ['1795381190000 stop 1 8500']);
+      expect(daily(9500, 9600, 9001, 9100), isEmpty);
+    });
+
+    test('a candle entered in the middle: the close, even above the open', () {
+      const inHour = h + 1800 * sec;
+      const inDay = d + 5 * hour;
+      expect(hourly(9500, 9600, 8000, 8200, cursor: inHour),
+          ['1798505990000 stop 1 8200']);
+      expect(hourly(8400, 8900, 8300, 8500, cursor: inHour),
+          ['1798505990000 stop 1 8500']);
+      expect(hourly(8800, 9200, 8700, 9100, cursor: inHour), isEmpty);
+      expect(daily(9500, 9600, 8000, 8200, cursor: inDay),
+          ['1795381190000 stop 1 8200']);
+      expect(daily(8400, 8900, 8300, 8500, cursor: inDay),
+          ['1795381190000 stop 1 8500']);
+      expect(daily(8800, 9200, 8700, 9100, cursor: inDay), isEmpty);
+    });
+
+    test('one visit and two visits sell at the same price', () {
+      final s = handSnapshot(c1h: {
+        'A': [
+          candle(h - hour, 9500, 9600, 9400, 9500),
+          candle(h, 9500, 9600, 8000, 8200),
+        ],
+      });
+      const cursor = h - hour - 10 * sec;
+      const end = h + 3590 * sec;
+      final state = account(cursor, stops: [stop(1, 9000, created: cursor)]);
+      expect(all(s, state, end), ['1798505990000 stop 1 8200']);
+      for (final middle in [h - 1800 * sec, h - 10 * sec, h + 1800 * sec]) {
+        final first = catchUp(s, state, middle);
+        expect(first.events, isEmpty);
+        expect(all(s, first.state, end), ['1798505990000 stop 1 8200'],
+            reason: '$middle');
+      }
+    });
+
+    test('ticks of the same hour still give the price of the first hit', () {
+      final s = handSnapshot(
+        windows: [
+          ticks(h, [
+            for (var i = 0; i < 360; i++) i < 100 ? 9500 : i < 200 ? 8900 : 8200,
+          ]),
+        ],
+        c1h: {
+          'A': [candle(h, 9500, 9500, 8200, 8200)],
+        },
+      );
+      const cursor = h - 10 * sec;
+      expect(
+          all(s, account(cursor, stops: [stop(1, 9000, created: cursor)]),
+              h + 3590 * sec),
+          ['1798503400000 stop 1 8900']);
     });
   });
 
@@ -938,6 +1034,10 @@ void main() {
             if (hit.timeMs >= tickFrom) {
               expect(hit.priceKurus, series[(hit.timeMs - start) ~/ 10000]);
             } else {
+              // Never better than the last price of the candle.
+              expect(hit.priceKurus,
+                  lessThanOrEqualTo(series[(hit.timeMs - start) ~/ 10000]),
+                  reason: why);
               candleStops++;
             }
           }

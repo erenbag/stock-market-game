@@ -4,6 +4,8 @@
 /// "now" is rebuilt from ticks so the future is never shown (ADR-0006).
 library;
 
+import 'dart:math';
+
 import '../data/market_snapshot.dart';
 import '../data/schema.dart';
 import 'market_playback.dart';
@@ -19,10 +21,74 @@ enum ChartPeriod {
   month,
 
   /// 1-day candles (market days), all of them.
-  all,
+  all;
+
+  /// Length of one candle.
+  int get candleMs => switch (this) {
+        day => _minuteMs,
+        week || month => hourMs,
+        all => dayMs,
+      };
+
+  /// How far back it reaches; null for everything.
+  int? get spanMs => switch (this) {
+        day => dayMs,
+        week => 7 * dayMs,
+        month => 30 * dayMs,
+        all => null,
+      };
 }
 
 const int _minuteMs = 60000;
+
+/// How many of [count] candles of [period] share a column if at most
+/// [maxColumns] fit next to each other.
+///
+/// Right after a new candle has begun the series has one more than usual. That
+/// one does not count, or the columns would change for a moment.
+int candlesPerColumn(int count, int maxColumns, ChartPeriod period) {
+  final spanMs = period.spanMs;
+  final usual = spanMs == null ? count : min(count, spanMs ~/ period.candleMs);
+  return max(1, (usual / maxColumns).ceil());
+}
+
+/// Index of the last candle of every column of [perColumn] candles.
+///
+/// The columns begin at fixed times, so a candle stays in its column while the
+/// chart moves on. The first and the last one may therefore hold fewer.
+List<int> columnEnds(List<Candle> candles, int perColumn, ChartPeriod period) {
+  final columnMs = perColumn * period.candleMs;
+  return [
+    for (var i = 0; i < candles.length; i++)
+      if (i == candles.length - 1 ||
+          candles[i].tMs ~/ columnMs != candles[i + 1].tMs ~/ columnMs)
+        i,
+  ];
+}
+
+/// One candle for each column: the first open, the highest high, the lowest low
+/// and the last close.
+List<Candle> mergeCandles(
+    List<Candle> candles, int perColumn, ChartPeriod period) {
+  final out = <Candle>[];
+  var start = 0;
+  for (final end in columnEnds(candles, perColumn, period)) {
+    var h = candles[start].h;
+    var l = candles[start].l;
+    for (var i = start + 1; i <= end; i++) {
+      h = max(h, candles[i].h);
+      l = min(l, candles[i].l);
+    }
+    out.add(Candle(
+        tMs: candles[start].tMs,
+        o: candles[start].o,
+        h: h,
+        l: l,
+        c: candles[end].c));
+    start = end + 1;
+  }
+  return out;
+}
 
 class ChartSeries {
   ChartSeries._();
@@ -34,34 +100,21 @@ class ChartSeries {
     int nowMs,
   ) {
     final playback = MarketPlayback(s);
-    switch (period) {
-      case ChartPeriod.day:
-        return _fine(s, playback, s.candles1m, companyId, nowMs,
-            bucketMs: _minuteMs, spanMs: dayMs);
-      case ChartPeriod.week:
-        return _fine(s, playback, s.candles1h, companyId, nowMs,
-            bucketMs: hourMs, spanMs: 7 * dayMs);
-      case ChartPeriod.month:
-        return _fine(s, playback, s.candles1h, companyId, nowMs,
-            bucketMs: hourMs, spanMs: 30 * dayMs);
-      case ChartPeriod.all:
-        return _all(s, playback, companyId, nowMs);
-    }
+    final spanMs = period.spanMs;
+    if (spanMs == null) return _all(s, playback, companyId, nowMs);
+    return _fine(s, playback,
+        period == ChartPeriod.day ? s.candles1m : s.candles1h, companyId, nowMs,
+        bucketMs: period.candleMs, spanMs: spanMs);
   }
 
   /// The published NAVs of a fund in [period], oldest first, none after
   /// [nowMs]. There is one a day.
   static List<int> fundNavs(
       MarketSnapshot s, String fundId, ChartPeriod period, int nowMs) {
-    final fromMs = switch (period) {
-      ChartPeriod.day => nowMs - dayMs,
-      ChartPeriod.week => nowMs - 7 * dayMs,
-      ChartPeriod.month => nowMs - 30 * dayMs,
-      ChartPeriod.all => null,
-    };
+    final spanMs = period.spanMs;
     return [
       for (final (navMs, navE4) in MarketPlayback(s).navsUntil(fundId, nowMs))
-        if (fromMs == null || navMs > fromMs) navE4,
+        if (spanMs == null || navMs > nowMs - spanMs) navE4,
     ];
   }
 

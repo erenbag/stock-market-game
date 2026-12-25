@@ -8,6 +8,27 @@ import 'package:stockgame/domain/trade_math.dart';
 final _overflows = throwsA(isA<TradeOverflow>());
 
 void main() {
+  group('isBelowPaidPrice', () {
+    test('compares prices; the commission is not a fall', () {
+      // 10 at 42.10 cost 421.00 + 0.42.
+      expect(isBelowPaidPrice(42142, 10, 4210), isFalse);
+      expect(isBelowPaidPrice(42142, 10, 4211), isFalse);
+      expect(isBelowPaidPrice(42142, 10, 4209), isTrue);
+    });
+
+    test('commissions rounded up trade by trade are not a fall either', () {
+      // Five times 1 at 45.00, each with 0.045 rounded up to 0.05.
+      expect(isBelowPaidPrice(22525, 5, 4500), isFalse);
+      expect(isBelowPaidPrice(22525, 5, 4499), isTrue);
+    });
+
+    test('is about the average price', () {
+      // 1 at 50.00 and 1 at 40.00: 45.00 on average.
+      expect(isBelowPaidPrice(9009, 2, 4500), isFalse);
+      expect(isBelowPaidPrice(9009, 2, 4400), isTrue);
+    });
+  });
+
   group('commissionKurus', () {
     const cases = <(int, int)>[
       (42500, 43),

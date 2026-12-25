@@ -85,8 +85,8 @@ All in Turkish except this file. Start with the design, then the process.
 | 2b | Process, quality and security docs | ✅ done ([PR #58](https://github.com/erenbag/stock-market-game/pull/58)) |
 | 3 | Publishing pipeline: scheduled GitHub Actions → GitHub Pages | ✅ done ([PR #67](https://github.com/erenbag/stock-market-game/pull/67)) |
 | 4 | Flutter skeleton: office, monitor, market, news, portfolio | ✅ done ([PR #77](https://github.com/erenbag/stock-market-game/pull/77)) |
-| 5 | Trading: buy/sell, commission, stop-loss, funds, dividends | ✅ done ([PR #80](https://github.com/erenbag/stock-market-game/pull/80)) |
-| 6 | News and lessons: levels 1-3, level-ups, changing office | |
+| 5 | Trading: buy/sell, commission, stop-loss, funds, dividends | code finished, waiting for measurements on a phone ([PR #80](https://github.com/erenbag/stock-market-game/pull/80)) |
+| 6 | News and lessons: levels 1-3, level-ups, changing office | code finished, in testing |
 | 7 | Accounts and release: Supabase sign-in, onboarding tour, closed test, Play Store | |
 
 ## Development
@@ -95,7 +95,7 @@ All in Turkish except this file. Start with the design, then the process.
 python -m venv engine/.venv && engine/.venv/Scripts/python -m pip install -e "engine[dev]"
 engine/.venv/Scripts/python -m pytest engine/tests scripts/tests -n 6 --dist loadfile
 engine/.venv/Scripts/python -m ruff check engine scripts
-engine/.venv/Scripts/python scripts/sync_config.py --check   # app files match config/game.json
+engine/.venv/Scripts/python scripts/sync_config.py --check   # app files match config/*.json
 MARKET_SEED=local-dev-seed-0001 engine/.venv/Scripts/python -m market_engine genesis --dev --no-encrypt --out engine/out --state engine/state/state.json --launch 2027-01-01T00:00:00Z   # local test market
 cd app && flutter pub get && flutter analyze && flutter test  # Flutter 3.50.3
 ```

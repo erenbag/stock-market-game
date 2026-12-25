@@ -6,24 +6,67 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:stockgame/data/ledger/audit.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
+import 'package:stockgame/domain/lesson.dart';
 
 /// Market time of the first run in ledger tests.
 const ledgerStartMs = 1000;
 
 /// An in-memory ledger that is closed at teardown.
 ///
-/// It is initialised at [marketMs] unless that is null. The audit runs before
-/// closing and must report nothing; pass [audit] false for a test that
-/// corrupts the ledger or never initialises it.
+/// It is initialised at [marketMs] and raised to [level] unless [marketMs] is
+/// null. The audit runs before closing and must report nothing; pass [audit]
+/// false for a test that corrupts the ledger or never initialises it.
 Future<LedgerDatabase> openMemoryLedger({
   int? marketMs = ledgerStartMs,
+  int level = 1,
   bool audit = true,
 }) async {
   _silenceMultipleDatabaseWarning();
   final db = LedgerDatabase(NativeDatabase.memory());
   _closeAtTeardown(db, audit: audit && marketMs != null);
-  if (marketMs != null) await db.ensureInitialized(marketMs: marketMs);
+  if (marketMs != null) {
+    await db.ensureInitialized(marketMs: marketMs);
+    await raiseLevel(db, level);
+  }
   return db;
+}
+
+/// Gives the player every level up to [level] at the time of the cursor,
+/// without the conditions for it.
+Future<void> raiseLevel(LedgerDatabase db, int level) =>
+    db.transaction(() async {
+      final now = await db.value('SELECT level FROM progress') as int;
+      for (var next = now + 1; next <= level; next++) {
+        await db.run('INSERT INTO level_events SELECT $next, applied_ms '
+            'FROM market_cursor; UPDATE progress SET level = $next');
+      }
+    });
+
+/// A ledger whose player starts at [startLevel], for tests of tools that are
+/// locked at first. With [popupsSeen] no lesson pop-up is offered any more, and
+/// without [levelUpSeen] the window for [startLevel] is still to come.
+class LeveledLedger extends LedgerDatabase {
+  LeveledLedger(super.executor,
+      {this.startLevel = 3, this.popupsSeen = false, this.levelUpSeen = true});
+
+  final int startLevel;
+  final bool popupsSeen;
+  final bool levelUpSeen;
+
+  @override
+  Future<void> ensureInitialized({required int marketMs}) =>
+      transaction(() async {
+        await super.ensureInitialized(marketMs: marketMs);
+        await raiseLevel(this, startLevel);
+        if (levelUpSeen && startLevel > 1) {
+          await run("INSERT INTO settings VALUES ('level_shown', '$startLevel')");
+        }
+        if (!popupsSeen) return;
+        for (final lesson in lessonCatalog) {
+          await run("INSERT INTO lesson_popups SELECT '${lesson.id}', "
+              'applied_ms FROM market_cursor');
+        }
+      });
 }
 
 /// A ledger file in its own temporary directory, for tests that reopen it.
@@ -47,6 +90,7 @@ class TempLedger {
   /// Opens the file the way the app does; see [openMemoryLedger] for [audit].
   Future<LedgerDatabase> open({bool audit = true}) async {
     final db = await LedgerDatabase.open(file);
+    await db.openAudit; // it may delete a backup
     _closeAtTeardown(db, audit: audit);
     return db;
   }

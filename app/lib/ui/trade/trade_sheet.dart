@@ -5,6 +5,7 @@ import '../../app_scope.dart';
 import '../../config/game_config.g.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
+import '../../domain/lesson.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/money.dart';
 import '../../domain/portfolio_view.dart';
@@ -12,6 +13,7 @@ import '../../domain/trade_math.dart';
 import '../../domain/trade_preview.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
+import '../education/lesson_popup.dart';
 import '../theme.dart';
 import 'order_sheet.dart';
 import 'sheet_frame.dart';
@@ -25,9 +27,13 @@ Future<void> showTradeSheet(
   required Company company,
   required TradeSide side,
   required Listenable ticker,
-}) =>
-    showAppSheet(context,
-        (_) => _TradeSheet(company: company, side: side, ticker: ticker));
+}) {
+  final onLesson = lessonCallback(context);
+  return showAppSheet(
+      context,
+      (_) => _TradeSheet(
+          company: company, side: side, ticker: ticker, onLesson: onLesson));
+}
 
 /// The order as it would go through at [nowMs]; made anew in every build.
 class _Quote {
@@ -88,12 +94,19 @@ class _Quote {
 }
 
 class _TradeSheet extends StatefulWidget {
-  const _TradeSheet(
-      {required this.company, required this.side, required this.ticker});
+  const _TradeSheet({
+    required this.company,
+    required this.side,
+    required this.ticker,
+    required this.onLesson,
+  });
 
   final Company company;
   final TradeSide side;
   final Listenable ticker;
+
+  /// Something happened that a lesson is about.
+  final ValueChanged<LessonTrigger> onLesson;
 
   @override
   State<_TradeSheet> createState() => _TradeSheetState();
@@ -146,21 +159,37 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
   Future<void> _submit(int qty, {required bool ask}) {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final onLesson = widget.onLesson;
+    Position? before;
     return submitOrder(
       confirm: ask
-          ? () => showDialog<bool>(
+          ? () async {
+              final goOn = await showDialog<bool>(
                 context: context,
                 barrierLabel: l10n.windowClose,
                 builder: (_) => _ConcentrationDialog(
                     company: widget.company, qty: qty, ticker: widget.ticker),
-              )
+              );
+              onLesson(LessonTrigger.concentrationWarning);
+              return goOn;
+            }
           : null,
-      send: (account) => account.tradeStock(
-        clientOrderId: orderId,
-        companyId: widget.company.id,
-        side: widget.side,
-        qty: qty,
-      ),
+      send: (account) {
+        before = account.account?.position(widget.company.id);
+        return account.tradeStock(
+          clientOrderId: orderId,
+          companyId: widget.company.id,
+          side: widget.side,
+          qty: qty,
+        );
+      },
+      onDone: (result) {
+        if (result is! OrderDone) return;
+        onLesson(LessonTrigger.firstTrade);
+        if (_boughtLoser(before, result.trade)) {
+          onLesson(LessonTrigger.boughtLoser);
+        }
+      },
       doneText: (result) => result is OrderDone
           ? _doneText(l10n, locale, result.trade)
           : null,
@@ -266,6 +295,16 @@ class _TradeSheetState extends State<_TradeSheet> with OrderSheet {
       ),
     );
   }
+}
+
+/// Whether [trade] bought more of a stock that was worth less than what was
+/// paid for it [before].
+bool _boughtLoser(Position? before, TradeRecord trade) {
+  final price = trade.priceKurus;
+  return trade.side == TradeSide.buy &&
+      before != null &&
+      price != null &&
+      isBelowPaidPrice(before.costBasisKurus, before.qty, price);
 }
 
 /// The trade as the ledger wrote it.
@@ -374,14 +413,17 @@ class _ConcentrationDialog extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _button(context, l10n.concentrationCancel, false,
-                    AppColors.surface2, AppColors.text),
+                child: DialogButton(l10n.concentrationCancel,
+                    onPressed: () => Navigator.of(context).pop(false)),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _button(context, l10n.concentrationConfirm, true,
-                    AppColors.warning, AppColors.onWarning,
-                    enabled: quote.canSubmit),
+                child: DialogButton(l10n.concentrationConfirm,
+                    onPressed: quote.canSubmit
+                        ? () => Navigator.of(context).pop(true)
+                        : null,
+                    background: AppColors.warning,
+                    foreground: AppColors.onWarning),
               ),
             ],
           ),
@@ -389,20 +431,4 @@ class _ConcentrationDialog extends StatelessWidget {
       ),
     );
   }
-
-  Widget _button(BuildContext context, String label, bool answer,
-          Color background, Color foreground, {bool enabled = true}) =>
-      FilledButton(
-        onPressed: enabled ? () => Navigator.of(context).pop(answer) : null,
-        style: FilledButton.styleFrom(
-          backgroundColor: background,
-          foregroundColor: foreground,
-          disabledBackgroundColor: AppColors.surface2,
-          disabledForegroundColor: AppColors.textMuted,
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          shape: sheetFieldShape,
-        ),
-        child: Text(label, textAlign: TextAlign.center),
-      );
 }

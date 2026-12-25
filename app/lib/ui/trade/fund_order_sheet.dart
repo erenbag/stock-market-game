@@ -8,11 +8,13 @@ import '../../app_scope.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
 import '../../domain/fund_order_preview.dart';
+import '../../domain/lesson.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/money.dart';
 import '../../domain/trade_math.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
+import '../education/lesson_popup.dart';
 import '../theme.dart';
 import '../widgets/local_time.dart';
 import 'order_sheet.dart';
@@ -38,10 +40,16 @@ Future<void> showFundOrderSheet(
     TradeSide.sell =>
       formatUnits(min(units ?? _unit, _unit), locale, grouped: false),
   };
+  final onLesson = lessonCallback(context);
   return showAppSheet(
       context,
       (_) => _FundOrderSheet(
-          fund: fund, side: side, ticker: ticker, initialText: initialText));
+            fund: fund,
+            side: side,
+            ticker: ticker,
+            initialText: initialText,
+            onLesson: onLesson,
+          ));
 }
 
 /// The order as it would be placed now; made anew in every build.
@@ -105,12 +113,16 @@ class _FundOrderSheet extends StatefulWidget {
     required this.side,
     required this.ticker,
     required this.initialText,
+    required this.onLesson,
   });
 
   final Fund fund;
   final TradeSide side;
   final Listenable ticker;
   final String initialText;
+
+  /// Something happened that a lesson is about.
+  final ValueChanged<LessonTrigger> onLesson;
 
   @override
   State<_FundOrderSheet> createState() => _FundOrderSheetState();
@@ -161,6 +173,7 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
     final l10n = AppLocalizations.of(context)!;
     final locale = _locale;
     final dayTime = localDayTime(context);
+    final onLesson = widget.onLesson;
     return submitOrder(
       send: (account) => _isBuy
           ? account.buyFund(
@@ -175,6 +188,7 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
           ? _queuedText(l10n, locale, dayTime, result.order)
           : null,
       refusalText: (error) => _errorText(l10n, locale, error, quote),
+      onDone: (_) => onLesson(LessonTrigger.fundOrderPlaced),
     );
   }
 

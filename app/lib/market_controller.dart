@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
@@ -11,7 +12,7 @@ enum MarketStatus { loading, live, stale, empty }
 
 /// Owns the current market snapshot and keeps it fresh: loads the cache on
 /// start, refreshes right after, when the app returns to the foreground and
-/// every [refreshEvery].
+/// every [refreshEvery] while it stays there.
 class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   MarketController({
     required MarketSource source,
@@ -36,6 +37,13 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The running refresh started before or during the last pause.
   bool _inFlightIsOld = false;
+
+  /// The time of a pause, until a refresh from after the resume has ended.
+  int? _heldNowMs;
+  bool _clockChecked = false;
+
+  /// Whether a refresh that counts has ended since the start, well or not.
+  bool _clockTried = false;
 
   /// True while a refresh is running (the retry button disables itself).
   bool get refreshing => _inFlight != null;
@@ -64,6 +72,24 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   /// Server-estimated "now" in epoch ms.
   int nowMs() => _source.clock.nowMs();
 
+  /// [nowMs] for what must not show the future even for a moment: the device
+  /// clock may have been changed while the app was closed or paused. So until
+  /// the first refresh has ended it is at most the time the data was made, and
+  /// from a pause until the first refresh after the resume has ended it stands
+  /// still. A failed refresh ends both too, and then this is as wrong as
+  /// [nowMs] (decided, issue #84).
+  int checkedNowMs() {
+    final now = _heldNowMs ?? nowMs();
+    final snapshot = _snapshot;
+    return _clockTried || snapshot == null
+        ? now
+        : min(now, snapshot.manifest.generatedAtMs);
+  }
+
+  /// Whether the server has been reached since the start and the last pause.
+  /// If not, [nowMs] may be wrong by as much as the device clock was changed.
+  bool get clockChecked => _clockChecked;
+
   MarketStatus get status {
     final playback = _playback;
     if (playback == null) {
@@ -89,8 +115,17 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     _setSnapshot(cached);
     // Only now: a resume or timer refresh must not race the initial load.
     _loaded.complete();
-    _timer = Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
+    _restartTimer();
     await refreshNow();
+  }
+
+  /// Starts the period anew. No timer runs in the background: the resume
+  /// refreshes anyway.
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = _paused || _disposed || !_loaded.isCompleted
+        ? null
+        : Timer.periodic(refreshEvery, (_) => unawaited(refreshNow()));
   }
 
   /// Single-flight: a call during a running refresh joins it.
@@ -114,6 +149,7 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   /// another. Calls share one refresh.
   Future<void> refreshAfterResume() async {
     _paused = false;
+    _restartTimer();
     if (!_loaded.isCompleted) await _loaded.future;
     if (_inFlight case final running? when _inFlightIsOld) await running;
     if (!_disposed) await refreshNow();
@@ -121,10 +157,15 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _refresh() async {
     var latest = _snapshot;
+    var reached = false;
     try {
       final result = await _source.refresh();
       if (_disposed) return;
-      if (result.status == RefreshStatus.updated) {
+      reached = result.status != RefreshStatus.failed;
+      // Without a snapshot, unchanged data is news too: the first load may have
+      // failed for a reason that is gone.
+      if (result.status == RefreshStatus.updated ||
+          result.status == RefreshStatus.unchanged && _snapshot == null) {
         final fresh = await _source.loadCached();
         if (_disposed) return;
         if (fresh != null) latest = fresh;
@@ -138,6 +179,11 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_disposed) return;
     _settled = true;
+    if (!_inFlightIsOld) {
+      _clockTried = true;
+      _heldNowMs = null;
+      _clockChecked |= reached;
+    }
     _setSnapshot(latest);
   }
 
@@ -163,7 +209,10 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _paused = true;
+      _heldNowMs ??= nowMs();
+      _clockChecked = false;
       _inFlightIsOld = true;
+      _restartTimer();
     } else if (state == AppLifecycleState.resumed) {
       unawaited(refreshAfterResume());
     }

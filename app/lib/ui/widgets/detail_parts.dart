@@ -90,11 +90,16 @@ class SegmentRow extends StatelessWidget {
   const SegmentRow({
     super.key,
     required this.labels,
+    this.locks = const {},
     required this.selected,
     required this.onSelected,
   });
 
   final List<String> labels;
+
+  /// When a choice that is still locked can be used, by its index. It has a
+  /// lock and can be tapped all the same.
+  final Map<int, String> locks;
   final int selected;
   final ValueChanged<int> onSelected;
 
@@ -120,16 +125,37 @@ class SegmentRow extends StatelessWidget {
                             : AppColors.surface,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight:
-                              i == selected ? FontWeight.w700 : FontWeight.w400,
-                          color: i == selected
-                              ? AppColors.text
-                              : AppColors.textMuted,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (locks.containsKey(i)) ...[
+                            const Icon(Icons.lock_outline,
+                                size: 16, color: AppColors.textMuted),
+                            const SizedBox(width: 4),
+                          ],
+                          // Large text shrinks instead of breaking a word.
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                semanticsLabel: switch (locks[i]) {
+                                  final lock? => '$label, $lock',
+                                  null => null,
+                                },
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: i == selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  color: i == selected
+                                      ? AppColors.text
+                                      : AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -140,12 +166,13 @@ class SegmentRow extends StatelessWidget {
       );
 }
 
-/// AL and SAT, with a [note] below. Without [onSell] SAT is off.
+/// AL and SAT, with a [note] below. Without [onBuy] AL is off, without [onSell]
+/// SAT.
 class TradeButtons extends StatelessWidget {
   const TradeButtons(
       {super.key, required this.onBuy, required this.onSell, this.note});
 
-  final VoidCallback onBuy;
+  final VoidCallback? onBuy;
   final VoidCallback? onSell;
   final String? note;
 

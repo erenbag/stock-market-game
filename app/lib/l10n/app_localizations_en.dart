@@ -13,7 +13,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTagline => 'Learn by playing a fictional stock market';
 
   @override
-  String get officeLevelChip => 'Level 1 · Intern · Home desk';
+  String officeLevelChip(String level, String name, String office) {
+    return 'Level $level · $name · $office';
+  }
 
   @override
   String get officeMonitorLabel => 'Monitor';
@@ -28,7 +30,312 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabProfile => 'Profile';
 
   @override
-  String get learnComingSoon => 'Lessons coming soon';
+  String get learnYourLevel => 'Your level';
+
+  @override
+  String learnLevelName(String level, String name) {
+    return 'Level $level · $name';
+  }
+
+  @override
+  String learnNextLevel(String name) {
+    return 'Next: $name';
+  }
+
+  @override
+  String get levelNameIntern => 'Intern';
+
+  @override
+  String get levelNameInvestor => 'Investor';
+
+  @override
+  String get levelNameExpert => 'Expert';
+
+  @override
+  String get officeLevelUnknown => 'Level —';
+
+  @override
+  String get officeNameHome => 'Home desk';
+
+  @override
+  String get officeNameSmall => 'Small office';
+
+  @override
+  String get officeNameBig => 'Big office';
+
+  @override
+  String levelNext(String name, String office) {
+    return 'Next level: $name · $office';
+  }
+
+  @override
+  String get levelTarget => 'Target value';
+
+  @override
+  String levelTargetValue(String value, String target) {
+    return '$value / $target';
+  }
+
+  @override
+  String get levelTargetMet =>
+      'OK: your total value is at the target or above.';
+
+  @override
+  String levelTargetLeft(String amount) {
+    return '$amount to go.';
+  }
+
+  @override
+  String get levelTargetUnknown =>
+      'Your total value is not known right now: a price is missing.';
+
+  @override
+  String get levelDays => 'Days in a row';
+
+  @override
+  String levelDaysCount(String held, String days) {
+    return '$held/$days days';
+  }
+
+  @override
+  String levelDaysNote(String time) {
+    return 'Market days that closed above the target. A day closes at $time.';
+  }
+
+  @override
+  String get levelShare => 'Share of your largest stock';
+
+  @override
+  String levelShareMet(String limit) {
+    return 'OK: $limit at most.';
+  }
+
+  @override
+  String levelShareLimit(String limit) {
+    return 'It can be $limit at most.';
+  }
+
+  @override
+  String levelHeld(String days) {
+    return 'OK: held for $days days.';
+  }
+
+  @override
+  String get levelHeldForGood =>
+      'OK: this stays met even if your portfolio falls.';
+
+  @override
+  String levelLessons(String level) {
+    return 'Level $level lessons';
+  }
+
+  @override
+  String get levelLessonsMet => 'OK: all lessons are done.';
+
+  @override
+  String levelLessonsLeft(String titles) {
+    return 'Left: $titles';
+  }
+
+  @override
+  String levelResetNote(String limit) {
+    return 'If a day closes below the target or with more than $limit in one stock, the count starts again from zero.';
+  }
+
+  @override
+  String get levelToLessons => 'Go to the lessons';
+
+  @override
+  String get levelHighest => 'You are at the highest level for now.';
+
+  @override
+  String get levelForGood =>
+      'Your level is for good; it does not change even if your portfolio falls.';
+
+  @override
+  String get levelTools => 'Your unlocked tools';
+
+  @override
+  String get levelOk => 'OK';
+
+  @override
+  String levelUpReached(String level) {
+    return 'You reached level $level';
+  }
+
+  @override
+  String levelUpTitle(String name) {
+    return 'Your new title: $name';
+  }
+
+  @override
+  String get levelUpTools => 'Newly unlocked tools';
+
+  @override
+  String get levelUpContinue => 'Continue';
+
+  @override
+  String get toolStopLoss => 'Stop-loss';
+
+  @override
+  String get toolSectorFund => 'Sector funds';
+
+  @override
+  String get toolCandleChart => 'Candle chart';
+
+  @override
+  String get toolIndicators => 'Indicators';
+
+  @override
+  String get toolValuation => 'Value table';
+
+  @override
+  String lockUntil(String level) {
+    return 'Unlocks at level $level';
+  }
+
+  @override
+  String lockNote(String tool, String level) {
+    return '$tool: unlocks at level $level.';
+  }
+
+  @override
+  String get lockConditions => 'See what it takes';
+
+  @override
+  String lockFundBuy(String level) {
+    return 'Buying sector funds unlocks at level $level.';
+  }
+
+  @override
+  String lockFundBuyHeld(String level) {
+    return 'Buying sector funds unlocks at level $level. You can sell the units you own.';
+  }
+
+  @override
+  String learnLevel(String level) {
+    return 'Level $level';
+  }
+
+  @override
+  String learnCount(String done, String total) {
+    return '$done/$total lessons';
+  }
+
+  @override
+  String learnCountUnknown(String total) {
+    return '$total lessons';
+  }
+
+  @override
+  String get lessonDone => 'Completed';
+
+  @override
+  String get lessonNext => 'Next lesson';
+
+  @override
+  String get lessonBroken => 'Lesson not available';
+
+  @override
+  String get lessonBrokenBody =>
+      'The text of this lesson could not be read. You can read the other lessons.';
+
+  @override
+  String get lessonNotFound => 'Lesson not found';
+
+  @override
+  String get lessonExample => 'Example';
+
+  @override
+  String get lessonTask => 'Mini task';
+
+  @override
+  String get lessonTaskHint => 'Tap an answer.';
+
+  @override
+  String get lessonTaskAgain => 'You can try again.';
+
+  @override
+  String get lessonRight => 'Right.';
+
+  @override
+  String get lessonWrong => 'Wrong.';
+
+  @override
+  String lessonCompleted(String level, String count) {
+    return 'Lesson completed · $count at level $level';
+  }
+
+  @override
+  String get lessonRealLife => 'Remember: in real life';
+
+  @override
+  String get lessonNotSavedNoAccount =>
+      'The lesson could not be saved as completed: your account is not open yet. Check your internet connection and try again.';
+
+  @override
+  String get lessonNotSavedStorage =>
+      'The lesson could not be saved as completed. Free up space on your phone and try again.';
+
+  @override
+  String get lessonNotSavedOutdated =>
+      'The lesson could not be saved as completed: your saved account belongs to a newer version of the app. Update the app.';
+
+  @override
+  String get lessonPopupOpen => 'Open lesson';
+
+  @override
+  String get lessonPopupLater => 'Not now';
+
+  @override
+  String get candleUp => 'rising';
+
+  @override
+  String get candleDown => 'falling';
+
+  @override
+  String get candleFlat => 'unchanged';
+
+  @override
+  String candleOpen(String price) {
+    return 'Open $price';
+  }
+
+  @override
+  String candleHigh(String price) {
+    return 'High $price';
+  }
+
+  @override
+  String candleLow(String price) {
+    return 'Low $price';
+  }
+
+  @override
+  String candleClose(String price) {
+    return 'Close $price';
+  }
+
+  @override
+  String lessonCandleSemantics(
+    String direction,
+    String open,
+    String high,
+    String low,
+    String close,
+  ) {
+    return 'Example candle, $direction: open $open, high $high, low $low, close $close';
+  }
+
+  @override
+  String lessonChartSemantics(String count) {
+    return 'Example chart, $count candles.';
+  }
+
+  @override
+  String lessonChartCandle(String number, String direction, String close) {
+    return 'Candle $number $direction, close $close.';
+  }
 
   @override
   String get profileTitle => 'Profile';
@@ -76,7 +383,286 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get newsComingSoon => 'News coming soon';
+  String get newsKindFundamental => 'Announcement';
+
+  @override
+  String get newsKindMajor => 'Big news';
+
+  @override
+  String get newsKindLongTerm => 'Long term';
+
+  @override
+  String get newsKindRumor => 'Rumour';
+
+  @override
+  String get newsKindRumorConfirmed => 'Confirmed';
+
+  @override
+  String get newsKindRumorDenied => 'Denied';
+
+  @override
+  String get newsKindSector => 'Sector';
+
+  @override
+  String get newsKindEarnings => 'Results';
+
+  @override
+  String get newsKindDividend => 'Dividend';
+
+  @override
+  String get newsKindUnknown => 'News';
+
+  @override
+  String get newsNew => 'New';
+
+  @override
+  String get newsToday => 'Today';
+
+  @override
+  String get newsYesterday => 'Yesterday';
+
+  @override
+  String newsTimeToday(String time) {
+    return 'today $time';
+  }
+
+  @override
+  String newsTimeYesterday(String time) {
+    return 'yesterday $time';
+  }
+
+  @override
+  String newsFirstRumor(String time) {
+    return 'First rumour · $time';
+  }
+
+  @override
+  String get newsLaterConfirmed => 'Later confirmed';
+
+  @override
+  String get newsLaterDenied => 'Later denied';
+
+  @override
+  String get newsListEnd =>
+      'News older than 7 days is not shown; long-term news stays for 21 days.';
+
+  @override
+  String get newsEmptyTitle => 'No news right now';
+
+  @override
+  String get newsEmptyBody =>
+      'News of companies and sectors will show up here.';
+
+  @override
+  String newsOfCompany(String company) {
+    return '$company · News';
+  }
+
+  @override
+  String get newsUnreadSemantics => 'News, there is unread news';
+
+  @override
+  String newsMillionsTl(String amount) {
+    return 'TL $amount million';
+  }
+
+  @override
+  String newsEarnings(String company, String amount) {
+    return '$company published its results: weekly net profit $amount.';
+  }
+
+  @override
+  String newsEarningsCompared(String company, String amount, String change) {
+    return '$company published its results: weekly net profit $amount, $change on last week.';
+  }
+
+  @override
+  String newsEarningsLoss(String company, String amount) {
+    return '$company published its results: weekly net loss $amount.';
+  }
+
+  @override
+  String newsDividend(String company, String amount, String time) {
+    return '$company will pay a dividend of $amount per share. Only shares bought before $time are entitled to it.';
+  }
+
+  @override
+  String newsDividendPast(String company, String amount, String time) {
+    return '$company paid a dividend of $amount per share. Those who held shares before $time were entitled to it.';
+  }
+
+  @override
+  String newsUnknownCompany(String company) {
+    return 'There is a new item of news about $company.';
+  }
+
+  @override
+  String newsUnknownSector(String sector) {
+    return 'There is a new item of news about the $sector sector.';
+  }
+
+  @override
+  String get newsUnknown => 'There is a new item of news on the market.';
+
+  @override
+  String newsContractWin(String company) {
+    return '$company won a large order.';
+  }
+
+  @override
+  String newsNewProduct(String company) {
+    return '$company introduced its new product; the first days of sales are going well.';
+  }
+
+  @override
+  String newsCostCut(String company) {
+    return '$company announced that it has cut its costs.';
+  }
+
+  @override
+  String newsExportDeal(String company) {
+    return '$company signed a new sales deal abroad.';
+  }
+
+  @override
+  String newsFactoryFire(String company) {
+    return 'A fire broke out at a $company factory and production stopped.';
+  }
+
+  @override
+  String newsLawsuitLost(String company) {
+    return '$company lost a lawsuit and will pay damages.';
+  }
+
+  @override
+  String newsRecall(String company) {
+    return '$company recalled faulty products.';
+  }
+
+  @override
+  String newsSupplierProblem(String company) {
+    return '$company delayed deliveries because of a problem with its supplier.';
+  }
+
+  @override
+  String newsRumorTakeover(String company) {
+    return 'Word is going around: a large firm wants to buy $company.';
+  }
+
+  @override
+  String newsRumorBigOrder(String company) {
+    return 'It is claimed that $company is about to win a very large order.';
+  }
+
+  @override
+  String newsRumorNewInvention(String company) {
+    return '$company is said to have made an important invention.';
+  }
+
+  @override
+  String newsRumorRecordSales(String company) {
+    return '$company allegedly had record sales.';
+  }
+
+  @override
+  String newsRumorCeoLeaving(String company) {
+    return 'Word is going around: the chief executive of $company is stepping down.';
+  }
+
+  @override
+  String newsRumorDebtTrouble(String company) {
+    return 'It is claimed that $company is struggling to pay its debts.';
+  }
+
+  @override
+  String newsRumorFactoryStop(String company) {
+    return '$company is said to be thinking of closing one of its factories.';
+  }
+
+  @override
+  String newsRumorLostClient(String company) {
+    return '$company allegedly lost its largest customer.';
+  }
+
+  @override
+  String newsSectorBoom(String sector) {
+    return 'Demand rose in the $sector sector and companies are pleased.';
+  }
+
+  @override
+  String newsSectorSupport(String sector) {
+    return 'New support has arrived for the $sector sector.';
+  }
+
+  @override
+  String newsSectorSlump(String sector) {
+    return 'Sales slowed down in the $sector sector.';
+  }
+
+  @override
+  String newsSectorRule(String sector) {
+    return 'There are new rules for the $sector sector; costs will rise.';
+  }
+
+  @override
+  String newsAccountingScandal(String company) {
+    return 'Major irregularities came to light in the accounts of $company.';
+  }
+
+  @override
+  String newsLicenseRevoked(String company) {
+    return '$company lost the licence to sell its main product.';
+  }
+
+  @override
+  String newsMergerOffer(String company) {
+    return 'An official takeover offer was made for $company.';
+  }
+
+  @override
+  String newsBreakthrough(String company) {
+    return '$company officially announced an invention that will change its sector.';
+  }
+
+  @override
+  String newsNewFactory(String company) {
+    return '$company is building a new factory; production will rise over the coming months.';
+  }
+
+  @override
+  String newsResearchProgram(String company) {
+    return '$company started a long-running research programme.';
+  }
+
+  @override
+  String newsStrongRival(String company) {
+    return 'A strong rival to $company entered the market.';
+  }
+
+  @override
+  String newsAgingProducts(String company) {
+    return 'The products of $company are getting old and customers are slowly leaving.';
+  }
+
+  @override
+  String newsRumorConfirmedCompany(String company) {
+    return '$company confirmed the rumour.';
+  }
+
+  @override
+  String newsRumorConfirmedDocuments(String company) {
+    return 'Documents confirmed the rumour about $company.';
+  }
+
+  @override
+  String newsRumorDeniedCompany(String company) {
+    return '$company denied the rumour.';
+  }
+
+  @override
+  String newsRumorDeniedSource(String company) {
+    return 'The rumour about $company turned out to be unfounded.';
+  }
 
   @override
   String get portfolioTotalValue => 'Total value';
@@ -316,6 +902,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorStorage =>
       'The trade could not be saved. Free up space on your phone and try again.';
+
+  @override
+  String get errorLevelLocked =>
+      'This unlocks at a higher level. To level up, complete the lessons and grow your portfolio.';
 
   @override
   String get marketStocks => 'Stocks';
@@ -675,6 +1265,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'When the price falls to this level or below, the shares are sold at the market price of that moment. The sale price can be lower than this level.';
 
   @override
+  String get stopNoteNews =>
+      'If the price drops suddenly on major news, the sale can be at a lower price.';
+
+  @override
   String get stopNoteClosed =>
       'It also works while the app is closed: the sale is added to your account the next time you open the app.';
 
@@ -686,6 +1280,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stopReplaceNote =>
       'To change it, cancel this order and set a new one. Until you do, this stock has no stop-loss.';
+
+  @override
+  String stopReplaceLocked(String level) {
+    return 'If you cancel this order, you can set a new one only at level $level.';
+  }
 
   @override
   String get stopCancel => 'Cancel stop-loss';
@@ -730,14 +1329,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectorHealth => 'Health';
 
   @override
-  String get learnBody =>
-      'We are working on lessons that teach the stock market step by step. Meanwhile you can buy and sell stocks and funds in the game.';
-
-  @override
   String get profileLevelLabel => 'Level';
 
   @override
-  String get profileLevelValue => '1 · Intern';
+  String profileLevelValue(String level, String name) {
+    return '$level · $name';
+  }
 
   @override
   String get profileLanguageLabel => 'Language';
@@ -754,6 +1351,178 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String profileVersion(String version, String build) {
     return 'Version $version ($build)';
+  }
+
+  @override
+  String get chartLine => 'Line';
+
+  @override
+  String get chartCandles => 'Candles';
+
+  @override
+  String chartLocked(String candleLevel, String indicatorLevel) {
+    return 'The candle chart unlocks at level $candleLevel, indicators at level $indicatorLevel.';
+  }
+
+  @override
+  String candleLegend(String span) {
+    return 'Green candle up, red candle down. One candle: $span.';
+  }
+
+  @override
+  String spanMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spanHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spanDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spanCandles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count candles',
+      one: '1 candle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get indicatorsNotDaily =>
+      'Indicators are not available in 1D. Choose 1W, 1M or All.';
+
+  @override
+  String indicatorAverage(String span) {
+    return 'Average ($span)';
+  }
+
+  @override
+  String indicatorRsi(String span) {
+    return 'RSI ($span)';
+  }
+
+  @override
+  String indicatorRsiSemantics(String value) {
+    return 'RSI $value out of 100';
+  }
+
+  @override
+  String get notCalculable => 'cannot be calculated';
+
+  @override
+  String candleChartSemantics(String period) {
+    return 'Candle chart, $period';
+  }
+
+  @override
+  String candleChartSummary(
+    String up,
+    String down,
+    String flat,
+    String open,
+    String close,
+    String high,
+    String low,
+  ) {
+    return 'Rising candles: $up, falling: $down, unchanged: $flat. First price $open, last price $close, highest $high, lowest $low.';
+  }
+
+  @override
+  String chartAverageCandles(String chart, String count) {
+    return '$chart, with the $count-candle average';
+  }
+
+  @override
+  String chartAverageHours(String chart, String count) {
+    return '$chart, with the $count-hour average';
+  }
+
+  @override
+  String chartAverageDays(String chart, String count) {
+    return '$chart, with the $count-day average';
+  }
+
+  @override
+  String get marketValuation => 'Value';
+
+  @override
+  String valuationLocked(String level) {
+    return 'The value table unlocks at level $level';
+  }
+
+  @override
+  String get valuationLockedBody =>
+      'Shows the prices of the stocks next to the company\'s profit (P/E) and book value (P/B).';
+
+  @override
+  String get valuationNote =>
+      '— : cannot be calculated. The price or a report is missing, the last 4 reports together are not a profit, or there is no book value.';
+
+  @override
+  String get valuationNoteSemantics =>
+      'Where there is a dash, the ratio cannot be calculated: The price or a report is missing, the last 4 reports together are not a profit, or there is no book value.';
+
+  @override
+  String get valuationName => 'Name';
+
+  @override
+  String get valuationPrice => 'Price';
+
+  @override
+  String get valuationPe => 'P/E';
+
+  @override
+  String get valuationPb => 'P/B';
+
+  @override
+  String valuationAscending(String column) {
+    return '$column, ascending';
+  }
+
+  @override
+  String valuationDescending(String column) {
+    return '$column, descending';
+  }
+
+  @override
+  String valuationRowSemantics(
+    String name,
+    String price,
+    String pe,
+    String pb,
+  ) {
+    return '$name, price $price, P/E $pe, P/B $pb';
+  }
+
+  @override
+  String valuationRowNoPriceSemantics(String name, String pe, String pb) {
+    return '$name, no price, P/E $pe, P/B $pb';
   }
 
   @override

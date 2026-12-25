@@ -1,4 +1,4 @@
-"""Propagate config/game.json into the Flutter app's generated files.
+"""Propagate config/game.json and config/levels.json into the Flutter app's generated files.
 
 Uses only the standard library (no market_engine import).
 """
@@ -9,6 +9,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -16,6 +17,8 @@ from pathlib import Path
 DART_REL = "app/lib/config/game_config.g.dart"
 STRINGS_REL = "app/android/app/src/main/res/values/strings.xml"
 PLIST_REL = "app/ios/Runner/Info.plist"
+LEVELS_DART_REL = "app/lib/config/level_rules.g.dart"
+LEVELS_REL = "config/levels.json"
 
 # Must equal the field names of market_engine.config.GameConfig (tested).
 CONFIG_KEYS = (
@@ -55,30 +58,156 @@ def _android_str(value: str) -> str:
     return escaped
 
 
-def _scaled_int(config: dict, key: str, scale: int) -> int:
-    """``config[key] * scale`` as an exact integer (no float rounding)."""
-    value = config[key]
+def _scaled_int(value: object, name: str, scale: int) -> int:
+    """``value * scale`` as an exact integer (no float rounding)."""
     # JSON decimals are parsed as Decimal; a float here is NaN or Infinity
     if isinstance(value, bool) or not isinstance(value, int | Decimal):
-        raise ValueError(f"config key {key} must be a number")  # noqa: TRY004
+        raise ValueError(f"{name} must be a number")  # noqa: TRY004
     scaled = Fraction(value) * scale
     if scaled.denominator != 1:
-        raise ValueError(f"config key {key} must be a whole multiple of 1/{scale}")
+        raise ValueError(f"{name} must be a whole multiple of 1/{scale}")
     return int(scaled)
 
 
 def _commission_ppm(config: dict) -> int:
-    ppm = _scaled_int(config, "commission_rate", 1_000_000)
+    ppm = _scaled_int(config["commission_rate"], "config key commission_rate", 1_000_000)
     if not 0 <= ppm < 1_000_000:
         raise ValueError("config key commission_rate must be at least 0 and below 1")
     return ppm
 
 
-def _concentration_bp(config: dict) -> int:
-    bp = _scaled_int(config, "concentration_warn_share", 10_000)
-    if not 0 < bp <= 10_000:
-        raise ValueError("config key concentration_warn_share must be above 0 and at most 1")
+def _basis_points(value: object, name: str, most: int) -> int:
+    """A share above 0 and at most ``most``, in basis points."""
+    bp = _scaled_int(value, name, 10_000)
+    if not 0 < bp <= most * 10_000:
+        raise ValueError(f"{name} must be above 0 and at most {most}")
     return bp
+
+
+def _concentration_bp(config: dict) -> int:
+    return _basis_points(
+        config["concentration_warn_share"], "config key concentration_warn_share", 1
+    )
+
+
+def _target_bp(value: object, name: str) -> int:
+    return _basis_points(value, name, 10)
+
+
+def _share_bp(value: object, name: str) -> int:
+    return _basis_points(value, name, 1)
+
+
+def _days(value: object, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 365:
+        raise ValueError(f"{name} must be a whole number from 1 to 365")
+    return value
+
+
+# Condition type in config/levels.json -> class in app/lib/domain/level_condition.dart
+# and its fields: JSON key -> (Dart name, check that returns the integer to write).
+CONDITION_TYPES: dict[str, tuple[str, dict[str, tuple[str, Callable[[object, str], int]]]]] = {
+    "portfolio_hold": (
+        "PortfolioHold",
+        {
+            "target_return": ("targetBp", _target_bp),
+            "hold_days": ("holdDays", _days),
+            "max_stock_share": ("maxStockBp", _share_bp),
+        },
+    ),
+    "lessons_done": ("LessonsDone", {}),
+}
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"key {key} is given twice")
+        result[key] = value
+    return result
+
+
+def _read_levels(path: Path) -> object:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot be read: {exc}") from exc
+    try:
+        return json.loads(text, parse_float=Decimal, object_pairs_hook=_no_duplicate_keys)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"not valid JSON: {exc}") from exc
+
+
+def _checked_object(value: object, keys: set[str], prefix: str = "") -> dict:
+    """``value`` if it is a JSON object with exactly these keys."""
+    if not isinstance(value, dict):
+        raise ValueError(f"{prefix}must be a JSON object")  # noqa: TRY004
+    parts = []
+    if unknown := sorted(value.keys() - keys):
+        parts.append(f"unknown key(s): {', '.join(unknown)}")
+    if missing := sorted(keys - value.keys()):
+        parts.append(f"missing key(s): {', '.join(missing)}")
+    if parts:
+        raise ValueError(prefix + "; ".join(parts))
+    return value
+
+
+def _checked_list(value: object, name: str) -> list:
+    if not isinstance(value, list) or not value:
+        raise ValueError(f"{name} must be a non-empty list")
+    return value
+
+
+def _render_condition(condition: object, where: str, seen: set[str]) -> str:
+    """The Dart constructor call of one condition; adds its type to ``seen``."""
+    if not isinstance(condition, dict):
+        raise ValueError(f"{where}a condition must be a JSON object")  # noqa: TRY004
+    kind = condition.get("type")
+    if not isinstance(kind, str):
+        raise ValueError(f"{where}a condition has no type")  # noqa: TRY004
+    if kind not in CONDITION_TYPES:
+        raise ValueError(f"{where}unknown condition type {json.dumps(kind)}")
+    if kind in seen:
+        raise ValueError(f"{where}condition {kind} is given twice")
+    seen.add(kind)
+    dart_class, fields = CONDITION_TYPES[kind]
+    where = f"{where}{kind}: "
+    _checked_object(condition, {"type", *fields}, where)
+    args = [
+        f"{dart_name}: {check(condition[key], where + key)}"
+        for key, (dart_name, check) in fields.items()
+    ]
+    return f"{dart_class}({', '.join(args)})"
+
+
+def _render_levels(config: object) -> str:
+    out = [
+        f"// GENERATED by scripts/sync_config.py from {LEVELS_REL}. Do not edit.\n",
+        "\n",
+        "import '../domain/level_condition.dart';\n",
+        "\n",
+        "const List<LevelRule> levelRules = [\n",
+    ]
+    levels = _checked_list(_checked_object(config, {"levels"})["levels"], "levels")
+    # Level 1 is where everybody starts, so the first rule is for level 2.
+    for number, rule in enumerate(levels, start=2):
+        where = f"level {number}: "
+        _checked_object(rule, {"level", "conditions"}, where)
+        level = rule["level"]
+        if type(level) is not int or level != number:
+            shown = json.dumps(level) if isinstance(level, str) else level
+            raise ValueError(f"expected level {number}, found {shown}")
+        seen: set[str] = set()
+        conditions = [
+            _render_condition(c, where, seen)
+            for c in _checked_list(rule["conditions"], f"{where}conditions")
+        ]
+        out.append(f"  LevelRule(\n    level: {number},\n    conditions: [\n")
+        out.extend(f"      {c},\n" for c in conditions)
+        out.append("    ],\n  ),\n")
+    out.append("];\n")
+    return "".join(out)
 
 
 def _render_dart(config: dict) -> str:
@@ -132,10 +261,15 @@ def _render_plist(config: dict, plist_path: Path) -> str:
 def render_outputs(config: dict, repo_root: Path) -> dict[Path, str]:
     """Return path -> full expected file content."""
     repo_root = Path(repo_root)
+    try:
+        levels = _render_levels(_read_levels(repo_root / LEVELS_REL))
+    except ValueError as exc:
+        raise ValueError(f"{LEVELS_REL}: {exc}") from exc
     return {
         repo_root / DART_REL: _render_dart(config),
         repo_root / STRINGS_REL: _render_strings(config),
         repo_root / PLIST_REL: _render_plist(config, repo_root / PLIST_REL),
+        repo_root / LEVELS_DART_REL: levels,
     }
 
 

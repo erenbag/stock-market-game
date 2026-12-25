@@ -1,0 +1,33 @@
+{
+  "id": "trend",
+  "title": "Trend",
+  "popup": "Trend, fiyatın bir süredir genel olarak hangi yöne gittiğidir.",
+  "body": [
+    "Fiyat düz bir çizgide gitmez, iner çıkar. Yükselişin bitip düşüşün başladığı yere tepe denir. Düşüşün bitip yükselişin başladığı yere dip denir.",
+    "Trend, bu iniş çıkışların genel yönüdür. Yükselen trendde her dip ve her tepe bir öncekinden yüksektir. Düşen trendde her dip ve her tepe bir öncekinden düşüktür. İkisi de yoksa fiyat yatay gidiyor olabilir.",
+    "Tek bir yükseliş trend demek değildir. Birkaç dibe ve tepeye birlikte bakılır. Trend, şimdiye kadar olanı özetler. Yarın da süreceğini söylemez; bir haber yönü birden değiştirebilir."
+  ],
+  "example": {
+    "text": "Çizimde fiyat üç kez geri çekiliyor. Dipler sırayla 61,30, 63,40 ve 65,30 TL: her dip öncekinden yüksek. Bu dipler arasındaki tepeler de yükseliyor: önce 65,20, sonra 67,20 TL. Bu bir yükselen trenddir.",
+    "candles": [
+      [6000, 6320, 5980, 6300],
+      [6300, 6310, 6130, 6150],
+      [6150, 6520, 6140, 6500],
+      [6500, 6510, 6340, 6350],
+      [6350, 6720, 6345, 6700],
+      [6700, 6710, 6530, 6550],
+      [6550, 6900, 6540, 6880]
+    ]
+  },
+  "task": {
+    "question": "Üç hissenin fiyatı sırayla şöyle değişti (TL). Hangisinde yükselen trend var?",
+    "options": ["40, 43, 41, 45, 43, 47", "40, 47, 40, 47, 40, 47", "47, 43, 45, 41, 43, 40"],
+    "answer": 0,
+    "why": [
+      "Tepeler yükseliyor: önce 43, sonra 45. Aradaki dipler de yükseliyor: önce 41, sonra 43. Son fiyat olan 47 de önceki tepelerin üstünde.",
+      "Son fiyat ilkinden yüksek, ama bu yetmez. Dipler hep 40, tepeler hep 47. Fiyat aynı aralıkta gidip geliyor; bu yatay bir harekettir.",
+      "Burada tepeler 45'ten 43'e, dipler 43'ten 41'e iniyor. Aradaki kısa yükselişlere rağmen bu düşen bir trenddir."
+    ]
+  },
+  "real_life": "Trend geleceği söylemez. Gerçek borsada da uzun süre yükselen bir fiyat birden yön değiştirebilir."
+}

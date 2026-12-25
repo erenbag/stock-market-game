@@ -23,7 +23,7 @@ final int _dayStart = MarketPlayback.marketDayStart(1800000000000);
 final int _t0 = _dayStart + 2 * hourMs;
 
 Company _co(String id, String name) =>
-    Company(id: id, name: name, sectorId: 's');
+    Company(id: id, name: name, sectorId: 's', sharesOutstanding: 1000000);
 
 Candle _day(int c) => Candle(tMs: _dayStart - dayMs, o: c, h: c, l: c, c: c);
 
@@ -201,12 +201,12 @@ void main() {
       expect(find.text(formatKurus(10310, 'en')), findsOneWidget);
     });
 
-    testWidgets('News and Portfolio tabs show the ARB placeholders',
+    testWidgets('News and Portfolio tabs show their bodies',
         (tester) async {
       await pumpMonitor(tester);
       await tester.tap(find.text('Haber'));
       await tester.pumpAndSettle();
-      expect(find.text('Haberler yakında'), findsOneWidget);
+      expect(find.text('Şu an haber yok'), findsOneWidget);
       await tester.tap(find.text('Portföy'));
       await tester.pumpAndSettle();
       expect(find.text('Toplam değer'), findsOneWidget);

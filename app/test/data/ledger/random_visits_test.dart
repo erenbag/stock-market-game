@@ -20,9 +20,13 @@ void main() {
       final market = randomMarket(r);
       // The same orders go to both; only the first is visited in between.
       final often =
-          TradingDesk(await openMemoryLedger(marketMs: marketStartMs), market);
+          TradingDesk(
+              await openMemoryLedger(marketMs: marketStartMs, level: 3),
+              market);
       final seldom =
-          TradingDesk(await openMemoryLedger(marketMs: marketStartMs), market);
+          TradingDesk(
+              await openMemoryLedger(marketMs: marketStartMs, level: 3),
+              market);
       final desks = [often, seldom];
 
       var now = marketStartMs;

@@ -7,10 +7,16 @@ abstract final class AppColors {
   static const bg = Color(0xFF0F172A);
   static const surface = Color(0xFF1E293B);
   static const surface2 = Color(0xFF334155);
+  /// Outlines of labels and quotes.
+  static const outline = Color(0xFF64748B);
   static const text = Color(0xFFF1F5F9);
   static const textMuted = Color(0xFF94A3B8);
   static const up = Color(0xFF4ADE80);
   static const down = Color(0xFFF87171);
+
+  /// Falling candles: darker than [down], so that they differ from [up] in
+  /// brightness too.
+  static const candleDown = Color(0xFFEF4444);
   static const accent = Color(0xFF38BDF8);
   static const warning = Color(0xFFFBBF24);
   static const onWarning = Color(0xFF1C1917);
@@ -37,6 +43,9 @@ ThemeData buildAppTheme() {
     primary: AppColors.accent,
     onPrimary: AppColors.onWarning,
     secondary: AppColors.accent,
+    // The chosen icon of the bottom bar; black if it is not given.
+    secondaryContainer: AppColors.surface2,
+    onSecondaryContainer: AppColors.text,
     error: AppColors.down,
   );
   return ThemeData(

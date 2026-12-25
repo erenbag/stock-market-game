@@ -39,6 +39,7 @@ class FakeRunner:
 def make_root(tmp_path, key=None):
     (tmp_path / "config").mkdir()
     shutil.copy(REAL_ROOT / "config" / "game.json", tmp_path / "config" / "game.json")
+    shutil.copy(REAL_ROOT / "config" / "levels.json", tmp_path / "config" / "levels.json")
     p = tmp_path / "config" / "game.json"
     p.write_text(
         re.sub(

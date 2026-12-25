@@ -1,0 +1,212 @@
+/// The player's level, lessons and marks in the ledger (docs/veri-modeli.md
+/// sections 4 and 6).
+library;
+
+import 'dart:math';
+
+import '../../config/level_rules.g.dart' as config;
+import '../../domain/day_closes.dart';
+import '../../domain/lesson.dart';
+import '../../domain/level_condition.dart';
+import '../../domain/level_rules.dart';
+import '../market_snapshot.dart';
+import 'ledger_database.dart';
+import 'ledger_rows.dart';
+
+class ProgressState {
+  /// The collections are copied and cannot be modified.
+  ProgressState({
+    required this.level,
+    required Map<String, int> lessonsDone,
+    required Set<String> popupsSeen,
+    this.next,
+    required this.nextRule,
+    required this.createdMs,
+    required this.newsSeenMs,
+    required Map<String, int> companyNewsSeenMs,
+    required this.levelShown,
+  })  : lessonsDone = Map.unmodifiable(lessonsDone),
+        popupsSeen = Set.unmodifiable(popupsSeen),
+        companyNewsSeenMs = Map.unmodifiable(companyNewsSeenMs);
+
+  final int level;
+
+  /// Market time at which each completed lesson was done.
+  final Map<String, int> lessonsDone;
+
+  /// Lessons whose pop-up was shown, opened or not.
+  final Set<String> popupsSeen;
+
+  /// How far the player is with [nextRule]. Null at the last level, and until
+  /// the first evaluation.
+  final LevelCheck? next;
+
+  /// What the next level takes; null at the last level.
+  final LevelRule? nextRule;
+
+  /// Market time at which the ledger was opened.
+  final int createdMs;
+
+  /// Time of the newest news item seen in the news tab; null if there is none.
+  final int? newsSeenMs;
+
+  /// The same for the list of each company.
+  final Map<String, int> companyNewsSeenMs;
+
+  /// The highest level whose window was shown; 1 if there was none.
+  final int levelShown;
+
+  /// News up to this time are not unread, in the news tab or in the list of
+  /// [companyId]. For a new player that is a day before the opening.
+  int newsSeenUntilMs({String? companyId}) =>
+      [newsSeenMs, companyNewsSeenMs[companyId]]
+          .nonNulls
+          .fold<int?>(null, (a, b) => a == null ? b : max(a, b)) ??
+      createdMs - 86400000;
+
+  ProgressState withNext(LevelCheck? next) => ProgressState(
+        level: level,
+        lessonsDone: lessonsDone,
+        popupsSeen: popupsSeen,
+        next: next,
+        nextRule: nextRule,
+        createdMs: createdMs,
+        newsSeenMs: newsSeenMs,
+        companyNewsSeenMs: companyNewsSeenMs,
+        levelShown: levelShown,
+      );
+}
+
+/// Reads and writes the progress. Every method is one transaction and throws
+/// if the ledger cannot be used; nothing is written then. The ledger must have
+/// its starting state.
+///
+/// Times are those of the market cursor, never of the device.
+class ProgressStore {
+  ProgressStore(this._db, {this.rules = config.levelRules})
+      : _rows = LedgerRows(_db);
+
+  static const _newsSeen = 'news_seen_ms';
+  static const _companyNewsSeen = 'news_seen_ms:';
+  static const _levelShown = 'level_shown';
+
+  final LedgerDatabase _db;
+  final LedgerRows _rows;
+
+  /// One rule for each level from 2 on.
+  final List<LevelRule> rules;
+
+  /// What is stored, without [ProgressState.next]. Cheap, however many trades
+  /// there are.
+  Future<ProgressState> loadStored() => _db.transaction(_readStored);
+
+  /// The progress with the check of the next level; raises nothing.
+  Future<ProgressState> load(MarketSnapshot s) => _db.transaction(() async {
+        final stored = await _readStored();
+        return stored.withNext((await _check(s, stored))?.check);
+      });
+
+  /// Raises the level as often as the conditions allow, then does what [load]
+  /// does. Needs the market events applied up to the cursor.
+  ///
+  /// It looks at every close since the last title, so it does not matter when
+  /// or how often it is called. Only closes that [s] covers are seen: with
+  /// newer files it has to be called again.
+  Future<ProgressState> evaluate(MarketSnapshot s) =>
+      _db.transaction(() async {
+        while (true) {
+          final stored = await _readStored();
+          final result = await _check(s, stored);
+          final metMs = result?.check.attainedMs;
+          if (result == null || metMs == null) {
+            return stored.withNext(result?.check);
+          }
+          // Lessons can be done before the level below is reached.
+          await _rows.writeLevel(stored.level + 1, max(metMs, result.sinceMs));
+        }
+      });
+
+  /// Does nothing if the lesson is done already.
+  Future<void> completeLesson(String id) => _db.transaction(() async {
+        _checkLesson(id);
+        await _rows.writeLessonDone(id, await _rows.readCursor());
+      });
+
+  /// Does nothing if the pop-up was seen already.
+  Future<void> markPopupSeen(String id) => _db.transaction(() async {
+        _checkLesson(id);
+        await _rows.writePopupSeen(id, await _rows.readCursor());
+      });
+
+  /// News up to [seenMs] have been seen, in the news tab or in the list of
+  /// [companyId]. Never moves back.
+  Future<void> markNewsSeen(int seenMs, {String? companyId}) =>
+      _db.transaction(() => _rows.raiseSetting(
+          companyId == null ? _newsSeen : '$_companyNewsSeen$companyId',
+          seenMs));
+
+  /// The window for reaching [level] has been shown. Never moves back.
+  Future<void> markLevelShown(int level) =>
+      _db.transaction(() => _rows.raiseSetting(_levelShown, level));
+
+  /// The row could never be removed again. The id stays out of the error,
+  /// which goes to the device log.
+  static void _checkLesson(String id) {
+    if (!lessonCatalog.any((l) => l.id == id)) {
+      throw ArgumentError('not a lesson of the catalogue');
+    }
+  }
+
+  Future<ProgressState> _readStored() async {
+    final level = await _rows.readLevel();
+    final settings = await _rows.readIntSettings();
+    return ProgressState(
+      level: level,
+      lessonsDone: await _rows.readLessonsDone(),
+      popupsSeen: await _rows.readPopupsSeen(),
+      nextRule: rules.where((r) => r.level == level + 1).firstOrNull,
+      createdMs: (await _rows.readOpening()).createdMs,
+      newsSeenMs: settings[_newsSeen],
+      companyNewsSeenMs: {
+        for (final MapEntry(:key, :value) in settings.entries)
+          if (key.startsWith(_companyNewsSeen))
+            key.substring(_companyNewsSeen.length): value,
+      },
+      levelShown: settings[_levelShown] ?? 1,
+    );
+  }
+
+  /// The check of the next level and the time from which its closes count: the
+  /// title below it, or the opening. Null at the last level.
+  Future<({LevelCheck check, int sinceMs})?> _check(
+      MarketSnapshot s, ProgressState stored) async {
+    final rule = stored.nextRule;
+    if (rule == null) return null;
+    final sinceMs =
+        await _rows.readAttainedMs(stored.level) ?? stored.createdMs;
+    final days = dayCloses(
+      snapshot: s,
+      trades: await _rows.readTrades(),
+      cash: await _rows.readBalances(),
+      afterMs: sinceMs,
+      // A title is for good, so it is given for final closes only: a trade in
+      // the tick of the cursor could still change the close at it.
+      cursorMs: await _rows.readCursor() - 1,
+    );
+    final lessons = [
+      for (final lesson in lessonCatalog)
+        if (lesson.level == stored.level) stored.lessonsDone[lesson.id],
+    ];
+    return (
+      check: checkLevel(
+        rule,
+        days,
+        startingCashKurus: (await _rows.readOpening()).startingCashKurus,
+        lessonsDoneMs: lessons.contains(null)
+            ? null
+            : lessons.nonNulls.fold<int>(stored.createdMs, max),
+      ),
+      sinceMs: sinceMs,
+    );
+  }
+}

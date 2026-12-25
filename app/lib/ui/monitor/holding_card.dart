@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/account.dart';
+import '../../domain/level_rules.dart';
 import '../../domain/money.dart';
 import '../../domain/portfolio_view.dart';
 import '../../l10n/app_localizations.dart';
 import '../fund/fund_screen.dart';
+import '../level/level_names.dart';
+import '../level/level_sheet.dart';
+import '../level/lock_note.dart';
 import '../stock/stock_screen.dart';
 import '../theme.dart';
 import '../trade/stop_sheet.dart';
@@ -18,6 +22,7 @@ class HoldingCard extends StatelessWidget {
     required this.line,
     required this.name,
     required this.stop,
+    required this.stopLocked,
     required this.ticker,
   });
 
@@ -26,6 +31,9 @@ class HoldingCard extends StatelessWidget {
 
   /// The active stop-loss of the stock.
   final StopOrder? stop;
+
+  /// No new stop-loss can be placed yet; an active one works as ever.
+  final bool stopLocked;
   final Listenable ticker;
 
   @override
@@ -112,6 +120,7 @@ class HoldingCard extends StatelessWidget {
   Widget _stopButton(
       BuildContext context, AppLocalizations l10n, String locale) {
     final stop = this.stop;
+    if (stop == null && stopLocked) return _lockedStop(context, l10n);
     final price = l10n.moneyTl(formatKurus(stop?.triggerPriceKurus ?? 0, locale));
     final qty = formatQty(stop?.qty ?? 0, locale);
     return TextButton(
@@ -129,6 +138,29 @@ class HoldingCard extends StatelessWidget {
         semanticsLabel: stop == null
             ? '${l10n.stopPlace}, $name'
             : l10n.stopActiveSemantics(price, qty, name),
+      ),
+    );
+  }
+
+  Widget _lockedStop(BuildContext context, AppLocalizations l10n) {
+    final tool = featureName(l10n, Feature.stopLoss);
+    final until = lockUntil(l10n, Feature.stopLoss);
+    return TextButton(
+      key: ValueKey('stop-${line.position.instrumentId}'),
+      onPressed: () => showLevelSheet(context),
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.textMuted,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text('$tool · $until',
+                  semanticsLabel: '$tool, $until, $name')),
+        ],
       ),
     );
   }

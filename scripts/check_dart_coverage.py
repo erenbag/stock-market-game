@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # 97.93). Only raise them. Each directory counts alone, so one cannot hide the other.
 THRESHOLDS = {"lib/domain/": 96, "lib/data/ledger/": 95}
 
-GENERATED = ".g.dart"
+# Suffixes; drift_dev writes the migration steps without ".g".
+GENERATED = (".g.dart", "/ledger_steps.dart")
 
 
 class ReportError(Exception):

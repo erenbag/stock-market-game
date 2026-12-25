@@ -9,22 +9,26 @@ MarketSnapshot handSnapshot({
   Map<String, List<Candle>> c1d = const {},
   Map<String, List<(int, int)>> navs = const {},
   List<DividendRecord> dividends = const [],
+  List<EarningsRecord> earnings = const [],
+  List<NewsItem> news = const [],
+  Universe universe = const Universe(sectors: [], companies: [], funds: []),
+  int generatedAtMs = 0,
 }) {
   return MarketSnapshot(
-    manifest: const Manifest(
+    manifest: Manifest(
       schemaVersion: 1,
-      generatedAtMs: 0,
+      generatedAtMs: generatedAtMs,
       tickSeconds: 10,
-      windows: [],
-      files: {},
+      windows: const [],
+      files: const {},
     ),
-    universe: const Universe(sectors: [], companies: [], funds: []),
+    universe: universe,
     windows: windows,
     candles1m: Candles(c1m),
     candles1h: Candles(c1h),
     candles1d: Candles(c1d),
-    news: const [],
+    news: news,
     funds: FundNav(navs),
-    corporate: Corporate(dividends: dividends),
+    corporate: Corporate(earnings: earnings, dividends: dividends),
   );
 }

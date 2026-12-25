@@ -29,9 +29,15 @@ void main() {
 
   test('every refusal has a text', () {
     complete([for (final e in TradeError.values) tradeErrorText(tr, e)],
-        [for (final e in TradeError.values) tradeErrorText(en, e)], 12);
+        [for (final e in TradeError.values) tradeErrorText(en, e)], 13);
     expect(tradeErrorText(tr, TradeError.stopExists),
         'Bu hissede zaten bir zarar kes emri var. Yenisi için önce onu iptal et.');
+    expect(tradeErrorText(tr, TradeError.levelLocked),
+        'Bu işlem daha yüksek bir seviyede açılır. Seviye atlamak için dersleri '
+        'tamamla ve portföyünü büyüt.');
+    expect(tradeErrorText(en, TradeError.levelLocked),
+        'This unlocks at a higher level. To level up, complete the lessons and '
+        'grow your portfolio.');
   });
 
   test('the texts name the commission of the config', () {

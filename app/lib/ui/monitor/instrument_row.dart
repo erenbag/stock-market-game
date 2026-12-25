@@ -15,6 +15,7 @@ class InstrumentRow extends StatelessWidget {
     required this.value,
     required this.bp,
     this.chart,
+    this.lock,
     required this.onOpen,
   });
 
@@ -31,6 +32,9 @@ class InstrumentRow extends StatelessWidget {
   /// Change in basis points, null when unknown.
   final int? bp;
   final Widget? chart;
+
+  /// When it can be bought, if that is not yet.
+  final String? lock;
   final VoidCallback onOpen;
 
   @override
@@ -44,6 +48,7 @@ class InstrumentRow extends StatelessWidget {
       label: [
         name,
         ?captionSemantics,
+        ?lock,
         value ?? l10n.priceUnavailable,
         changeSemantics(l10n, bp, locale),
       ].join(', '),
@@ -70,6 +75,15 @@ class InstrumentRow extends StatelessWidget {
                         style: AppText.caption,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
+                    if (lock case final lock?)
+                      Row(
+                        children: [
+                          const Icon(Icons.lock_outline,
+                              size: 14, color: AppColors.textMuted),
+                          const SizedBox(width: 4),
+                          Expanded(child: Text(lock, style: AppText.caption)),
+                        ],
+                      ),
                   ],
                 ),
               ),

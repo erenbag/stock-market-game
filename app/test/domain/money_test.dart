@@ -66,6 +66,46 @@ void main() {
     }
   });
 
+  test('formatLimit has only the decimals it needs', () {
+    const cases = <(int, String, String)>[
+      (5000, '%50', '50%'),
+      (5050, '%50,5', '50.5%'),
+      (3333, '%33,33', '33.33%'),
+      (0, '%0', '0%'),
+    ];
+    for (final (bp, tr, en) in cases) {
+      expect(formatLimit(bp, 'tr'), tr);
+      expect(formatLimit(bp, 'en'), en);
+    }
+  });
+
+  group('formatMillionsTl has one decimal, half away from zero', () {
+    const cases = <(int, String, String)>[
+      (1482960000, '14,8', '14.8'),
+      (650000000, '6,5', '6.5'),
+      (-15000000, '-0,2', '-0.2'),
+      (15000000, '0,2', '0.2'),
+      (14999999, '0,1', '0.1'),
+      (-14999999, '-0,1', '-0.1'),
+      (5000000, '0,1', '0.1'),
+      (-5000000, '-0,1', '-0.1'),
+      // Less than 0.05 million is 0, without a sign.
+      (4999999, '0,0', '0.0'),
+      (-4999999, '0,0', '0.0'),
+      (0, '0,0', '0.0'),
+      (995000000, '10,0', '10.0'),
+      (123456789000, '1.234,6', '1,234.6'),
+      (9223372036854775807, '92.233.720.368,5', '92,233,720,368.5'),
+      (-9223372036854775807 - 1, '-92.233.720.368,5', '-92,233,720,368.5'),
+    ];
+    for (final (kurus, tr, en) in cases) {
+      test('$kurus', () {
+        expect(formatMillionsTl(kurus, 'tr'), tr);
+        expect(formatMillionsTl(kurus, 'en'), en);
+      });
+    }
+  });
+
   test('formatQty groups the digits', () {
     expect(formatQty(0, 'tr'), '0');
     expect(formatQty(999, 'tr'), '999');
@@ -173,5 +213,20 @@ void main() {
       expect(() => parseDecimal('9' * 40, 'tr', decimals: 6),
           throwsA(isA<TradeOverflow>()));
     });
+  });
+
+  test('formatRatio writes two decimals', () {
+    expect(formatRatio(1282, 'tr'), '12,82');
+    expect(formatRatio(94, 'tr'), '0,94');
+    expect(formatRatio(1282, 'en'), '12.82');
+    expect(formatRatio(123456, 'tr'), '1.234,56');
+  });
+
+  test('formatRsi writes one decimal', () {
+    expect(formatRsi(200 / 3, 'tr'), '66,7');
+    expect(formatRsi(200 / 3, 'en'), '66.7');
+    expect(formatRsi(100, 'tr'), '100,0');
+    expect(formatRsi(0, 'tr'), '0,0');
+    expect(formatRsi(29.96, 'tr'), '30,0');
   });
 }

@@ -13,7 +13,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appTagline => 'Kurgusal borsada oynayarak öğren';
 
   @override
-  String get officeLevelChip => 'Seviye 1 · Stajyer · Ev masası';
+  String officeLevelChip(String level, String name, String office) {
+    return 'Seviye $level · $name · $office';
+  }
 
   @override
   String get officeMonitorLabel => 'Monitör';
@@ -28,7 +30,309 @@ class AppLocalizationsTr extends AppLocalizations {
   String get tabProfile => 'Profil';
 
   @override
-  String get learnComingSoon => 'Dersler yakında';
+  String get learnYourLevel => 'Seviyen';
+
+  @override
+  String learnLevelName(String level, String name) {
+    return 'Seviye $level · $name';
+  }
+
+  @override
+  String learnNextLevel(String name) {
+    return 'Sonraki: $name';
+  }
+
+  @override
+  String get levelNameIntern => 'Stajyer';
+
+  @override
+  String get levelNameInvestor => 'Yatırımcı';
+
+  @override
+  String get levelNameExpert => 'Uzman';
+
+  @override
+  String get officeLevelUnknown => 'Seviye —';
+
+  @override
+  String get officeNameHome => 'Ev masası';
+
+  @override
+  String get officeNameSmall => 'Küçük ofis';
+
+  @override
+  String get officeNameBig => 'Büyük ofis';
+
+  @override
+  String levelNext(String name, String office) {
+    return 'Sonraki seviye: $name · $office';
+  }
+
+  @override
+  String get levelTarget => 'Hedef değer';
+
+  @override
+  String levelTargetValue(String value, String target) {
+    return '$value / $target';
+  }
+
+  @override
+  String get levelTargetMet => 'Tamam: toplam değerin hedefin üstünde.';
+
+  @override
+  String levelTargetLeft(String amount) {
+    return 'Hedefe $amount var.';
+  }
+
+  @override
+  String get levelTargetUnknown =>
+      'Toplam değerin şu an hesaplanamıyor: bir fiyat eksik.';
+
+  @override
+  String get levelDays => 'Art arda gün';
+
+  @override
+  String levelDaysCount(String held, String days) {
+    return '$held/$days gün';
+  }
+
+  @override
+  String levelDaysNote(String time) {
+    return 'Hedefin üstünde kapanan piyasa günleri. Gün, saat $time olunca kapanır.';
+  }
+
+  @override
+  String get levelShare => 'En büyük hissenin payı';
+
+  @override
+  String levelShareMet(String limit) {
+    return 'Tamam: en çok $limit olabilir.';
+  }
+
+  @override
+  String levelShareLimit(String limit) {
+    return 'En çok $limit olabilir.';
+  }
+
+  @override
+  String levelHeld(String days) {
+    return 'Tamam: $days gün sağlandı.';
+  }
+
+  @override
+  String get levelHeldForGood => 'Tamam: portföyün düşse de bu şart kaybolmaz.';
+
+  @override
+  String levelLessons(String level) {
+    return '$level. seviye dersleri';
+  }
+
+  @override
+  String get levelLessonsMet => 'Tamam: bütün dersler bitti.';
+
+  @override
+  String levelLessonsLeft(String titles) {
+    return 'Kalan: $titles';
+  }
+
+  @override
+  String levelResetNote(String limit) {
+    return 'Bir gün hedefin altında ya da tek hissede $limit sınırının üstünde kapanırsa gün sayısı sıfırdan başlar.';
+  }
+
+  @override
+  String get levelToLessons => 'Derslere git';
+
+  @override
+  String get levelHighest => 'Şu an en yüksek seviyedesin.';
+
+  @override
+  String get levelForGood => 'Seviyen kalıcıdır; portföyün düşse de değişmez.';
+
+  @override
+  String get levelTools => 'Açık araçların';
+
+  @override
+  String get levelOk => 'Tamam';
+
+  @override
+  String levelUpReached(String level) {
+    return '$level. seviyeye geçtin';
+  }
+
+  @override
+  String levelUpTitle(String name) {
+    return 'Yeni unvanın: $name';
+  }
+
+  @override
+  String get levelUpTools => 'Açılan araçlar';
+
+  @override
+  String get levelUpContinue => 'Devam';
+
+  @override
+  String get toolStopLoss => 'Zarar kes';
+
+  @override
+  String get toolSectorFund => 'Sektör fonları';
+
+  @override
+  String get toolCandleChart => 'Mum grafiği';
+
+  @override
+  String get toolIndicators => 'Göstergeler';
+
+  @override
+  String get toolValuation => 'Değer tablosu';
+
+  @override
+  String lockUntil(String level) {
+    return '$level. seviyede açılır';
+  }
+
+  @override
+  String lockNote(String tool, String level) {
+    return '$tool $level. seviyede açılır.';
+  }
+
+  @override
+  String get lockConditions => 'Şartları gör';
+
+  @override
+  String lockFundBuy(String level) {
+    return 'Sektör fonu alımı $level. seviyede açılır.';
+  }
+
+  @override
+  String lockFundBuyHeld(String level) {
+    return 'Sektör fonu alımı $level. seviyede açılır. Elindeki payı satabilirsin.';
+  }
+
+  @override
+  String learnLevel(String level) {
+    return '$level. seviye';
+  }
+
+  @override
+  String learnCount(String done, String total) {
+    return '$done/$total ders';
+  }
+
+  @override
+  String learnCountUnknown(String total) {
+    return '$total ders';
+  }
+
+  @override
+  String get lessonDone => 'Tamamlandı';
+
+  @override
+  String get lessonNext => 'Sıradaki ders';
+
+  @override
+  String get lessonBroken => 'Ders açılamadı';
+
+  @override
+  String get lessonBrokenBody =>
+      'Bu dersin metni okunamadı. Öbür dersleri okuyabilirsin.';
+
+  @override
+  String get lessonNotFound => 'Ders bulunamadı';
+
+  @override
+  String get lessonExample => 'Örnek';
+
+  @override
+  String get lessonTask => 'Mini görev';
+
+  @override
+  String get lessonTaskHint => 'Bir yanıta dokun.';
+
+  @override
+  String get lessonTaskAgain => 'Yeniden deneyebilirsin.';
+
+  @override
+  String get lessonRight => 'Doğru.';
+
+  @override
+  String get lessonWrong => 'Yanlış.';
+
+  @override
+  String lessonCompleted(String level, String count) {
+    return 'Ders tamamlandı · $level. seviyede $count';
+  }
+
+  @override
+  String get lessonRealLife => 'Unutma: gerçek hayatta';
+
+  @override
+  String get lessonNotSavedNoAccount =>
+      'Ders tamamlandı olarak kaydedilemedi: hesabın henüz açılmadı. İnternet bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get lessonNotSavedStorage =>
+      'Ders tamamlandı olarak kaydedilemedi. Telefonunda yer açıp tekrar dene.';
+
+  @override
+  String get lessonNotSavedOutdated =>
+      'Ders tamamlandı olarak kaydedilemedi: hesap kaydın uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.';
+
+  @override
+  String get lessonPopupOpen => 'Dersi aç';
+
+  @override
+  String get lessonPopupLater => 'Şimdi değil';
+
+  @override
+  String get candleUp => 'yükseliş';
+
+  @override
+  String get candleDown => 'düşüş';
+
+  @override
+  String get candleFlat => 'değişmedi';
+
+  @override
+  String candleOpen(String price) {
+    return 'Açılış $price';
+  }
+
+  @override
+  String candleHigh(String price) {
+    return 'En yüksek $price';
+  }
+
+  @override
+  String candleLow(String price) {
+    return 'En düşük $price';
+  }
+
+  @override
+  String candleClose(String price) {
+    return 'Kapanış $price';
+  }
+
+  @override
+  String lessonCandleSemantics(
+    String direction,
+    String open,
+    String high,
+    String low,
+    String close,
+  ) {
+    return 'Örnek mum, $direction: açılış $open, en yüksek $high, en düşük $low, kapanış $close';
+  }
+
+  @override
+  String lessonChartSemantics(String count) {
+    return 'Örnek grafik, $count mum.';
+  }
+
+  @override
+  String lessonChartCandle(String number, String direction, String close) {
+    return '$number. mum $direction, kapanış $close.';
+  }
 
   @override
   String get profileTitle => 'Profil';
@@ -75,7 +379,286 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get newsComingSoon => 'Haberler yakında';
+  String get newsKindFundamental => 'Açıklama';
+
+  @override
+  String get newsKindMajor => 'Büyük haber';
+
+  @override
+  String get newsKindLongTerm => 'Uzun vadeli';
+
+  @override
+  String get newsKindRumor => 'Söylenti';
+
+  @override
+  String get newsKindRumorConfirmed => 'Doğrulandı';
+
+  @override
+  String get newsKindRumorDenied => 'Yalanlandı';
+
+  @override
+  String get newsKindSector => 'Sektör';
+
+  @override
+  String get newsKindEarnings => 'Bilanço';
+
+  @override
+  String get newsKindDividend => 'Temettü';
+
+  @override
+  String get newsKindUnknown => 'Haber';
+
+  @override
+  String get newsNew => 'Yeni';
+
+  @override
+  String get newsToday => 'Bugün';
+
+  @override
+  String get newsYesterday => 'Dün';
+
+  @override
+  String newsTimeToday(String time) {
+    return 'bugün $time';
+  }
+
+  @override
+  String newsTimeYesterday(String time) {
+    return 'dün $time';
+  }
+
+  @override
+  String newsFirstRumor(String time) {
+    return 'İlk söylenti · $time';
+  }
+
+  @override
+  String get newsLaterConfirmed => 'Sonradan doğrulandı';
+
+  @override
+  String get newsLaterDenied => 'Sonradan yalanlandı';
+
+  @override
+  String get newsListEnd =>
+      '7 günden eski haberler gösterilmez; uzun vadeli haberler 21 gün kalır.';
+
+  @override
+  String get newsEmptyTitle => 'Şu an haber yok';
+
+  @override
+  String get newsEmptyBody =>
+      'Şirket ve sektör haberleri çıkınca burada görünür.';
+
+  @override
+  String newsOfCompany(String company) {
+    return '$company · Haber';
+  }
+
+  @override
+  String get newsUnreadSemantics => 'Haber, okunmamış haber var';
+
+  @override
+  String newsMillionsTl(String amount) {
+    return '$amount milyon TL';
+  }
+
+  @override
+  String newsEarnings(String company, String amount) {
+    return '$company bilançosunu açıkladı: haftalık net kâr $amount.';
+  }
+
+  @override
+  String newsEarningsCompared(String company, String amount, String change) {
+    return '$company bilançosunu açıkladı: haftalık net kâr $amount, geçen haftaya göre $change.';
+  }
+
+  @override
+  String newsEarningsLoss(String company, String amount) {
+    return '$company bilançosunu açıkladı: haftalık net zarar $amount.';
+  }
+
+  @override
+  String newsDividend(String company, String amount, String time) {
+    return '$company hisse başına $amount temettü dağıtacak. Hak kazanmak için hisseyi $time öncesinde almış olmak gerekir.';
+  }
+
+  @override
+  String newsDividendPast(String company, String amount, String time) {
+    return '$company hisse başına $amount temettü dağıttı. $time öncesinde hissesi olanlar hak kazandı.';
+  }
+
+  @override
+  String newsUnknownCompany(String company) {
+    return '$company hakkında yeni bir haber var.';
+  }
+
+  @override
+  String newsUnknownSector(String sector) {
+    return '$sector sektörü hakkında yeni bir haber var.';
+  }
+
+  @override
+  String get newsUnknown => 'Piyasada yeni bir haber var.';
+
+  @override
+  String newsContractWin(String company) {
+    return '$company büyük bir sipariş aldı.';
+  }
+
+  @override
+  String newsNewProduct(String company) {
+    return '$company yeni ürününü tanıttı, ilk günlerde satışlar iyi gidiyor.';
+  }
+
+  @override
+  String newsCostCut(String company) {
+    return '$company giderlerini azalttığını açıkladı.';
+  }
+
+  @override
+  String newsExportDeal(String company) {
+    return '$company yurt dışına yeni bir satış anlaşması imzaladı.';
+  }
+
+  @override
+  String newsFactoryFire(String company) {
+    return '$company fabrikasında yangın çıktı, üretim durdu.';
+  }
+
+  @override
+  String newsLawsuitLost(String company) {
+    return '$company açılan davayı kaybetti ve tazminat ödeyecek.';
+  }
+
+  @override
+  String newsRecall(String company) {
+    return '$company kusurlu ürünleri geri çağırdı.';
+  }
+
+  @override
+  String newsSupplierProblem(String company) {
+    return '$company tedarikçisiyle yaşadığı sorun yüzünden teslimatları geciktirdi.';
+  }
+
+  @override
+  String newsRumorTakeover(String company) {
+    return 'Kulislerde konuşuluyor: büyük bir firma $company şirketini satın almak istiyor.';
+  }
+
+  @override
+  String newsRumorBigOrder(String company) {
+    return 'İddia edildi: $company çok büyük bir sipariş almak üzere.';
+  }
+
+  @override
+  String newsRumorNewInvention(String company) {
+    return 'Duyumlara göre $company önemli bir buluş yaptı.';
+  }
+
+  @override
+  String newsRumorRecordSales(String company) {
+    return 'İddiaya göre $company rekor satış yaptı.';
+  }
+
+  @override
+  String newsRumorCeoLeaving(String company) {
+    return 'Kulislerde konuşuluyor: $company genel müdürü görevden ayrılıyor.';
+  }
+
+  @override
+  String newsRumorDebtTrouble(String company) {
+    return 'İddia edildi: $company borçlarını ödemekte zorlanıyor.';
+  }
+
+  @override
+  String newsRumorFactoryStop(String company) {
+    return 'Duyumlara göre $company bir fabrikasını kapatmayı düşünüyor.';
+  }
+
+  @override
+  String newsRumorLostClient(String company) {
+    return 'İddiaya göre $company en büyük müşterisini kaybetti.';
+  }
+
+  @override
+  String newsSectorBoom(String sector) {
+    return '$sector sektöründe talep arttı, şirketler memnun.';
+  }
+
+  @override
+  String newsSectorSupport(String sector) {
+    return '$sector sektörüne yeni destekler geldi.';
+  }
+
+  @override
+  String newsSectorSlump(String sector) {
+    return '$sector sektöründe satışlar yavaşladı.';
+  }
+
+  @override
+  String newsSectorRule(String sector) {
+    return '$sector sektörü için yeni kurallar geldi, maliyetler artacak.';
+  }
+
+  @override
+  String newsAccountingScandal(String company) {
+    return '$company hesaplarında büyük bir usulsüzlük ortaya çıktı.';
+  }
+
+  @override
+  String newsLicenseRevoked(String company) {
+    return '$company ana ürününün satış iznini kaybetti.';
+  }
+
+  @override
+  String newsMergerOffer(String company) {
+    return '$company için resmi satın alma teklifi geldi.';
+  }
+
+  @override
+  String newsBreakthrough(String company) {
+    return '$company sektörü değiştirecek bir buluşu resmen duyurdu.';
+  }
+
+  @override
+  String newsNewFactory(String company) {
+    return '$company yeni bir fabrika kuruyor, üretim aylar içinde artacak.';
+  }
+
+  @override
+  String newsResearchProgram(String company) {
+    return '$company uzun soluklu bir araştırma programı başlattı.';
+  }
+
+  @override
+  String newsStrongRival(String company) {
+    return '$company karşısında güçlü bir rakip pazara girdi.';
+  }
+
+  @override
+  String newsAgingProducts(String company) {
+    return '$company ürünleri eskiyor, müşteriler yavaş yavaş azalıyor.';
+  }
+
+  @override
+  String newsRumorConfirmedCompany(String company) {
+    return '$company söylentiyi doğruladı.';
+  }
+
+  @override
+  String newsRumorConfirmedDocuments(String company) {
+    return '$company hakkındaki söylenti belgelerle doğrulandı.';
+  }
+
+  @override
+  String newsRumorDeniedCompany(String company) {
+    return '$company söylentiyi yalanladı.';
+  }
+
+  @override
+  String newsRumorDeniedSource(String company) {
+    return '$company hakkındaki söylentinin asılsız olduğu ortaya çıktı.';
+  }
 
   @override
   String get portfolioTotalValue => 'Toplam değer';
@@ -313,6 +896,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get errorStorage =>
       'İşlem kaydedilemedi. Telefonunda yer açıp tekrar dene.';
+
+  @override
+  String get errorLevelLocked =>
+      'Bu işlem daha yüksek bir seviyede açılır. Seviye atlamak için dersleri tamamla ve portföyünü büyüt.';
 
   @override
   String get marketStocks => 'Hisse';
@@ -670,6 +1257,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Fiyat bu düzeye ya da altına inince hisseler o anki piyasa fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.';
 
   @override
+  String get stopNoteNews =>
+      'Büyük bir haberde fiyat birden düşerse satış daha düşük fiyattan olabilir.';
+
+  @override
   String get stopNoteClosed =>
       'Uygulama kapalıyken de geçerlidir: satış, uygulamayı bir sonraki açışında hesabına işlenir.';
 
@@ -681,6 +1272,11 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get stopReplaceNote =>
       'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.';
+
+  @override
+  String stopReplaceLocked(String level) {
+    return 'Bu emri iptal edersen yenisini ancak $level. seviyede koyabilirsin.';
+  }
 
   @override
   String get stopCancel => 'Zarar kesi iptal et';
@@ -725,14 +1321,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sectorHealth => 'Sağlık';
 
   @override
-  String get learnBody =>
-      'Borsayı adım adım öğreten dersler üzerinde çalışıyoruz. Bu arada oyunda hisse ve fon alıp satabilirsin.';
-
-  @override
   String get profileLevelLabel => 'Seviye';
 
   @override
-  String get profileLevelValue => '1 · Stajyer';
+  String profileLevelValue(String level, String name) {
+    return '$level · $name';
+  }
 
   @override
   String get profileLanguageLabel => 'Dil';
@@ -749,6 +1343,154 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String profileVersion(String version, String build) {
     return 'Sürüm $version ($build)';
+  }
+
+  @override
+  String get chartLine => 'Çizgi';
+
+  @override
+  String get chartCandles => 'Mum';
+
+  @override
+  String chartLocked(String candleLevel, String indicatorLevel) {
+    return 'Mum grafiği $candleLevel. seviyede, göstergeler $indicatorLevel. seviyede açılır.';
+  }
+
+  @override
+  String candleLegend(String span) {
+    return 'Yeşil mum yükseliş, kırmızı mum düşüş. Bir mum: $span.';
+  }
+
+  @override
+  String spanMinutes(int count) {
+    return '$count dakika';
+  }
+
+  @override
+  String spanHours(int count) {
+    return '$count saat';
+  }
+
+  @override
+  String spanDays(int count) {
+    return '$count gün';
+  }
+
+  @override
+  String spanCandles(int count) {
+    return '$count mum';
+  }
+
+  @override
+  String get indicatorsNotDaily =>
+      'Göstergeler 1G\'de kullanılamaz. 1H, 1A ya da Tümü\'nü seç.';
+
+  @override
+  String indicatorAverage(String span) {
+    return 'Ortalama ($span)';
+  }
+
+  @override
+  String indicatorRsi(String span) {
+    return 'RSI ($span)';
+  }
+
+  @override
+  String indicatorRsiSemantics(String value) {
+    return 'RSI 100 üzerinden $value';
+  }
+
+  @override
+  String get notCalculable => 'hesaplanamıyor';
+
+  @override
+  String candleChartSemantics(String period) {
+    return 'Mum grafiği, $period';
+  }
+
+  @override
+  String candleChartSummary(
+    String up,
+    String down,
+    String flat,
+    String open,
+    String close,
+    String high,
+    String low,
+  ) {
+    return '$up mum yükseliş, $down mum düşüş, $flat mum değişmedi. İlk fiyat $open, son fiyat $close, en yüksek $high, en düşük $low.';
+  }
+
+  @override
+  String chartAverageCandles(String chart, String count) {
+    return '$chart, $count mumluk ortalama ile';
+  }
+
+  @override
+  String chartAverageHours(String chart, String count) {
+    return '$chart, $count saatlik ortalama ile';
+  }
+
+  @override
+  String chartAverageDays(String chart, String count) {
+    return '$chart, $count günlük ortalama ile';
+  }
+
+  @override
+  String get marketValuation => 'Değer';
+
+  @override
+  String valuationLocked(String level) {
+    return 'Değer tablosu $level. seviyede açılır';
+  }
+
+  @override
+  String get valuationLockedBody =>
+      'Hisselerin fiyatını, şirketin kârıyla (F/K) ve defter değeriyle (PD/DD) yan yana gösterir.';
+
+  @override
+  String get valuationNote =>
+      '— : hesaplanamıyor. Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.';
+
+  @override
+  String get valuationNoteSemantics =>
+      'Çizgi olan yerde oran hesaplanamıyor: Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.';
+
+  @override
+  String get valuationName => 'Ad';
+
+  @override
+  String get valuationPrice => 'Fiyat';
+
+  @override
+  String get valuationPe => 'F/K';
+
+  @override
+  String get valuationPb => 'PD/DD';
+
+  @override
+  String valuationAscending(String column) {
+    return '$column, artan sırada';
+  }
+
+  @override
+  String valuationDescending(String column) {
+    return '$column, azalan sırada';
+  }
+
+  @override
+  String valuationRowSemantics(
+    String name,
+    String price,
+    String pe,
+    String pb,
+  ) {
+    return '$name, fiyat $price, F/K $pe, PD/DD $pb';
+  }
+
+  @override
+  String valuationRowNoPriceSemantics(String name, String pe, String pb) {
+    return '$name, fiyat yok, F/K $pe, PD/DD $pb';
   }
 
   @override

@@ -48,6 +48,42 @@ ButtonStyle fillButtonStyle({double padding = 12}) => FilledButton.styleFrom(
       shape: sheetFieldShape,
     );
 
+/// A button of a dialog.
+class DialogButton extends StatelessWidget {
+  const DialogButton(
+    this.label, {
+    super.key,
+    required this.onPressed,
+    this.background = AppColors.surface2,
+    this.foreground = AppColors.text,
+    this.padding = 8,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Color background;
+  final Color foreground;
+
+  /// Left and right of the label. Two buttons in a row have little room for it;
+  /// one that is as wide as its label needs more.
+  final double padding;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          disabledBackgroundColor: AppColors.surface2,
+          disabledForegroundColor: AppColors.textMuted,
+          minimumSize: const Size(48, 48),
+          padding: EdgeInsets.symmetric(horizontal: padding, vertical: 8),
+          shape: sheetFieldShape,
+        ),
+        child: Text(label, textAlign: TextAlign.center),
+      );
+}
+
 /// The number field of a sheet.
 class SheetNumberField extends StatelessWidget {
   const SheetNumberField({

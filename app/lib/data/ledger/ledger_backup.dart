@@ -67,8 +67,23 @@ Future<void> keepLostLedgerBackups(DatabaseConnectionUser db) async {
   }
 }
 
-/// Removes every backup of [ledger]. Call it only after that opened
-/// successfully. One that cannot be removed now is removed next time.
+/// Whether a complete backup lies next to [ledger]. A directory that cannot be
+/// listed counts as one, so that nothing is removed unchecked.
+Future<bool> hasLedgerBackup(File ledger) async {
+  final names = _backupNames(ledger.path);
+  try {
+    return await ledger.parent.list().any((entry) {
+      final match = names.firstMatch(p.basename(entry.path));
+      return entry is File && match != null && match[2] == null;
+    });
+  } on FileSystemException {
+    return true;
+  }
+}
+
+/// Removes every backup of [ledger]. Call it only after that opened and its
+/// audit found nothing, or if there is only a half-written one. One that cannot
+/// be removed now is removed next time.
 Future<void> deleteLedgerBackups(File ledger) async {
   final names = _backupNames(ledger.path);
   try {

@@ -74,6 +74,7 @@ def test_generated_and_other_files_do_not_count(tmp_path, capsys):
         record(LEDGER, 10, 0),
         record("lib/data/ledger/ledger_database.g.dart", 1, 999),
         record(r"lib\data\ledger\other.g.dart", 1, 999),
+        record("lib/data/ledger/ledger_steps.dart", 1, 999),
         record("lib/data/cache.dart", 0, 50),
         record("lib/domain_other/x.dart", 0, 50),
         sources=(DOMAIN, LEDGER, "lib/data/ledger/ledger_database.g.dart"),
