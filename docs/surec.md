@@ -28,6 +28,14 @@ Yeni fikir koda girmez; `idea` etiketiyle backlog'a girer. Bir faza alınmasına
 - `CHANGELOG.md` "Keep a Changelog" biçimindedir.
 - Etiketler: `engine-vX.Y.Z`, `app-vX.Y.Z`. 2026-12-16 öncesi sürümler için etiketler geriye dönük eklenir (engine-v0.1.0, app-v0.1.0, engine-v0.2.0).
 
+## Uygulama yayını
+Adımlar, formlar ve geri alma: [`yayin.md`](yayin.md).
+- Sıra: iç test → kapalı test → üretim. Üretimde güncellemeler %10 → %50 → %100 açılır, her basamak en az 2 gün. İlk üretim sürümünde Play yüzde sunmaz; yalnız Türkiye'ye açılır.
+- Defter şemasını değiştiren sürüm %10'da en az 7 gün bekler.
+- Her yüklemede `versionCode` artar ve `scripts/check_release.py` çıkışı 0 olur.
+- Yükleme, form gönderme, basamak ilerletme ve durdurma kullanıcınındır; ajan yapmaz.
+- Yeni izin, paket, ağ adresi ya da toplanan veri getiren PR, `yayin.md`'deki form yanıtlarını da günceller.
+
 ## Ortamlar
 - `dev`: yerel, `--dev --no-encrypt` (komutlar `CLAUDE.md` > Komutlar).
 - `prod`: GitHub Actions + Pages.
