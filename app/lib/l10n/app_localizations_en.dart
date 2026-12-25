@@ -13,7 +13,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTagline => 'Learn by playing a fictional stock market';
 
   @override
-  String get officeLevelChip => 'Level 1 · Intern · Home desk';
+  String officeLevelChip(String level, String name, String office) {
+    return 'Level $level · $name · $office';
+  }
 
   @override
   String get officeMonitorLabel => 'Monitor';
@@ -48,6 +50,167 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get levelNameExpert => 'Expert';
+
+  @override
+  String get officeLevelUnknown => 'Level —';
+
+  @override
+  String get officeNameHome => 'Home desk';
+
+  @override
+  String get officeNameSmall => 'Small office';
+
+  @override
+  String get officeNameBig => 'Big office';
+
+  @override
+  String levelNext(String name, String office) {
+    return 'Next level: $name · $office';
+  }
+
+  @override
+  String get levelTarget => 'Target value';
+
+  @override
+  String levelTargetValue(String value, String target) {
+    return '$value / $target';
+  }
+
+  @override
+  String get levelTargetMet =>
+      'OK: your total value is at the target or above.';
+
+  @override
+  String levelTargetLeft(String amount) {
+    return '$amount to go.';
+  }
+
+  @override
+  String get levelTargetUnknown =>
+      'Your total value is not known right now: a price is missing.';
+
+  @override
+  String get levelDays => 'Days in a row';
+
+  @override
+  String levelDaysCount(String held, String days) {
+    return '$held/$days days';
+  }
+
+  @override
+  String levelDaysNote(String time) {
+    return 'Market days that closed above the target. A day closes at $time.';
+  }
+
+  @override
+  String get levelShare => 'Share of your largest stock';
+
+  @override
+  String levelShareMet(String limit) {
+    return 'OK: $limit at most.';
+  }
+
+  @override
+  String levelShareLimit(String limit) {
+    return 'It can be $limit at most.';
+  }
+
+  @override
+  String levelHeld(String days) {
+    return 'OK: held for $days days.';
+  }
+
+  @override
+  String get levelHeldForGood =>
+      'OK: this stays met even if your portfolio falls.';
+
+  @override
+  String levelLessons(String level) {
+    return 'Level $level lessons';
+  }
+
+  @override
+  String get levelLessonsMet => 'OK: all lessons are done.';
+
+  @override
+  String levelLessonsLeft(String titles) {
+    return 'Left: $titles';
+  }
+
+  @override
+  String levelResetNote(String limit) {
+    return 'If a day closes below the target or with more than $limit in one stock, the count starts again from zero.';
+  }
+
+  @override
+  String get levelToLessons => 'Go to the lessons';
+
+  @override
+  String get levelHighest => 'You are at the highest level for now.';
+
+  @override
+  String get levelForGood =>
+      'Your level is for good; it does not change even if your portfolio falls.';
+
+  @override
+  String get levelTools => 'Your unlocked tools';
+
+  @override
+  String get levelOk => 'OK';
+
+  @override
+  String levelUpReached(String level) {
+    return 'You reached level $level';
+  }
+
+  @override
+  String levelUpTitle(String name) {
+    return 'Your new title: $name';
+  }
+
+  @override
+  String get levelUpTools => 'Newly unlocked tools';
+
+  @override
+  String get levelUpContinue => 'Continue';
+
+  @override
+  String get toolStopLoss => 'Stop-loss';
+
+  @override
+  String get toolSectorFund => 'Sector funds';
+
+  @override
+  String get toolCandleChart => 'Candle chart';
+
+  @override
+  String get toolIndicators => 'Indicators';
+
+  @override
+  String get toolValuation => 'Value table';
+
+  @override
+  String lockUntil(String level) {
+    return 'Unlocks at level $level';
+  }
+
+  @override
+  String lockNote(String tool, String level) {
+    return '$tool: unlocks at level $level.';
+  }
+
+  @override
+  String get lockConditions => 'See what it takes';
+
+  @override
+  String lockFundBuy(String level) {
+    return 'Buying sector funds unlocks at level $level.';
+  }
+
+  @override
+  String lockFundBuyHeld(String level) {
+    return 'Buying sector funds unlocks at level $level. You can sell the units you own.';
+  }
 
   @override
   String learnLevel(String level) {
@@ -741,7 +904,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The trade could not be saved. Free up space on your phone and try again.';
 
   @override
-  String get errorLevelLocked => 'This order type unlocks at a higher level.';
+  String get errorLevelLocked =>
+      'This unlocks at a higher level. To level up, complete the lessons and grow your portfolio.';
 
   @override
   String get marketStocks => 'Stocks';
@@ -1101,6 +1265,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'When the price falls to this level or below, the shares are sold at the market price of that moment. The sale price can be lower than this level.';
 
   @override
+  String get stopNoteNews =>
+      'If the price drops suddenly on major news, the sale can be at a lower price.';
+
+  @override
   String get stopNoteClosed =>
       'It also works while the app is closed: the sale is added to your account the next time you open the app.';
 
@@ -1112,6 +1280,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stopReplaceNote =>
       'To change it, cancel this order and set a new one. Until you do, this stock has no stop-loss.';
+
+  @override
+  String stopReplaceLocked(String level) {
+    return 'If you cancel this order, you can set a new one only at level $level.';
+  }
 
   @override
   String get stopCancel => 'Cancel stop-loss';
@@ -1159,7 +1332,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileLevelLabel => 'Level';
 
   @override
-  String get profileLevelValue => '1 · Intern';
+  String profileLevelValue(String level, String name) {
+    return '$level · $name';
+  }
 
   @override
   String get profileLanguageLabel => 'Language';

@@ -1497,10 +1497,10 @@ void main() {
       account.start();
       await market.start();
       await tester.pump();
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
       expect(account.status, AccountStatus.loading);
       await tester.pump(const Duration(seconds: 30));
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
       expect(account.status, AccountStatus.storageError);
     });
 

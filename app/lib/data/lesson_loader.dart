@@ -212,6 +212,22 @@ class LessonLoader {
     return parseLesson(json, info);
   }
 
+  /// The titles of all lessons by id, without those whose file is broken.
+  Future<Map<String, String>> titles(String languageCode) async {
+    final titles = <String, String>{};
+    await Future.wait([
+      for (final info in lessonCatalog)
+        () async {
+          try {
+            titles[info.id] = (await load(info, languageCode)).title;
+          } on LessonFormatException {
+            // The caller sees that it is missing.
+          }
+        }(),
+    ]);
+    return titles;
+  }
+
   /// Null if the bundle has no such file.
   Future<String?> _read(LessonInfo info, String languageCode) async {
     try {

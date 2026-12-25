@@ -76,14 +76,36 @@ ConditionProgress _portfolioHold(
 
 final BigInt _bpScale = BigInt.from(10000);
 
-/// Products instead of rounded percentages: a kurus below the target is below.
-bool _isGood(PortfolioHold condition, DayClose day, int startingCashKurus) {
-  final total = BigInt.from(day.totalKurus);
-  return total * _bpScale >=
-          BigInt.from(startingCashKurus) *
-              BigInt.from(10000 + condition.targetBp) &&
-      BigInt.from(day.topStockKurus) * _bpScale <=
-          total * BigInt.from(condition.maxStockBp);
+bool _isGood(PortfolioHold condition, DayClose day, int startingCashKurus) =>
+    reachesTarget(condition, day.totalKurus, startingCashKurus) &&
+    _isSpread(condition, day.topStockKurus, day.totalKurus);
+
+/// Whether a portfolio of [totalKurus] is at the target of [c] or above it.
+bool reachesTarget(PortfolioHold c, int totalKurus, int startingCashKurus) =>
+    totalKurus >= targetTotalKurus(c, startingCashKurus);
+
+/// The smallest total that reaches the target of [c]: a kurus less is below.
+int targetTotalKurus(PortfolioHold c, int startingCashKurus) =>
+    ((BigInt.from(startingCashKurus) * BigInt.from(10000 + c.targetBp) +
+                _bpScale -
+                BigInt.one) ~/
+            _bpScale)
+        .toInt();
+
+/// Products instead of rounded percentages.
+bool _isSpread(PortfolioHold c, int stockKurus, int totalKurus) =>
+    BigInt.from(stockKurus) * _bpScale <=
+    BigInt.from(totalKurus) * BigInt.from(c.maxStockBp);
+
+/// Share of the largest stock in a positive total, in basis points rounded down.
+/// Above the limit of [c] it is also above it when written with one decimal.
+int stockShareBp(PortfolioHold c, int stockKurus, int totalKurus) {
+  final share =
+      (BigInt.from(stockKurus) * _bpScale ~/ BigInt.from(totalKurus)).toInt();
+  final isOver = !_isSpread(c, stockKurus, totalKurus);
+  return isOver && share ~/ 10 * 10 <= c.maxStockBp
+      ? (c.maxStockBp ~/ 10 + 1) * 10
+      : share;
 }
 
 /// Tools that are locked at first.

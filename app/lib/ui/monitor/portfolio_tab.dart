@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../account_controller.dart';
 import '../../app_scope.dart';
 import '../../domain/account.dart';
+import '../../domain/level_rules.dart';
 import '../../domain/money.dart';
 import '../../domain/portfolio_view.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
 import '../fund/pending_order_card.dart';
+import '../level/lock_note.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
 import '../trade/trade_texts.dart';
@@ -142,6 +144,7 @@ class _PortfolioTabState extends State<PortfolioTab> {
             line: line,
             name: nameOf(line.position.instrumentId),
             stop: account?.activeStop(line.position.instrumentId),
+            stopLocked: isLocked(controller.progress, Feature.stopLoss),
             ticker: widget.ticker,
           ),
           const SizedBox(height: 8),

@@ -13,7 +13,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appTagline => 'Kurgusal borsada oynayarak öğren';
 
   @override
-  String get officeLevelChip => 'Seviye 1 · Stajyer · Ev masası';
+  String officeLevelChip(String level, String name, String office) {
+    return 'Seviye $level · $name · $office';
+  }
 
   @override
   String get officeMonitorLabel => 'Monitör';
@@ -48,6 +50,164 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get levelNameExpert => 'Uzman';
+
+  @override
+  String get officeLevelUnknown => 'Seviye —';
+
+  @override
+  String get officeNameHome => 'Ev masası';
+
+  @override
+  String get officeNameSmall => 'Küçük ofis';
+
+  @override
+  String get officeNameBig => 'Büyük ofis';
+
+  @override
+  String levelNext(String name, String office) {
+    return 'Sonraki seviye: $name · $office';
+  }
+
+  @override
+  String get levelTarget => 'Hedef değer';
+
+  @override
+  String levelTargetValue(String value, String target) {
+    return '$value / $target';
+  }
+
+  @override
+  String get levelTargetMet => 'Tamam: toplam değerin hedefin üstünde.';
+
+  @override
+  String levelTargetLeft(String amount) {
+    return 'Hedefe $amount var.';
+  }
+
+  @override
+  String get levelTargetUnknown =>
+      'Toplam değerin şu an hesaplanamıyor: bir fiyat eksik.';
+
+  @override
+  String get levelDays => 'Art arda gün';
+
+  @override
+  String levelDaysCount(String held, String days) {
+    return '$held/$days gün';
+  }
+
+  @override
+  String levelDaysNote(String time) {
+    return 'Hedefin üstünde kapanan piyasa günleri. Gün, saat $time olunca kapanır.';
+  }
+
+  @override
+  String get levelShare => 'En büyük hissenin payı';
+
+  @override
+  String levelShareMet(String limit) {
+    return 'Tamam: en çok $limit olabilir.';
+  }
+
+  @override
+  String levelShareLimit(String limit) {
+    return 'En çok $limit olabilir.';
+  }
+
+  @override
+  String levelHeld(String days) {
+    return 'Tamam: $days gün sağlandı.';
+  }
+
+  @override
+  String get levelHeldForGood => 'Tamam: portföyün düşse de bu şart kaybolmaz.';
+
+  @override
+  String levelLessons(String level) {
+    return '$level. seviye dersleri';
+  }
+
+  @override
+  String get levelLessonsMet => 'Tamam: bütün dersler bitti.';
+
+  @override
+  String levelLessonsLeft(String titles) {
+    return 'Kalan: $titles';
+  }
+
+  @override
+  String levelResetNote(String limit) {
+    return 'Bir gün hedefin altında ya da tek hissede $limit sınırının üstünde kapanırsa gün sayısı sıfırdan başlar.';
+  }
+
+  @override
+  String get levelToLessons => 'Derslere git';
+
+  @override
+  String get levelHighest => 'Şu an en yüksek seviyedesin.';
+
+  @override
+  String get levelForGood => 'Seviyen kalıcıdır; portföyün düşse de değişmez.';
+
+  @override
+  String get levelTools => 'Açık araçların';
+
+  @override
+  String get levelOk => 'Tamam';
+
+  @override
+  String levelUpReached(String level) {
+    return '$level. seviyeye geçtin';
+  }
+
+  @override
+  String levelUpTitle(String name) {
+    return 'Yeni unvanın: $name';
+  }
+
+  @override
+  String get levelUpTools => 'Açılan araçlar';
+
+  @override
+  String get levelUpContinue => 'Devam';
+
+  @override
+  String get toolStopLoss => 'Zarar kes';
+
+  @override
+  String get toolSectorFund => 'Sektör fonları';
+
+  @override
+  String get toolCandleChart => 'Mum grafiği';
+
+  @override
+  String get toolIndicators => 'Göstergeler';
+
+  @override
+  String get toolValuation => 'Değer tablosu';
+
+  @override
+  String lockUntil(String level) {
+    return '$level. seviyede açılır';
+  }
+
+  @override
+  String lockNote(String tool, String level) {
+    return '$tool $level. seviyede açılır.';
+  }
+
+  @override
+  String get lockConditions => 'Şartları gör';
+
+  @override
+  String lockFundBuy(String level) {
+    return 'Sektör fonu alımı $level. seviyede açılır.';
+  }
+
+  @override
+  String lockFundBuyHeld(String level) {
+    return 'Sektör fonu alımı $level. seviyede açılır. Elindeki payı satabilirsin.';
+  }
 
   @override
   String learnLevel(String level) {
@@ -1097,6 +1257,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Fiyat bu düzeye ya da altına inince hisseler o anki piyasa fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.';
 
   @override
+  String get stopNoteNews =>
+      'Büyük bir haberde fiyat birden düşerse satış daha düşük fiyattan olabilir.';
+
+  @override
   String get stopNoteClosed =>
       'Uygulama kapalıyken de geçerlidir: satış, uygulamayı bir sonraki açışında hesabına işlenir.';
 
@@ -1108,6 +1272,11 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get stopReplaceNote =>
       'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.';
+
+  @override
+  String stopReplaceLocked(String level) {
+    return 'Bu emri iptal edersen yenisini ancak $level. seviyede koyabilirsin.';
+  }
 
   @override
   String get stopCancel => 'Zarar kesi iptal et';
@@ -1155,7 +1324,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileLevelLabel => 'Seviye';
 
   @override
-  String get profileLevelValue => '1 · Stajyer';
+  String profileLevelValue(String level, String name) {
+    return '$level · $name';
+  }
 
   @override
   String get profileLanguageLabel => 'Dil';

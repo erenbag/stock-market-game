@@ -104,8 +104,8 @@ abstract class AppLocalizations {
   /// No description provided for @officeLevelChip.
   ///
   /// In tr, this message translates to:
-  /// **'Seviye 1 · Stajyer · Ev masası'**
-  String get officeLevelChip;
+  /// **'Seviye {level} · {name} · {office}'**
+  String officeLevelChip(String level, String name, String office);
 
   /// No description provided for @officeMonitorLabel.
   ///
@@ -166,6 +166,252 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Uzman'**
   String get levelNameExpert;
+
+  /// No description provided for @officeLevelUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviye —'**
+  String get officeLevelUnknown;
+
+  /// No description provided for @officeNameHome.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ev masası'**
+  String get officeNameHome;
+
+  /// No description provided for @officeNameSmall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Küçük ofis'**
+  String get officeNameSmall;
+
+  /// No description provided for @officeNameBig.
+  ///
+  /// In tr, this message translates to:
+  /// **'Büyük ofis'**
+  String get officeNameBig;
+
+  /// No description provided for @levelNext.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonraki seviye: {name} · {office}'**
+  String levelNext(String name, String office);
+
+  /// No description provided for @levelTarget.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hedef değer'**
+  String get levelTarget;
+
+  /// No description provided for @levelTargetValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'{value} / {target}'**
+  String levelTargetValue(String value, String target);
+
+  /// No description provided for @levelTargetMet.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: toplam değerin hedefin üstünde.'**
+  String get levelTargetMet;
+
+  /// No description provided for @levelTargetLeft.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hedefe {amount} var.'**
+  String levelTargetLeft(String amount);
+
+  /// No description provided for @levelTargetUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Toplam değerin şu an hesaplanamıyor: bir fiyat eksik.'**
+  String get levelTargetUnknown;
+
+  /// No description provided for @levelDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'Art arda gün'**
+  String get levelDays;
+
+  /// No description provided for @levelDaysCount.
+  ///
+  /// In tr, this message translates to:
+  /// **'{held}/{days} gün'**
+  String levelDaysCount(String held, String days);
+
+  /// No description provided for @levelDaysNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hedefin üstünde kapanan piyasa günleri. Gün, saat {time} olunca kapanır.'**
+  String levelDaysNote(String time);
+
+  /// No description provided for @levelShare.
+  ///
+  /// In tr, this message translates to:
+  /// **'En büyük hissenin payı'**
+  String get levelShare;
+
+  /// No description provided for @levelShareMet.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: en çok {limit} olabilir.'**
+  String levelShareMet(String limit);
+
+  /// No description provided for @levelShareLimit.
+  ///
+  /// In tr, this message translates to:
+  /// **'En çok {limit} olabilir.'**
+  String levelShareLimit(String limit);
+
+  /// No description provided for @levelHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: {days} gün sağlandı.'**
+  String levelHeld(String days);
+
+  /// No description provided for @levelHeldForGood.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: portföyün düşse de bu şart kaybolmaz.'**
+  String get levelHeldForGood;
+
+  /// No description provided for @levelLessons.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviye dersleri'**
+  String levelLessons(String level);
+
+  /// No description provided for @levelLessonsMet.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam: bütün dersler bitti.'**
+  String get levelLessonsMet;
+
+  /// No description provided for @levelLessonsLeft.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kalan: {titles}'**
+  String levelLessonsLeft(String titles);
+
+  /// No description provided for @levelResetNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bir gün hedefin altında ya da tek hissede {limit} sınırının üstünde kapanırsa gün sayısı sıfırdan başlar.'**
+  String levelResetNote(String limit);
+
+  /// No description provided for @levelToLessons.
+  ///
+  /// In tr, this message translates to:
+  /// **'Derslere git'**
+  String get levelToLessons;
+
+  /// No description provided for @levelHighest.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şu an en yüksek seviyedesin.'**
+  String get levelHighest;
+
+  /// No description provided for @levelForGood.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seviyen kalıcıdır; portföyün düşse de değişmez.'**
+  String get levelForGood;
+
+  /// No description provided for @levelTools.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açık araçların'**
+  String get levelTools;
+
+  /// No description provided for @levelOk.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam'**
+  String get levelOk;
+
+  /// No description provided for @levelUpReached.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviyeye geçtin'**
+  String levelUpReached(String level);
+
+  /// No description provided for @levelUpTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni unvanın: {name}'**
+  String levelUpTitle(String name);
+
+  /// No description provided for @levelUpTools.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açılan araçlar'**
+  String get levelUpTools;
+
+  /// No description provided for @levelUpContinue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Devam'**
+  String get levelUpContinue;
+
+  /// No description provided for @toolStopLoss.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes'**
+  String get toolStopLoss;
+
+  /// No description provided for @toolSectorFund.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör fonları'**
+  String get toolSectorFund;
+
+  /// No description provided for @toolCandleChart.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum grafiği'**
+  String get toolCandleChart;
+
+  /// No description provided for @toolIndicators.
+  ///
+  /// In tr, this message translates to:
+  /// **'Göstergeler'**
+  String get toolIndicators;
+
+  /// No description provided for @toolValuation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değer tablosu'**
+  String get toolValuation;
+
+  /// No description provided for @lockUntil.
+  ///
+  /// In tr, this message translates to:
+  /// **'{level}. seviyede açılır'**
+  String lockUntil(String level);
+
+  /// No description provided for @lockNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'{tool} {level}. seviyede açılır.'**
+  String lockNote(String tool, String level);
+
+  /// No description provided for @lockConditions.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şartları gör'**
+  String get lockConditions;
+
+  /// No description provided for @lockFundBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör fonu alımı {level}. seviyede açılır.'**
+  String lockFundBuy(String level);
+
+  /// No description provided for @lockFundBuyHeld.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sektör fonu alımı {level}. seviyede açılır. Elindeki payı satabilirsin.'**
+  String lockFundBuyHeld(String level);
 
   /// No description provided for @learnLevel.
   ///
@@ -1747,6 +1993,12 @@ abstract class AppLocalizations {
   /// **'Fiyat bu düzeye ya da altına inince hisseler o anki piyasa fiyatından satılır. Satış fiyatı bu düzeyden düşük olabilir.'**
   String get stopNotePrice;
 
+  /// No description provided for @stopNoteNews.
+  ///
+  /// In tr, this message translates to:
+  /// **'Büyük bir haberde fiyat birden düşerse satış daha düşük fiyattan olabilir.'**
+  String get stopNoteNews;
+
   /// No description provided for @stopNoteClosed.
   ///
   /// In tr, this message translates to:
@@ -1764,6 +2016,12 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Değiştirmek için bu emri iptal et, sonra yenisini koy. Yenisini koyana kadar bu hissede zarar kes olmaz.'**
   String get stopReplaceNote;
+
+  /// No description provided for @stopReplaceLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu emri iptal edersen yenisini ancak {level}. seviyede koyabilirsin.'**
+  String stopReplaceLocked(String level);
 
   /// No description provided for @stopCancel.
   ///
@@ -1846,8 +2104,8 @@ abstract class AppLocalizations {
   /// No description provided for @profileLevelValue.
   ///
   /// In tr, this message translates to:
-  /// **'1 · Stajyer'**
-  String get profileLevelValue;
+  /// **'{level} · {name}'**
+  String profileLevelValue(String level, String name);
 
   /// No description provided for @profileLanguageLabel.
   ///

@@ -7,11 +7,13 @@ import '../../account_controller.dart';
 import '../../app_scope.dart';
 import '../../domain/account.dart';
 import '../../domain/catch_up_result.dart';
+import '../../domain/level_rules.dart';
 import '../../domain/money.dart';
 import '../../domain/trade_math.dart';
 import '../../domain/trade_preview.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
+import '../level/lock_note.dart';
 import '../theme.dart';
 import 'order_sheet.dart';
 import 'sheet_frame.dart';
@@ -75,6 +77,8 @@ Widget _distance(AppLocalizations l10n, String locale, int? triggerKurus,
 List<Widget> _notes(AppLocalizations l10n, String locale, int? qty) => [
       const SizedBox(height: 8),
       Text(l10n.stopNotePrice, style: AppText.caption),
+      const SizedBox(height: 4),
+      Text(l10n.stopNoteNews, style: AppText.caption),
       const SizedBox(height: 4),
       Text(l10n.stopNoteClosed, style: AppText.caption),
       if (qty != null && qty > 0) ...[
@@ -443,7 +447,11 @@ class _ActiveStopSheetState extends State<_ActiveStopSheet> with OrderSheet {
           _distance(l10n, locale, triggerPriceKurus, price),
           ..._notes(l10n, locale, qty),
           const SizedBox(height: 4),
-          Text(l10n.stopReplaceNote, style: AppText.caption),
+          Text(
+              isLocked(controller.progress, Feature.stopLoss)
+                  ? l10n.stopReplaceLocked('${requiredLevel(Feature.stopLoss)}')
+                  : l10n.stopReplaceNote,
+              style: AppText.caption),
         ],
       ],
       button: _stopButton(

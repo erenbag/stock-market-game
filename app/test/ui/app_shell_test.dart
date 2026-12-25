@@ -44,7 +44,7 @@ void main() {
     testWidgets('opens on the office with bottom tabs and level chip',
         (tester) async {
       await pumpApp(tester);
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
       expect(find.text('Ofis'), findsOneWidget);
       expect(find.text('Eğitim'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
@@ -74,7 +74,7 @@ void main() {
 
       await tester.tap(find.text('← Ofis'));
       await tester.pumpAndSettle();
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
       expect(find.text('Haber'), findsNothing);
     });
 
@@ -85,7 +85,7 @@ void main() {
       expect(find.text('Haber'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+      expect(find.text('Seviye —'), findsOneWidget);
     });
 
     testWidgets('monitor tabs show their bodies', (tester) async {

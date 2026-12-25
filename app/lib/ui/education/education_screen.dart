@@ -6,6 +6,7 @@ import '../../data/lesson_loader.dart';
 import '../../domain/lesson.dart';
 import '../../l10n/app_localizations.dart';
 import '../level/level_names.dart';
+import '../level/level_sheet.dart';
 import '../theme.dart';
 import 'lesson_screen.dart';
 
@@ -43,18 +44,8 @@ class _EducationScreenState extends State<EducationScreen> {
   }
 
   Future<void> _loadTitles(String language) async {
-    final loader = LessonLoader(DefaultAssetBundle.of(context));
-    final titles = <String, String>{};
-    await Future.wait([
-      for (final info in lessonCatalog)
-        () async {
-          try {
-            titles[info.id] = (await loader.load(info, language)).title;
-          } on LessonFormatException {
-            // Its row says so.
-          }
-        }(),
-    ]);
+    final titles =
+        await LessonLoader(DefaultAssetBundle.of(context)).titles(language);
     if (mounted && language == _language) setState(() => _titles = titles);
   }
 
@@ -99,6 +90,7 @@ class _EducationScreenState extends State<EducationScreen> {
   }
 }
 
+/// Opens the level sheet once the level is known.
 class _LevelCard extends StatelessWidget {
   const _LevelCard(this.progress);
 
@@ -109,28 +101,45 @@ class _LevelCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final progress = this.progress;
     final next = progress?.nextRule?.level;
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(l10n.learnYourLevel, style: AppText.caption),
-            Text(
-                progress == null
-                    ? '—'
-                    : l10n.learnLevelName('${progress.level}',
-                        levelName(l10n, progress.level)),
-                style: AppText.rowTitle),
-            if (next != null)
-              Text(l10n.learnNextLevel(levelName(l10n, next)),
-                  style: AppText.caption),
-          ],
-        ),
+    final card = Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.learnYourLevel, style: AppText.caption),
+                Text(
+                    progress == null
+                        ? '—'
+                        : l10n.learnLevelName('${progress.level}',
+                            levelName(l10n, progress.level)),
+                    style: AppText.rowTitle),
+                if (next != null)
+                  Text(l10n.learnNextLevel(levelName(l10n, next)),
+                      style: AppText.caption),
+              ],
+            ),
+          ),
+          if (progress != null)
+            const Icon(Icons.chevron_right,
+                size: 20, color: AppColors.textMuted),
+        ],
+      ),
+    );
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: MergeSemantics(
+        child: progress == null
+            ? card
+            : Semantics(
+                button: true,
+                child: InkWell(
+                    onTap: () => showLevelSheet(context), child: card),
+              ),
       ),
     );
   }

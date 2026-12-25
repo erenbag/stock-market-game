@@ -66,6 +66,19 @@ void main() {
     }
   });
 
+  test('formatLimit has only the decimals it needs', () {
+    const cases = <(int, String, String)>[
+      (5000, '%50', '50%'),
+      (5050, '%50,5', '50.5%'),
+      (3333, '%33,33', '33.33%'),
+      (0, '%0', '0%'),
+    ];
+    for (final (bp, tr, en) in cases) {
+      expect(formatLimit(bp, 'tr'), tr);
+      expect(formatLimit(bp, 'en'), en);
+    }
+  });
+
   group('formatMillionsTl has one decimal, half away from zero', () {
     const cases = <(int, String, String)>[
       (1482960000, '14,8', '14.8'),

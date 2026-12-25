@@ -274,6 +274,67 @@ void main() {
         h.dispose();
       });
 
+      for (final level in [1, 3]) {
+        tradingTest('level window at level $level', height: 640,
+            startLevel: level, textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          await check(tester);
+          await tester.tap(find.textContaining('Seviye $level · '));
+          await tester.pumpAndSettle();
+          await check(tester);
+          await tester.drag(
+              find.byType(SingleChildScrollView), const Offset(0, -3000));
+          await tester.pumpAndSettle();
+          await check(tester);
+          expect(
+              find
+                  .text(level == 1 ? 'Derslere git' : 'Tamam')
+                  .hitTestable(),
+              findsOneWidget);
+          h.dispose();
+        });
+      }
+
+      tradingTest('new level', height: 640, startLevel: 3, levelUp: true,
+          textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.ensureVisible(find.text('Devam'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.tap(find.text('Devam'));
+        await tester.pumpAndSettle();
+        expect(find.text('Devam'), findsNothing);
+        h.dispose();
+      });
+
+      tradingTest('locked fund and stop-loss', market: fundMarket, height: 640,
+          startLevel: 1, textScale: scale, (tester, app) async {
+        final h = tester.ensureSemantics();
+        await app.buy(10);
+        await _openMonitor(tester);
+        await tester.tap(find.text('Fon'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        await tester.tap(find.byType(Tab).last);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('stop-C1')), 100,
+            scrollable: find
+                .descendant(
+                    of: find.byType(CustomScrollView),
+                    matching: find.byType(Scrollable))
+                .first);
+        await tester.pumpAndSettle();
+        await check(tester);
+        await app.openFund('TKFN');
+        await tester.ensureVisible(find.text('Şartları gör'));
+        await tester.pumpAndSettle();
+        await check(tester);
+        h.dispose();
+      });
+
       for (final (id, wrong, right) in [
         ('mum-grafikleri', 'Yükseliş mumu', 'Düşüş mumu'),
         ('komisyon', '10 TL', '100 TL'),
@@ -512,6 +573,10 @@ void main() {
     barrierTest('the news sheet', sheet, (tester, app) async {
       await app.openStock();
       await tester.tap(find.text('Haber'));
+      await tester.pumpAndSettle();
+    });
+    barrierTest('the level sheet', sheet, (tester, app) async {
+      await tester.tap(find.textContaining('Seviye 3 · '));
       await tester.pumpAndSettle();
     });
     barrierTest('the question', find.byType(AlertDialog), (tester, app) async {

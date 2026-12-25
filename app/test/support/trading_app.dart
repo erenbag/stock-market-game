@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:stockgame/account_controller.dart';
 import 'package:stockgame/app_scope.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
+import 'package:stockgame/data/ledger/progress_store.dart';
 import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
@@ -246,6 +247,20 @@ class TestAccount extends AccountController {
     return false;
   }
 
+  /// While set, the next level has not been checked yet.
+  bool hideCheck = false;
+
+  @override
+  ProgressState? get progress =>
+      hideCheck ? super.progress?.withNext(null) : super.progress;
+
+  /// That the level window was shown is not stored, as when the disk is full.
+  bool failLevelShown = false;
+
+  @override
+  Future<bool> markLevelShown(int level) async =>
+      !failLevelShown && await super.markLevelShown(level);
+
   int retries = 0;
 
   @override
@@ -290,7 +305,8 @@ class TradingApp {
         openLedger: () async => LeveledLedger(
             NativeDatabase.opened(_raw, closeUnderlyingOnClose: false),
             startLevel: _setup.startLevel,
-            popupsSeen: !_setup.lessonPopups));
+            popupsSeen: !_setup.lessonPopups,
+            levelUpSeen: !_setup.levelUp));
   }
 
   /// The next refresh finds the server, after a start with `offline`.
@@ -444,6 +460,10 @@ class TradingApp {
     await tester.pump();
   }
 
+  /// Changes the ledger behind the app's back; it sees that after its next
+  /// order.
+  void sql(String statement) => _raw.execute(statement);
+
   int get trades => _count('trades');
   int get stops => _count('stop_orders');
   int get fundOrders => _count('fund_orders');
@@ -455,6 +475,7 @@ class TradingApp {
 typedef _Setup = ({
   int startLevel,
   bool lessonPopups,
+  bool levelUp,
   bool offline,
   AssetBundle? bundle,
 });
@@ -474,7 +495,8 @@ Future<File> _createLedger(WidgetTester tester) async {
 /// The ledger is closed inside the test body: its futures belong to the fake
 /// clock of the test and would never complete in a teardown.
 ///
-/// Lesson pop-ups are off unless the test is about [lessonPopups]. [offline]
+/// Lesson pop-ups are off unless the test is about [lessonPopups], and so is the
+/// window for [startLevel] unless it is about that [levelUp]. [offline]
 /// starts without market data and server time until [TradingApp.connect].
 void tradingTest(
   String name,
@@ -487,6 +509,7 @@ void tradingTest(
   bool onFile = false,
   int startLevel = 3,
   bool lessonPopups = false,
+  bool levelUp = false,
   bool offline = false,
   AssetBundle? bundle,
 }) {
@@ -501,6 +524,7 @@ void tradingTest(
     final app = TradingApp._(tester, market(), locale, toLocal, file, (
       startLevel: startLevel,
       lessonPopups: lessonPopups,
+      levelUp: levelUp,
       offline: offline,
       bundle: bundle,
     ));

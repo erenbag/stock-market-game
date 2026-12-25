@@ -21,6 +21,7 @@ import 'ui/app_shell.dart';
 import 'ui/education/lesson_popup.dart';
 import 'ui/education/lesson_screen.dart';
 import 'ui/fund/fund_screen.dart';
+import 'ui/level/level_up_dialog.dart';
 import 'ui/stock/stock_screen.dart';
 import 'ui/theme.dart';
 
@@ -95,6 +96,7 @@ class StockGameApp extends StatefulWidget {
 
 class _StockGameAppState extends State<StockGameApp> {
   final _lessonOffers = LessonOffers();
+  final _levelUpWindow = LevelUpWindow();
 
   @override
   Widget build(BuildContext context) {
@@ -111,8 +113,8 @@ class _StockGameAppState extends State<StockGameApp> {
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
-        home: const AppShell(),
-        navigatorObservers: [_lessonOffers],
+        home: AppShell(),
+        navigatorObservers: [_lessonOffers, _levelUpWindow],
         onGenerateRoute: (settings) {
           final id = settings.arguments;
           if (id is! String) return null;

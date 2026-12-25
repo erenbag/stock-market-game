@@ -140,12 +140,13 @@ class SegmentRow extends StatelessWidget {
       );
 }
 
-/// AL and SAT, with a [note] below. Without [onSell] SAT is off.
+/// AL and SAT, with a [note] below. Without [onBuy] AL is off, without [onSell]
+/// SAT.
 class TradeButtons extends StatelessWidget {
   const TradeButtons(
       {super.key, required this.onBuy, required this.onSell, this.note});
 
-  final VoidCallback onBuy;
+  final VoidCallback? onBuy;
   final VoidCallback? onSell;
   final String? note;
 

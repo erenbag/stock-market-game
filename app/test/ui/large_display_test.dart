@@ -36,9 +36,13 @@ void main() {
     void test(String name,
             Future<void> Function(WidgetTester, TradingApp) body,
             {bool lessonPopups = false,
+            bool levelUp = false,
+            int startLevel = 3,
             MarketSnapshot Function() market = fundMarket}) =>
         tradingTest(name, market: market, textScale: 2,
             lessonPopups: lessonPopups,
+            levelUp: levelUp,
+            startLevel: startLevel,
             (tester, app) async {
           tester.view.physicalSize = const Size(320, 711);
           await tester.pumpAndSettle();
@@ -99,6 +103,40 @@ void main() {
       }
       await tester.tap(find.text('Şimdi değil'));
       await tester.pumpAndSettle();
+    });
+
+    test('the level window', startLevel: 1, (tester, app) async {
+      await app.buy(1000);
+      await tester.tap(find.textContaining('Seviye 1 · '));
+      await tester.pumpAndSettle();
+      expect(find.byType(CloseButton).hitTestable(), findsOneWidget);
+      expect(find.text('Derslere git').hitTestable(), findsOneWidget);
+      await tester.drag(
+          find.byType(SingleChildScrollView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('sıfırdan başlar').hitTestable(),
+          findsOneWidget);
+    });
+
+    test('a new level', levelUp: true, (tester, app) async {
+      await tester.ensureVisible(find.text('Devam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Devam'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    test('locked tools', startLevel: 1, (tester, app) async {
+      await app.buy(10);
+      await tester.tap(find.bySemanticsLabel('Monitör'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fon'));
+      await tester.pumpAndSettle();
+      expect(find.text('2. seviyede açılır'), findsWidgets);
+      await app.openFund('TKFN');
+      await tester.ensureVisible(find.text('Şartları gör'));
+      await tester.pumpAndSettle();
+      expect(find.text('Şartları gör').hitTestable(), findsOneWidget);
     });
 
     test('a lesson and its list', (tester, app) async {

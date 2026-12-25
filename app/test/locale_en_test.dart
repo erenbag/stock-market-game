@@ -18,7 +18,7 @@ void main() {
             locale: const Locale('en')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Level 1 · Intern · Home desk'), findsOneWidget);
+    expect(find.text('Level —'), findsOneWidget);
 
     final context = tester.element(find.byType(Scaffold).first);
     expect(Localizations.localeOf(context), const Locale('en'));

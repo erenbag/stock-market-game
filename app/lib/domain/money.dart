@@ -69,6 +69,11 @@ String formatShare(int bp, String locale) => _percent(
     '${bp % 100 ~/ 10}',
     locale);
 
+/// Formats a percentage of the rules without trailing zeros: `5000` -> `%50`
+/// (tr) / `50%` (en), `5050` -> `%50,5`.
+String formatLimit(int bp, String locale) => _percent(
+    _hundredths(bp, locale).replaceFirst(RegExp(r'[.,]?0+$'), ''), locale);
+
 /// Formats kurus as millions of TL with one decimal, half away from zero:
 /// `1482960000` -> `14,8` (tr) / `14.8` (en). What rounds to 0 has no sign.
 String formatMillionsTl(int kurus, String locale) {

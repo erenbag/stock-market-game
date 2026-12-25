@@ -35,6 +35,9 @@ void main() {
     expect(tradeErrorText(tr, TradeError.levelLocked),
         'Bu işlem daha yüksek bir seviyede açılır. Seviye atlamak için dersleri '
         'tamamla ve portföyünü büyüt.');
+    expect(tradeErrorText(en, TradeError.levelLocked),
+        'This unlocks at a higher level. To level up, complete the lessons and '
+        'grow your portfolio.');
   });
 
   test('the texts name the commission of the config', () {

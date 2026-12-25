@@ -24,6 +24,21 @@ const _good = 10200000;
 const _bad = 10199999;
 
 void main() {
+  test('the target is the smallest total that counts', () {
+    expect(targetTotalKurus(_hold, 10000000), 10200000);
+    expect(targetTotalKurus(_hold, 101), 104); // 103.02
+    expect(reachesTarget(_hold, 104, 101), isTrue);
+    expect(reachesTarget(_hold, 103, 101), isFalse);
+  });
+
+  test('the share of a stock is rounded so that it agrees with the limit', () {
+    expect(stockShareBp(_hold, 2338, 10000), 2338);
+    expect(stockShareBp(_hold, 5000, 10000), 5000);
+    expect(stockShareBp(_hold, 500001, 1000000), 5010); // above, not "50.0"
+    expect(stockShareBp(_hold, 5470, 10000), 5470);
+    expect(stockShareBp(_hold, 0, 10000), 0);
+  });
+
   group('portfolio hold', () {
     test('counts closes at the target or above', () {
       final three = _check(_days([10199999, 10200000, 10250000]));

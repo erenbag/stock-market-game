@@ -5,11 +5,13 @@ import '../../app_scope.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
 import '../../domain/chart_series.dart';
+import '../../domain/level_rules.dart';
 import '../../domain/market_playback.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
+import '../level/lock_note.dart';
 import '../stock/price_chart.dart';
 import '../theme.dart';
 import '../trade/fund_order_sheet.dart';
@@ -88,6 +90,8 @@ class _FundScreenState extends State<FundScreen> {
     final bp = playback.navChangeBp(fund.id, now);
     final end = playback.dataEndMs;
     final account = controller.account;
+    final level = controller.progress?.level;
+    final locked = level != null && fundLocked(fund.kind, level);
     final pending = [
       for (final order in account?.pendingFundOrders ?? const <FundOrder>[])
         if (order.fundId == fund.id) order,
@@ -160,7 +164,13 @@ class _FundScreenState extends State<FundScreen> {
                       const SizedBox(height: 8),
                     ],
                     const SizedBox(height: 8),
-                    _tradeButtons(l10n, account, fund),
+                    _tradeButtons(l10n, account, fund, locked: locked),
+                    if (locked) ...[
+                      const SizedBox(height: 12),
+                      LockNote(Feature.sectorFund,
+                          text: _lockText(l10n,
+                              held: _canSell(account, fund))),
+                    ],
                     const SizedBox(height: 12),
                     Text(
                         l10n.fundDailyNote(
@@ -176,18 +186,27 @@ class _FundScreenState extends State<FundScreen> {
     );
   }
 
-  /// Both open the sheet even while trading is closed: it says why.
-  Widget _tradeButtons(
-      AppLocalizations l10n, AccountState? account, Fund fund) {
-    final canSell = account == null || account.availableUnits(fund.id) > 0;
+  static bool _canSell(AccountState? account, Fund fund) =>
+      account == null || account.availableUnits(fund.id) > 0;
+
+  static String _lockText(AppLocalizations l10n, {required bool held}) {
+    final level = '${requiredLevel(Feature.sectorFund)}';
+    return held ? l10n.lockFundBuyHeld(level) : l10n.lockFundBuy(level);
+  }
+
+  /// Both open the sheet even while trading is closed: it says why. A [locked]
+  /// fund can only be sold.
+  Widget _tradeButtons(AppLocalizations l10n, AccountState? account, Fund fund,
+      {required bool locked}) {
+    final canSell = _canSell(account, fund);
     void open(TradeSide side) => showFundOrderSheet(context,
         fund: fund, side: side, ticker: _ticker!);
     return TradeButtons(
-      onBuy: () => open(TradeSide.buy),
+      onBuy: locked ? null : () => open(TradeSide.buy),
       onSell: canSell ? () => open(TradeSide.sell) : null,
       note: canSell
           ? null
-          : account.position(fund.id) == null
+          : account?.position(fund.id) == null
               ? l10n.fundSellNone
               : l10n.fundSellAllPending,
     );

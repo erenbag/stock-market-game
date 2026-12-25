@@ -15,7 +15,7 @@ void main() {
         controller: controller, account: idleAccount(controller)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Seviye 1 · Stajyer · Ev masası'), findsOneWidget);
+    expect(find.text('Seviye —'), findsOneWidget);
 
     final context = tester.element(find.byType(Scaffold).first);
     expect(Localizations.localeOf(context), const Locale('tr'));

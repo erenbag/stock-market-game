@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app_scope.dart';
 import '../../app_version.dart';
 import '../../l10n/app_localizations.dart';
+import '../level/level_names.dart';
 import '../theme.dart';
 
 /// Frame 6b: level, language, data note and the app version.
@@ -21,6 +23,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final level = AppScope.accountOf(context).progress?.level;
     return SafeArea(
       child: Column(
         children: [
@@ -34,7 +37,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontWeight: FontWeight.w700,
                         color: AppColors.text)),
                 const SizedBox(height: 16),
-                _InfoCard(l10n.profileLevelLabel, l10n.profileLevelValue),
+                _InfoCard(
+                    l10n.profileLevelLabel,
+                    level == null
+                        ? '—'
+                        : l10n.profileLevelValue(
+                            '$level', levelName(l10n, level))),
                 const SizedBox(height: 8),
                 _InfoCard(l10n.profileLanguageLabel, l10n.profileLanguageValue),
                 const SizedBox(height: 8),

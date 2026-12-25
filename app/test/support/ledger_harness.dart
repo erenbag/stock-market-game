@@ -43,18 +43,24 @@ Future<void> raiseLevel(LedgerDatabase db, int level) =>
     });
 
 /// A ledger whose player starts at [startLevel], for tests of tools that are
-/// locked at first. With [popupsSeen] no lesson pop-up is offered any more.
+/// locked at first. With [popupsSeen] no lesson pop-up is offered any more, and
+/// without [levelUpSeen] the window for [startLevel] is still to come.
 class LeveledLedger extends LedgerDatabase {
-  LeveledLedger(super.executor, {this.startLevel = 3, this.popupsSeen = false});
+  LeveledLedger(super.executor,
+      {this.startLevel = 3, this.popupsSeen = false, this.levelUpSeen = true});
 
   final int startLevel;
   final bool popupsSeen;
+  final bool levelUpSeen;
 
   @override
   Future<void> ensureInitialized({required int marketMs}) =>
       transaction(() async {
         await super.ensureInitialized(marketMs: marketMs);
         await raiseLevel(this, startLevel);
+        if (levelUpSeen && startLevel > 1) {
+          await run("INSERT INTO settings VALUES ('level_shown', '$startLevel')");
+        }
         if (!popupsSeen) return;
         for (final lesson in lessonCatalog) {
           await run("INSERT INTO lesson_popups SELECT '${lesson.id}', "

@@ -7,13 +7,23 @@ import '../domain/lesson.dart';
 import '../l10n/app_localizations.dart';
 import 'education/education_screen.dart';
 import 'education/lesson_popup.dart';
+import 'level/level_up_dialog.dart';
 import 'monitor/monitor_screen.dart';
 import 'office/office_screen.dart';
 import 'profile/profile_screen.dart';
 import 'theme.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  AppShell() : super(key: _key);
+
+  /// There is one shell, below everything else on the navigator.
+  static final _key = GlobalKey<_AppShellState>();
+
+  /// Closes what is open above the shell and shows the lessons.
+  static void openLessons(NavigatorState navigator) {
+    navigator.popUntil((route) => route.isFirst);
+    _key.currentState?._select(_AppShellState._learnTab);
+  }
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -31,13 +41,20 @@ class _AppShellState extends State<AppShell> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!AppScope.accountOf(context).hasDividend) return;
+    final account = AppScope.accountOf(context);
+    LevelUpWindow.accountChanged(context, account);
+    if (!account.hasDividend) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(maybeShowLesson(context, LessonTrigger.dividendPaid));
       }
     });
   }
+
+  void _select(int index) => setState(() {
+        _index = index;
+        _learnOpened |= index == _learnTab;
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +74,7 @@ class _AppShellState extends State<AppShell> {
         backgroundColor: AppColors.surface,
         indicatorColor: AppColors.surface2,
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() {
-          _index = i;
-          _learnOpened |= i == _learnTab;
-        }),
+        onDestinationSelected: _select,
         destinations: [
           NavigationDestination(
               icon: const Icon(Icons.home_outlined), label: l10n.tabOffice),
