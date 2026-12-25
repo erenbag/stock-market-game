@@ -1346,5 +1346,153 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get chartLine => 'Çizgi';
+
+  @override
+  String get chartCandles => 'Mum';
+
+  @override
+  String chartLocked(String candleLevel, String indicatorLevel) {
+    return 'Mum grafiği $candleLevel. seviyede, göstergeler $indicatorLevel. seviyede açılır.';
+  }
+
+  @override
+  String candleLegend(String span) {
+    return 'Yeşil mum yükseliş, kırmızı mum düşüş. Bir mum: $span.';
+  }
+
+  @override
+  String spanMinutes(int count) {
+    return '$count dakika';
+  }
+
+  @override
+  String spanHours(int count) {
+    return '$count saat';
+  }
+
+  @override
+  String spanDays(int count) {
+    return '$count gün';
+  }
+
+  @override
+  String spanCandles(int count) {
+    return '$count mum';
+  }
+
+  @override
+  String get indicatorsNotDaily =>
+      'Göstergeler 1G\'de kullanılamaz. 1H, 1A ya da Tümü\'nü seç.';
+
+  @override
+  String indicatorAverage(String span) {
+    return 'Ortalama ($span)';
+  }
+
+  @override
+  String indicatorRsi(String span) {
+    return 'RSI ($span)';
+  }
+
+  @override
+  String indicatorRsiSemantics(String value) {
+    return 'RSI 100 üzerinden $value';
+  }
+
+  @override
+  String get notCalculable => 'hesaplanamıyor';
+
+  @override
+  String candleChartSemantics(String period) {
+    return 'Mum grafiği, $period';
+  }
+
+  @override
+  String candleChartSummary(
+    String up,
+    String down,
+    String flat,
+    String open,
+    String close,
+    String high,
+    String low,
+  ) {
+    return '$up mum yükseliş, $down mum düşüş, $flat mum değişmedi. İlk fiyat $open, son fiyat $close, en yüksek $high, en düşük $low.';
+  }
+
+  @override
+  String chartAverageCandles(String chart, String count) {
+    return '$chart, $count mumluk ortalama ile';
+  }
+
+  @override
+  String chartAverageHours(String chart, String count) {
+    return '$chart, $count saatlik ortalama ile';
+  }
+
+  @override
+  String chartAverageDays(String chart, String count) {
+    return '$chart, $count günlük ortalama ile';
+  }
+
+  @override
+  String get marketValuation => 'Değer';
+
+  @override
+  String valuationLocked(String level) {
+    return 'Değer tablosu $level. seviyede açılır';
+  }
+
+  @override
+  String get valuationLockedBody =>
+      'Hisselerin fiyatını, şirketin kârıyla (F/K) ve defter değeriyle (PD/DD) yan yana gösterir.';
+
+  @override
+  String get valuationNote =>
+      '— : hesaplanamıyor. Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.';
+
+  @override
+  String get valuationNoteSemantics =>
+      'Çizgi olan yerde oran hesaplanamıyor: Fiyat ya da bilanço eksik, son 4 bilançonun toplamı kâr değil ya da defter değeri yok.';
+
+  @override
+  String get valuationName => 'Ad';
+
+  @override
+  String get valuationPrice => 'Fiyat';
+
+  @override
+  String get valuationPe => 'F/K';
+
+  @override
+  String get valuationPb => 'PD/DD';
+
+  @override
+  String valuationAscending(String column) {
+    return '$column, artan sırada';
+  }
+
+  @override
+  String valuationDescending(String column) {
+    return '$column, azalan sırada';
+  }
+
+  @override
+  String valuationRowSemantics(
+    String name,
+    String price,
+    String pe,
+    String pb,
+  ) {
+    return '$name, fiyat $price, F/K $pe, PD/DD $pb';
+  }
+
+  @override
+  String valuationRowNoPriceSemantics(String name, String pe, String pb) {
+    return '$name, fiyat yok, F/K $pe, PD/DD $pb';
+  }
+
+  @override
   String get stockLoading => 'Hisse yükleniyor…';
 }

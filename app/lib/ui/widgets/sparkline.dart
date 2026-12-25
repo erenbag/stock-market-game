@@ -2,12 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 /// At most [maxPoints] values, evenly spread, keeping the first and the last
 /// value exact.
-List<int> downsampleCloses(List<int> closes, {int maxPoints = 60}) {
+List<int> downsampleCloses(List<int> closes, {int maxPoints = 60}) =>
+    downsample(closes, maxPoints: maxPoints);
+
+/// The same for values of any kind: lists of the same length keep the same
+/// positions.
+List<T> downsample<T>(List<T> values, {required int maxPoints}) {
   assert(maxPoints >= 2, 'maxPoints must be at least 2');
-  if (closes.length <= maxPoints) return List.of(closes);
-  final last = closes.length - 1;
+  if (values.length <= maxPoints) return List.of(values);
+  final last = values.length - 1;
   return [
-    for (var i = 0; i < maxPoints; i++) closes[(i * last) ~/ (maxPoints - 1)],
+    for (var i = 0; i < maxPoints; i++) values[(i * last) ~/ (maxPoints - 1)],
   ];
 }
 

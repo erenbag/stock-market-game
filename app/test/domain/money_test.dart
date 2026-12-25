@@ -214,4 +214,19 @@ void main() {
           throwsA(isA<TradeOverflow>()));
     });
   });
+
+  test('formatRatio writes two decimals', () {
+    expect(formatRatio(1282, 'tr'), '12,82');
+    expect(formatRatio(94, 'tr'), '0,94');
+    expect(formatRatio(1282, 'en'), '12.82');
+    expect(formatRatio(123456, 'tr'), '1.234,56');
+  });
+
+  test('formatRsi writes one decimal', () {
+    expect(formatRsi(200 / 3, 'tr'), '66,7');
+    expect(formatRsi(200 / 3, 'en'), '66.7');
+    expect(formatRsi(100, 'tr'), '100,0');
+    expect(formatRsi(0, 'tr'), '0,0');
+    expect(formatRsi(29.96, 'tr'), '30,0');
+  });
 }

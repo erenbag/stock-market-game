@@ -174,4 +174,46 @@ void main() {
     expect(_value(_four(book: 1), price: 90000000000000000).pbX100,
         9000000000000000000);
   });
+
+  group('the value table', () {
+    ValueRow row(String name, {int? price, int? pe, int? pb}) => (
+          company: Company(
+              id: name, name: name, sectorId: 'tech', sharesOutstanding: 1),
+          priceKurus: price,
+          ratios: Valuation(peX100: pe, pbX100: pb),
+        );
+    final rows = [
+      row('Derinsu', price: 9730, pe: 847, pb: 112),
+      row('Çaybahçe', price: 3020, pe: null, pb: 132),
+      row('Zeytin', price: null, pe: 1282, pb: null),
+      row('Akımhane', price: 1145, pe: 847, pb: 94),
+    ];
+    List<String> names(ValueColumn column, {bool descending = false}) => [
+          for (final r in sortValueRows(rows, column, descending: descending))
+            r.company.name,
+        ];
+
+    test('by name', () {
+      expect(names(ValueColumn.name),
+          ['Akımhane', 'Çaybahçe', 'Derinsu', 'Zeytin']);
+      expect(names(ValueColumn.name, descending: true),
+          ['Zeytin', 'Derinsu', 'Çaybahçe', 'Akımhane']);
+    });
+
+    test('a missing value is last in both directions, equals go by name', () {
+      expect(names(ValueColumn.pe),
+          ['Akımhane', 'Derinsu', 'Zeytin', 'Çaybahçe']);
+      expect(names(ValueColumn.pe, descending: true),
+          ['Zeytin', 'Akımhane', 'Derinsu', 'Çaybahçe']);
+      expect(names(ValueColumn.price),
+          ['Akımhane', 'Çaybahçe', 'Derinsu', 'Zeytin']);
+      expect(names(ValueColumn.pb, descending: true),
+          ['Çaybahçe', 'Derinsu', 'Akımhane', 'Zeytin']);
+    });
+
+    test('the given list is not changed', () {
+      sortValueRows(rows, ValueColumn.price);
+      expect(rows.first.company.name, 'Derinsu');
+    });
+  });
 }
