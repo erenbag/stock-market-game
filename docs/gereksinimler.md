@@ -217,7 +217,7 @@ Faz 2 testleri `engine/tests/` altındadır. Faz 3-7 satırlarının test sütun
 | NFR-04 | 3-4 | Canlıda ölçüldü (`fetch`, 2026-12-17): 12 dosya, 834.648 bayt; uygulamada A36 temiz kurulum 1.035.986 bayt (2026-12-18) |
 | NFR-05 | 3 (#22, #25) | — |
 | NFR-06 | 2 | `test_golden.py::test_golden_genesis_and_first_window`, `test_rng.py::test_golden_values`, `test_simulator.py::test_split_advance_equals_single`, `::test_mixed_step_deterministic_and_split_invariant`, `test_cli.py::test_split_advance_equals_single_advance`, `test_publish.py::test_publish_bytes_deterministic`, `test_state.py::test_resume_equals_uninterrupted`; çapraz işletim sistemi: #11 |
-| NFR-07 | 5; 7 (#43, #46) | `test_state.py::test_state_stores_fingerprint_not_seed` (motor), `ledger/schema_test.dart::install ids are random version 4 UUIDs`; hesap: — |
+| NFR-07 | 5; 7 (#43, #46) | `test_state.py::test_state_stores_fingerprint_not_seed` (motor), `ledger/schema_test.dart::install ids are random version 4 UUIDs`; gizlilik metni: `privacy_test.dart::the screen and the web page say the same`, `test_web_pages.py`; hesap: — |
 | NFR-08 | 7 (#46) | — |
 | NFR-09 | 4 (#52) | `accessibility_test.dart` (grup `accessibility 200%` ve `accessibility 100%`: ofis, monitör sekmeleri, hisse, boş durum, bant), `market_list_test.dart::semantics read the phrase, not the arrow`; TalkBack elle: `erisilebilirlik-kontrol.md` |
 | NFR-10 | 2; 4; 6 | `test_news.py::test_templates_valid`, `test_publish.py::test_news_has_template_ids_only`; ARB: #15, #16, `test_news_arb.py::test_template_has_its_text_in_both_languages`; dil başına ders: `lesson_loader_test.dart::loads the requested language` |

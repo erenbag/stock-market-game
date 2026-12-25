@@ -36,6 +36,13 @@ LEVELS_JSON = """{"levels": [
 """
 
 
+WEB = """<p>Oyun: <span data-config="game_name">Old Name</span></p>
+<p><span data-config="privacy_contact">old@example.com</span></p>
+<p><span data-config="privacy_date">old</span></p>
+<p>Oyun kaydın</p>
+"""
+
+
 def write_levels(root, text):
     (root / "config" / "levels.json").write_text(text, encoding="utf-8")
 
@@ -49,6 +56,9 @@ def make_root(tmp_path, game_name=None):
     plist = tmp_path / "app" / "ios" / "Runner" / "Info.plist"
     plist.parent.mkdir(parents=True)
     plist.write_text(PLIST, encoding="utf-8", newline="\n")
+    page = tmp_path / "web" / "gizlilik.html"
+    page.parent.mkdir()
+    page.write_text(WEB, encoding="utf-8", newline="\n")
     return tmp_path
 
 
@@ -66,6 +76,7 @@ def read(root, rel):
 STRINGS = "app/android/app/src/main/res/values/strings.xml"
 DART = "app/lib/config/game_config.g.dart"
 PLIST_REL = "app/ios/Runner/Info.plist"
+PAGE_REL = "web/gizlilik.html"
 
 
 def test_writes_android_label(tmp_path):
@@ -167,6 +178,64 @@ def _edit(root, fn):
     cfg = json.loads(path.read_text(encoding="utf-8"))
     fn(cfg)
     path.write_text(json.dumps(cfg), encoding="utf-8")
+
+
+def test_privacy_lines_are_marked_until_they_are_chosen(tmp_path):
+    root = make_root(tmp_path)
+    _edit(root, lambda c: c.update(privacy_contact="", privacy_date=""))
+    assert sync_config.main([], root) == 0
+    assert read(root, PAGE_REL) == """<p>Oyun: <span data-config="game_name">borsa-oyunu</span></p>
+<p><span data-config="privacy_contact">[[Yayından önce doldurulacak]]</span></p>
+<p><span data-config="privacy_date">[[Yayından önce doldurulacak]]</span></p>
+<p>Oyun kaydın</p>
+"""
+    dart = read(root, DART)
+    assert "static const String privacyContact = '';" in dart
+    assert "static const String privacyDate = '';" in dart
+
+
+def test_privacy_lines_reach_the_page_and_the_app(tmp_path):
+    root = make_root(tmp_path, "A & B")
+    _edit(root, lambda c: c.update(
+        privacy_contact="oyun@example.com", privacy_date="2027-01-04"))
+    assert sync_config.main([], root) == 0
+    assert read(root, PAGE_REL) == """<p>Oyun: <span data-config="game_name">A &amp; B</span></p>
+<p><span data-config="privacy_contact">oyun@example.com</span></p>
+<p><span data-config="privacy_date">4 Ocak 2027</span></p>
+<p>Oyun kaydın</p>
+"""
+    dart = read(root, DART)
+    assert "static const String privacyContact = 'oyun@example.com';" in dart
+    assert "static const String privacyDate = '2027-01-04';" in dart
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("privacy_contact", "oyun"),
+        ("privacy_contact", "oyun@example"),
+        ("privacy_contact", "a b@example.com"),
+        ("privacy_contact", "<b>@example.com"),
+        ("privacy_contact", None),
+        ("privacy_date", "4 Ocak 2027"),
+        ("privacy_date", "2027-02-30"),
+        ("privacy_date", "20270104"),
+        ("privacy_date", None),
+    ],
+)
+def test_rejects_a_privacy_line_that_is_not_valid(tmp_path, capsys, key, value):
+    root = make_root(tmp_path)
+    _edit(root, lambda c: c.update({key: value}))
+    assert sync_config.main([], root) == 2
+    assert f"config key {key}" in capsys.readouterr().err
+    assert not (root / DART).exists()
+
+
+def test_a_page_without_the_place_for_a_value_is_an_error(tmp_path, capsys):
+    root = make_root(tmp_path)
+    (root / PAGE_REL).write_text(WEB.replace("privacy_date", "other"), encoding="utf-8")
+    assert sync_config.main([], root) == 2
+    assert "privacy_date" in capsys.readouterr().err
 
 
 def test_rejects_unknown_key(tmp_path, capsys):

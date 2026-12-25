@@ -29,6 +29,9 @@ Play kuralları 2026-12-25'te bakıldı ([Kaynaklar](#kaynaklar)). Bu tarihten �
 - [ ] [Play Console](https://play.google.com/console/signup)'da **kişisel** hesap aç. 25 doları öde (bir kez; ön ödemeli kart geçmez), kimliğini ve Android telefonunu doğrula.
 - [ ] Bil: yasal adın, ülken ve bu e-posta adresi mağazada herkese görünür.
 - [ ] Hesapta iki adımlı doğrulamayı aç.
+- [ ] Gizlilik metnini oku (`web/gizlilik.html`), onayla ve bir uzmana sor. Bu metin hukuki görüş değildir. Sonra ajana e-posta adresini ve metnin geçerlilik tarihini söyle; adres web sayfasında ve uygulamada herkese görünür.
+
+**Ajan:** ikisini `config/game.json` > `privacy_contact` ve `privacy_date` (`2027-01-04` biçimi) alanlarına yazar, `scripts/sync_config.py` çalıştırır, PR açar. Alanlar boşken web sayfası yayımlanmaz, uygulamada o satırlarda "Yayından önce doldurulacak" yazar. PR birleştikten sonraki ilk `Publish` çalışması sayfayı yayımlar; ajan adresin açıldığını denetler.
 - [ ] **Create app** ile uygulamayı oluştur: dil Türkçe, **Game**, **Free**, paket adı `io.github.erenbag.stockgame`. Paket adı sonradan değişmez. Ücretsiz çıkan uygulama sonradan ücretli yapılamaz.
 
 ## 3. Yükleme anahtarı
@@ -96,14 +99,16 @@ Her sürümde aynıdır.
    Pop-Location
    ```
 
-4. **Sen:** paketi denetle.
+4. **Sen:** gizlilik metnini ve paketi denetle.
 
    ```powershell
+   py -3.12 scripts\privacy_page.py --release
+   $LASTEXITCODE
    py -3.12 scripts\check_release.py app\build\app\outputs\bundle\release\app-release.aab
    $LASTEXITCODE
    ```
 
-   `0` ise yükle. `1` ya da `2` ise **yükleme**; yazılan nedeni ajana ver. Ayrıntı: [guvenlik.md](guvenlik.md#yükleme-anahtarı).
+   İkisi de `0` ise yükle. Biri `1` ya da `2` ise **yükleme**; yazılan nedeni ajana ver. Ayrıntı: [guvenlik.md](guvenlik.md#yükleme-anahtarı).
 5. **Sen:** Play Console'da ilgili testi ya da **Production**'ı aç, **Create new release** de ve `.aab` dosyasını yükle. İlk yüklemede Google'ın ürettiği imza anahtarını (varsayılan) kabul et.
 6. **Sen:** ilk yüklemeden sonra **Play app signing** > **Upload key certificate** altındaki SHA-256'yı 4. adımda yazılanla karşılaştır. Aynı olmalıdır.
 7. **Ajan** sürüm notunu `CHANGELOG.md`'den yazar (Türkçe, en çok 500 karakter). **Sen** yapıştırır ve gönderirsin.

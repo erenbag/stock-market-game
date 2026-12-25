@@ -13,11 +13,13 @@ Komutlar depo kökünden, Git Bash'te çalışır; Python için `engine/.venv/Sc
 
 | Parça | Ne yapar |
 | --- | --- |
-| `publish.yml` | Her 6 saatte (`17 */6 * * *`) ve elle çalışır. Sıra (değişmez): `fetch` (canlı siteyi indir + doğrula) -> `advance` -> `verify` -> Pages'e dağıt -> durumu `engine-state` dalına commit'le (`state/engine.state.enc`). |
+| `publish.yml` | Her 6 saatte (`17 */6 * * *`) ve elle çalışır. Sıra (değişmez): `fetch` (canlı siteyi indir + doğrula) -> `advance` -> `verify` -> gizlilik sayfasını ekle -> Pages'e dağıt -> durumu `engine-state` dalına commit'le (`state/engine.state.enc`). |
 | `genesis.yml` | Yalnız elle; ilk piyasayı (ya da `force` ile yenisini) üretir. |
 | `health.yml` | 2 saatte bir (`47 */2 * * *`): manifest imzalı ve en çok 8 saat eski mi (`check`). |
 | `restore-drill.yml` | Ayda bir ve elle: yedeğin geri yüklenebildiğini kanıtlar (bkz. 7). |
 | `incident` issue'su | Tek açık issue; hat bozulunca açılır ya da yorum alır (bkz. 2). |
+
+Gizlilik sayfası (`web/gizlilik.html`) imzalı dosyalardan değildir ve yayını durduramaz. Adım kırmızı çarpı alsa da çalışma sürer; o yayında sayfa bulunmaz, nedeni çalışmanın uyarısında yazar. Yer tutucusu kalan sayfa bilerek atlanır. Düzeltme: `scripts/privacy_page.py --release` nedeni söyler; PR'dan sonra `publish.yml`'i yeniden çalıştır. `verify`, sayfanın bulunduğu bir klasörü "unlisted files present" diye reddeder; canlı siteyi `fetch` ile indir.
 
 Sıra değişmezi: **yayın durumun önünde kalabilir (güvenli), arkasında kalamaz**. Yayın durumun gerisindeyse motor çıkış kodu 3 ile durur.
 

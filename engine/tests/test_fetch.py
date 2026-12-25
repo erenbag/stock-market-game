@@ -115,6 +115,19 @@ def test_fetch_cli_ok(site, tmp_path):
     assert (tmp_path / "got" / "manifest.json").is_file()
 
 
+def test_a_page_next_to_the_signed_files_changes_nothing(site, tmp_path):
+    # the publish workflow adds gizlilik.html after `verify`
+    signed = _files(site)
+    (site / "gizlilik.html").write_text("<p>page</p>", encoding="utf-8")
+    out = tmp_path / "got"
+    with _Site(site) as s:
+        assert do_fetch(s.url, out) == 0
+        assert main(["check", "--base-url", s.url, "--public-key", PUB, "--dev",
+                     "--now", LAUNCH_ISO], env={}) == 0
+    assert _files(out) == signed
+    assert main(["verify", "--out", str(out), "--public-key", PUB], env={}) == 0
+
+
 def test_tampered_file_exits_3_and_leaves_no_out_dir(site, tmp_path):
     (site / "news.json").write_bytes(b"[]")
     out = tmp_path / "got"

@@ -22,6 +22,8 @@ VALID = {
     "market_day_start_utc_hour": 21,
     "data_base_url": "https://erenbag.github.io/stock-market-game/",
     "data_public_key": PLACEHOLDER_KEY,
+    "privacy_contact": "",
+    "privacy_date": "",
 }
 
 
@@ -181,3 +183,9 @@ def test_load_config_accepts_commission_rate_bounds(tmp_path, ok):
 def test_load_config_accepts_concentration_warn_share_bounds(tmp_path, ok):
     cfg = load_config(_write(tmp_path, {**VALID, "concentration_warn_share": ok}))
     assert cfg.concentration_warn_share == ok
+
+
+def test_privacy_lines_are_not_checked_by_the_engine(tmp_path):
+    # sync_config checks them; a mistake there must not stop the market
+    cfg = load_config(_write(tmp_path, {**VALID, "privacy_contact": "x", "privacy_date": "y"}))
+    assert (cfg.privacy_contact, cfg.privacy_date) == ("x", "y")

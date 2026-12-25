@@ -121,6 +121,12 @@ jobs:
             --launch "$LAUNCH" --history-days "$HISTORY_DAYS" "${extra[@]}"
       - name: Verify own output
         run: python -m market_engine verify --out site
+      # After verify, which refuses unlisted files. The page is not market data:
+      # whatever goes wrong with it, the signed files are published on time.
+      - name: Add the privacy page
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python scripts/privacy_page.py --copy-to site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site

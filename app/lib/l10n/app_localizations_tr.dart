@@ -1495,4 +1495,135 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get stockLoading => 'Hisse yükleniyor…';
+
+  @override
+  String get privacyTitle => 'Gizlilik';
+
+  @override
+  String get privacySummaryTitle => 'Kısaca';
+
+  @override
+  String get privacySummary =>
+      'Uygulama kişisel veri toplamaz. Hesap, reklam, izleme ve analiz aracı yok.';
+
+  @override
+  String get privacyRecordTitle => 'Oyun kaydın';
+
+  @override
+  String get privacyRecord =>
+      'Paran, hisselerin, emirlerin, seviyen ve derslerin yalnız telefonunda durur. Kayıtta rastgele üretilmiş bir kurulum numarası da vardır. Uygulama bunların hiçbirini göndermez.';
+
+  @override
+  String get privacyRecordDeleted =>
+      'Uygulamayı silersen kayıt da silinir ve geri gelmez.';
+
+  @override
+  String get privacyFilesTitle => 'Piyasa dosyaları';
+
+  @override
+  String get privacyFiles =>
+      'Uygulama fiyat ve haber dosyalarını GitHub Pages\'ten indirir. GitHub her indirmede IP adresini görür ve güvenlik için kaydeder. İstekte uygulamanın teknik adı ve sürümü de yazar.';
+
+  @override
+  String get privacyFilesLog =>
+      'GitHub\'ın bu kaydını biz göremeyiz. Bu metnin web sayfası da GitHub Pages\'tedir.';
+
+  @override
+  String get privacyCrashTitle => 'Çökme bilgisi';
+
+  @override
+  String get privacyCrash =>
+      'Uygulama çökme bilgisi göndermez. Telefonunda izin verdiysen Google Play, çökme ve donma bilgisini toplar ve bize gösterir.';
+
+  @override
+  String get privacyTestersTitle => 'Testçiler';
+
+  @override
+  String get privacyTesters =>
+      'Kapalı teste katılırsan e-posta adresin Google Play\'deki testçi listesinde durur. Yalnız test için kullanılır ve test bitince silinir.';
+
+  @override
+  String get privacyAgeTitle => 'Yaş';
+
+  @override
+  String get privacyAge =>
+      'Oyun 13 yaş ve üstü içindir. Uygulama yaşını sormaz.';
+
+  @override
+  String get privacyNoticeTitle => 'KVKK aydınlatması';
+
+  @override
+  String get privacyNotice =>
+      '6698 sayılı Kişisel Verilerin Korunması Kanunu\'nun (KVKK) 10. maddesine göre:';
+
+  @override
+  String get privacyWhoTitle => 'Kim?';
+
+  @override
+  String get privacyWho =>
+      'Veri sorumlusu oyunun geliştiricisidir. Adı Google Play\'de, oyunun sayfasında yazar. Adresi aşağıda, İletişim bölümündedir.';
+
+  @override
+  String get privacyPurposeTitle => 'Amaç';
+
+  @override
+  String get privacyPurpose =>
+      'IP adresi dosyaların inmesi için gerekir. Çökme bilgisi hataları düzeltmek için, testçi adresi testi yürütmek için kullanılır.';
+
+  @override
+  String get privacyPurposeMessages =>
+      'Bize yazarsan adresin ve iletin yalnız sana yanıt vermek için kullanılır, konu kapanınca silinir.';
+
+  @override
+  String get privacyTransferTitle => 'Aktarım';
+
+  @override
+  String get privacyTransfer =>
+      'IP adresini GitHub, testçi adresini ve çökme bilgisini Google işler. Bize yazdığın ileti e-posta hizmetimizde durur. Bu şirketlerin sunucuları yurt dışında olabilir.';
+
+  @override
+  String get privacyTransferLimits =>
+      'Verini satmayız. Kanun zorunlu kılmadıkça başka kimseye vermeyiz.';
+
+  @override
+  String get privacyBasisTitle => 'Yöntem ve hukuki sebep';
+
+  @override
+  String get privacyMethod =>
+      'IP adresi indirme sırasında kendiliğinden, çökme bilgisi Google Play üzerinden, e-posta adresi senden alınır.';
+
+  @override
+  String get privacyBasis =>
+      'Testçi adresi açık rızana (KVKK m. 5/1) dayanır. Diğerleri oyunu sunmak, düzeltmek ve sana yanıt vermek için meşru menfaate (KVKK m. 5/2-f) dayanır.';
+
+  @override
+  String get privacyRightsTitle => 'Haklar';
+
+  @override
+  String get privacyRightsInfo =>
+      'KVKK\'nın 11. maddesine göre verinin işlenip işlenmediğini, amacını, amacına uygun kullanılıp kullanılmadığını ve kime aktarıldığını öğrenebilirsin. Bilgi isteyebilirsin.';
+
+  @override
+  String get privacyRightsChange =>
+      'Verinin düzeltilmesini, silinmesini ve bunun aktarılan yerlere bildirilmesini isteyebilirsin. Yalnız otomatik analizle aleyhine çıkan bir sonuca itiraz edebilir, kanuna aykırı işleme yüzünden uğradığın zararın giderilmesini isteyebilirsin.';
+
+  @override
+  String get privacyRightsHow =>
+      'İsteğini aşağıdaki adrese yaz. En geç 30 gün içinde yanıt veririz. Yanıtı yetersiz bulursan ya da yanıt gelmezse Kişisel Verileri Koruma Kurulu\'na şikâyet edebilirsin.';
+
+  @override
+  String get privacyContactTitle => 'İletişim';
+
+  @override
+  String get privacyWebTitle => 'Bu metin webde';
+
+  @override
+  String get privacyWeb =>
+      'Aynı metin uygulamada Profil > Gizlilik altında ve şu adreste durur:';
+
+  @override
+  String get privacyDateTitle => 'Tarih';
+
+  @override
+  String get privacyPending => 'Yayından önce doldurulacak';
 }
