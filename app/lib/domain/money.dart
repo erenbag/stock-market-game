@@ -1,5 +1,5 @@
 /// Integer money and percent formatting, and reading what was typed. No
-/// floating point is involved.
+/// floating point is involved, except in [formatRsi], which is not money.
 ///
 /// Locales other than `tr` fall back to `en`. Locale tags such as `tr_TR` or
 /// `tr-TR` are reduced to their language code.
@@ -87,6 +87,13 @@ String formatMillionsTl(int kurus, String locale) {
 
 /// Formats a NAV (TL x 10^4): `10250` -> `1,0250` (tr) / `1.0250` (en).
 String formatNav(int navE4, String locale) => _fixed(navE4, 4, locale);
+
+/// Formats a ratio times 100: `1282` -> `12,82` (tr) / `12.82` (en).
+String formatRatio(int x100, String locale) => _hundredths(x100, locale);
+
+/// Formats a relative strength index with one decimal: `66.66` -> `66,7` (tr).
+String formatRsi(double rsi, String locale) =>
+    _fixed((rsi * 10).round(), 1, locale);
 
 /// Formats micro-units of a fund exactly, without trailing zeros: `97560975` ->
 /// `97,560975` (tr). [parseDecimal] reads the text back; not [grouped] it is

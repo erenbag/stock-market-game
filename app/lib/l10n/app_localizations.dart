@@ -2137,6 +2137,200 @@ abstract class AppLocalizations {
   /// **'Sürüm {version} ({build})'**
   String profileVersion(String version, String build);
 
+  /// No description provided for @chartLine.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çizgi'**
+  String get chartLine;
+
+  /// No description provided for @chartCandles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum'**
+  String get chartCandles;
+
+  /// No description provided for @chartLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum grafiği {candleLevel}. seviyede, göstergeler {indicatorLevel}. seviyede açılır.'**
+  String chartLocked(String candleLevel, String indicatorLevel);
+
+  /// No description provided for @candleLegend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeşil mum yükseliş, kırmızı mum düşüş. Bir mum: {span}.'**
+  String candleLegend(String span);
+
+  /// No description provided for @spanMinutes.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} dakika'**
+  String spanMinutes(int count);
+
+  /// No description provided for @spanHours.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} saat'**
+  String spanHours(int count);
+
+  /// No description provided for @spanDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} gün'**
+  String spanDays(int count);
+
+  /// No description provided for @spanCandles.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} mum'**
+  String spanCandles(int count);
+
+  /// No description provided for @indicatorsNotDaily.
+  ///
+  /// In tr, this message translates to:
+  /// **'Göstergeler 1G\'de kullanılamaz. 1H, 1A ya da Tümü\'nü seç.'**
+  String get indicatorsNotDaily;
+
+  /// No description provided for @indicatorAverage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ortalama ({span})'**
+  String indicatorAverage(String span);
+
+  /// No description provided for @indicatorRsi.
+  ///
+  /// In tr, this message translates to:
+  /// **'RSI ({span})'**
+  String indicatorRsi(String span);
+
+  /// No description provided for @indicatorRsiSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'RSI 100 üzerinden {value}'**
+  String indicatorRsiSemantics(String value);
+
+  /// No description provided for @notCalculable.
+  ///
+  /// In tr, this message translates to:
+  /// **'hesaplanamıyor'**
+  String get notCalculable;
+
+  /// No description provided for @candleChartSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mum grafiği, {period}'**
+  String candleChartSemantics(String period);
+
+  /// No description provided for @candleChartSummary.
+  ///
+  /// In tr, this message translates to:
+  /// **'{up} mum yükseliş, {down} mum düşüş, {flat} mum değişmedi. İlk fiyat {open}, son fiyat {close}, en yüksek {high}, en düşük {low}.'**
+  String candleChartSummary(
+    String up,
+    String down,
+    String flat,
+    String open,
+    String close,
+    String high,
+    String low,
+  );
+
+  /// No description provided for @chartAverageCandles.
+  ///
+  /// In tr, this message translates to:
+  /// **'{chart}, {count} mumluk ortalama ile'**
+  String chartAverageCandles(String chart, String count);
+
+  /// No description provided for @chartAverageHours.
+  ///
+  /// In tr, this message translates to:
+  /// **'{chart}, {count} saatlik ortalama ile'**
+  String chartAverageHours(String chart, String count);
+
+  /// No description provided for @chartAverageDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'{chart}, {count} günlük ortalama ile'**
+  String chartAverageDays(String chart, String count);
+
+  /// No description provided for @marketValuation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değer'**
+  String get marketValuation;
+
+  /// No description provided for @valuationLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değer tablosu {level}. seviyede açılır'**
+  String valuationLocked(String level);
+
+  /// No description provided for @valuationLockedBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hisselerin fiyatını, şirketin kârıyla (F/K) ve defter değeriyle (PD/DD) yan yana gösterir.'**
+  String get valuationLockedBody;
+
+  /// No description provided for @valuationNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'— : son 4 bilanço eksik ya da toplamı kâr değil.'**
+  String get valuationNote;
+
+  /// No description provided for @valuationNoteSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesaplanamayan oranlarda son 4 bilanço eksik ya da toplamı kâr değil.'**
+  String get valuationNoteSemantics;
+
+  /// No description provided for @valuationName.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ad'**
+  String get valuationName;
+
+  /// No description provided for @valuationPrice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fiyat'**
+  String get valuationPrice;
+
+  /// No description provided for @valuationPe.
+  ///
+  /// In tr, this message translates to:
+  /// **'F/K'**
+  String get valuationPe;
+
+  /// No description provided for @valuationPb.
+  ///
+  /// In tr, this message translates to:
+  /// **'PD/DD'**
+  String get valuationPb;
+
+  /// No description provided for @valuationAscending.
+  ///
+  /// In tr, this message translates to:
+  /// **'{column}, artan sırada'**
+  String valuationAscending(String column);
+
+  /// No description provided for @valuationDescending.
+  ///
+  /// In tr, this message translates to:
+  /// **'{column}, azalan sırada'**
+  String valuationDescending(String column);
+
+  /// No description provided for @valuationRowSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'{name}, fiyat {price}, F/K {pe}, PD/DD {pb}'**
+  String valuationRowSemantics(String name, String price, String pe, String pb);
+
+  /// No description provided for @valuationRowNoPriceSemantics.
+  ///
+  /// In tr, this message translates to:
+  /// **'{name}, fiyat yok, F/K {pe}, PD/DD {pb}'**
+  String valuationRowNoPriceSemantics(String name, String pe, String pb);
+
   /// No description provided for @stockLoading.
   ///
   /// In tr, this message translates to:

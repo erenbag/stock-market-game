@@ -1354,5 +1354,177 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chartLine => 'Line';
+
+  @override
+  String get chartCandles => 'Candles';
+
+  @override
+  String chartLocked(String candleLevel, String indicatorLevel) {
+    return 'The candle chart unlocks at level $candleLevel, indicators at level $indicatorLevel.';
+  }
+
+  @override
+  String candleLegend(String span) {
+    return 'Green candle up, red candle down. One candle: $span.';
+  }
+
+  @override
+  String spanMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spanHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spanDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spanCandles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count candles',
+      one: '1 candle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get indicatorsNotDaily =>
+      'Indicators are not available in 1D. Choose 1W, 1M or All.';
+
+  @override
+  String indicatorAverage(String span) {
+    return 'Average ($span)';
+  }
+
+  @override
+  String indicatorRsi(String span) {
+    return 'RSI ($span)';
+  }
+
+  @override
+  String indicatorRsiSemantics(String value) {
+    return 'RSI $value out of 100';
+  }
+
+  @override
+  String get notCalculable => 'cannot be calculated';
+
+  @override
+  String candleChartSemantics(String period) {
+    return 'Candle chart, $period';
+  }
+
+  @override
+  String candleChartSummary(
+    String up,
+    String down,
+    String flat,
+    String open,
+    String close,
+    String high,
+    String low,
+  ) {
+    return 'Rising candles: $up, falling: $down, unchanged: $flat. First price $open, last price $close, highest $high, lowest $low.';
+  }
+
+  @override
+  String chartAverageCandles(String chart, String count) {
+    return '$chart, with the $count-candle average';
+  }
+
+  @override
+  String chartAverageHours(String chart, String count) {
+    return '$chart, with the $count-hour average';
+  }
+
+  @override
+  String chartAverageDays(String chart, String count) {
+    return '$chart, with the $count-day average';
+  }
+
+  @override
+  String get marketValuation => 'Value';
+
+  @override
+  String valuationLocked(String level) {
+    return 'The value table unlocks at level $level';
+  }
+
+  @override
+  String get valuationLockedBody =>
+      'Shows the prices of the stocks next to the company\'s profit (P/E) and book value (P/B).';
+
+  @override
+  String get valuationNote =>
+      '— : one of the last 4 reports is missing, or together they are not a profit.';
+
+  @override
+  String get valuationNoteSemantics =>
+      'Where a ratio cannot be calculated, one of the last 4 reports is missing, or together they are not a profit.';
+
+  @override
+  String get valuationName => 'Name';
+
+  @override
+  String get valuationPrice => 'Price';
+
+  @override
+  String get valuationPe => 'P/E';
+
+  @override
+  String get valuationPb => 'P/B';
+
+  @override
+  String valuationAscending(String column) {
+    return '$column, ascending';
+  }
+
+  @override
+  String valuationDescending(String column) {
+    return '$column, descending';
+  }
+
+  @override
+  String valuationRowSemantics(
+    String name,
+    String price,
+    String pe,
+    String pb,
+  ) {
+    return '$name, price $price, P/E $pe, P/B $pb';
+  }
+
+  @override
+  String valuationRowNoPriceSemantics(String name, String pe, String pb) {
+    return '$name, no price, P/E $pe, P/B $pb';
+  }
+
+  @override
   String get stockLoading => 'Loading stock…';
 }

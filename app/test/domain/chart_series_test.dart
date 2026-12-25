@@ -192,4 +192,73 @@ void main() {
     expect(build(ChartPeriod.all), hasLength(100));
     expect(ChartSeries.fundNavs(s, 'G', ChartPeriod.all, now), isEmpty);
   });
+
+  group('columns of candles', () {
+    // Open 100, high 200 + i, low 50 - i % 7, close 101 + i.
+    List<Candle> run(int count, int step, {int from = 0}) => [
+          for (var i = 0; i < count; i++)
+            c(from + i * step, 100 + i, 200 + i, 50 - i % 7, 101 + i),
+        ];
+
+    test('300 candles into 150 columns are pairs', () {
+      final candles = [
+        c(0, 100, 120, 90, 110),
+        c(hour, 110, 150, 105, 108),
+        c(2 * hour, 108, 109, 60, 70),
+        c(3 * hour, 70, 80, 65, 75),
+        for (var i = 4; i < 300; i++) c(i * hour, 75, 76, 74, 75),
+      ];
+      expect(candlesPerColumn(300, 150, ChartPeriod.month), 2);
+      final merged = mergeCandles(candles, 2, ChartPeriod.month);
+      expect(merged, hasLength(150));
+      expect((merged[0].tMs, merged[0].o, merged[0].h, merged[0].l, merged[0].c),
+          (0, 100, 150, 90, 108));
+      expect((merged[1].o, merged[1].h, merged[1].l, merged[1].c),
+          (108, 109, 60, 75));
+    });
+
+    test('30 days on a phone 360 dp wide: 41 columns fit, one is 18 hours', () {
+      expect(candlesPerColumn(720, 41, ChartPeriod.month), 18);
+      final merged = mergeCandles(run(720, hour), 18, ChartPeriod.month);
+      expect(merged, hasLength(40));
+      // Candles 0 to 17, and 702 to 719.
+      expect((merged.first.o, merged.first.h, merged.first.l, merged.first.c),
+          (100, 217, 44, 118));
+      expect((merged.last.o, merged.last.h, merged.last.c), (802, 919, 820));
+    });
+
+    test('the other periods, and a screen 320 dp wide', () {
+      expect(candlesPerColumn(1440, 41, ChartPeriod.day), 36);
+      expect(candlesPerColumn(168, 41, ChartPeriod.week), 5);
+      expect(candlesPerColumn(365, 41, ChartPeriod.all), 9);
+      expect(candlesPerColumn(41, 41, ChartPeriod.all), 1);
+      expect(candlesPerColumn(42, 41, ChartPeriod.all), 2);
+      expect(candlesPerColumn(720, 36, ChartPeriod.month), 20);
+    });
+
+    test('the candle that has just begun does not change the columns', () {
+      expect(candlesPerColumn(721, 36, ChartPeriod.month), 20);
+      expect(candlesPerColumn(169, 42, ChartPeriod.week), 4);
+      expect(candlesPerColumn(1441, 36, ChartPeriod.day), 40);
+    });
+
+    test('a candle stays in its column when the chart moves on', () {
+      final before = mergeCandles(run(8, hour), 4, ChartPeriod.week);
+      expect(before.map((k) => k.tMs), [0, 4 * hour]);
+      // An hour later the first one has left and another has come.
+      final all = run(9, hour);
+      final after = mergeCandles(all.sublist(1), 4, ChartPeriod.week);
+      expect(after.map((k) => k.tMs), [hour, 4 * hour, 8 * hour]);
+      expect((after[1].o, after[1].h, after[1].l, after[1].c),
+          (before[1].o, before[1].h, before[1].l, before[1].c));
+    });
+
+    test('a column ends at its last candle', () {
+      expect(columnEnds(run(8, hour, from: 3 * hour), 4, ChartPeriod.week),
+          [0, 4, 7]);
+      expect(columnEnds(run(3, hour), 1, ChartPeriod.week), [0, 1, 2]);
+      expect(columnEnds(const [], 4, ChartPeriod.week), isEmpty);
+      expect(mergeCandles(const [], 4, ChartPeriod.week), isEmpty);
+    });
+  });
 }

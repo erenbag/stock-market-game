@@ -90,11 +90,16 @@ class SegmentRow extends StatelessWidget {
   const SegmentRow({
     super.key,
     required this.labels,
+    this.locks = const {},
     required this.selected,
     required this.onSelected,
   });
 
   final List<String> labels;
+
+  /// When a choice that is still locked can be used, by its index. It has a
+  /// lock and can be tapped all the same.
+  final Map<int, String> locks;
   final int selected;
   final ValueChanged<int> onSelected;
 
@@ -120,16 +125,34 @@ class SegmentRow extends StatelessWidget {
                             : AppColors.surface,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight:
-                              i == selected ? FontWeight.w700 : FontWeight.w400,
-                          color: i == selected
-                              ? AppColors.text
-                              : AppColors.textMuted,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (locks.containsKey(i)) ...[
+                            const Icon(Icons.lock_outline,
+                                size: 16, color: AppColors.textMuted),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              label,
+                              semanticsLabel: switch (locks[i]) {
+                                final lock? => '$label, $lock',
+                                null => null,
+                              },
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: i == selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: i == selected
+                                    ? AppColors.text
+                                    : AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

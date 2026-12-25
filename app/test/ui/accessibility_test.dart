@@ -11,6 +11,7 @@ import 'package:stockgame/account_controller.dart';
 import '../support/fake_market_source.dart';
 import '../support/fixture_site.dart';
 import '../support/fixture_snapshot.dart';
+import '../support/chart_market.dart';
 import '../support/news_market.dart';
 import '../support/trading_app.dart';
 import '../support/trading_desk.dart' show noon;
@@ -150,6 +151,66 @@ void main() {
       });
     });
 
+    group('chart tools and value table $tag', () {
+      final scale = large ? 2.0 : 1.0;
+      Future<void> check(WidgetTester tester) async {
+        expect(tester.takeException(), isNull);
+        await _guidelines(tester);
+        if (!large) {
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+      }
+
+      Future<void> tap(WidgetTester tester, String text) async {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      for (final locale in const [Locale('tr'), Locale('en')]) {
+        final tr = locale.languageCode == 'tr';
+        final name = locale.languageCode;
+        tradingTest('unlocked, $name', market: () => chartMarket(hours: 720),
+            locale: locale, textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          tester.view.physicalSize = const Size(360, 2000);
+          await app.openStock();
+          await check(tester);
+          await tap(tester, tr ? '1A' : '1M');
+          await tap(tester, tr ? 'Göstergeler' : 'Indicators');
+          await check(tester);
+          await tap(tester, tr ? 'Mum' : 'Candles');
+          await check(tester);
+          h.dispose();
+        });
+
+        tradingTest('locked, $name', startLevel: 1, locale: locale,
+            textScale: scale, (tester, app) async {
+          final h = tester.ensureSemantics();
+          tester.view.physicalSize = const Size(360, 2000);
+          await app.openStock();
+          await check(tester);
+          h.dispose();
+        });
+
+        for (final level in [2, 3]) {
+          tradingTest('value table at level $level, $name',
+              startLevel: level, market: valuationMarket,
+              locale: locale, textScale: scale, (tester, app) async {
+            final h = tester.ensureSemantics();
+            tester.view.physicalSize = const Size(360, 2000);
+            await tester.tap(find.bySemanticsLabel(tr ? 'Monitör' : 'Monitor'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(tr ? 'Değer' : 'Value'));
+            await tester.pumpAndSettle();
+            await check(tester);
+            h.dispose();
+          });
+        }
+      }
+    });
+
     group('news $tag', () {
       final scale = large ? 2.0 : 1.0;
       Future<void> check(WidgetTester tester) async {
@@ -213,7 +274,9 @@ void main() {
         h.dispose();
       });
 
-      tradingTest('sell and its result', height: 640, textScale: scale,
+      // High enough that the screen behind need not scroll at 100%: a button
+      // that is partly scrolled away would count as too small.
+      tradingTest('sell and its result', height: 720, textScale: scale,
           (tester, app) async {
         final h = tester.ensureSemantics();
         await app.buy(1000);

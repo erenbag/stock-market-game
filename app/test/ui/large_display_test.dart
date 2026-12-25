@@ -8,6 +8,7 @@ import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/domain/account.dart';
 import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
+import '../support/chart_market.dart';
 import '../support/news_market.dart';
 import '../support/trading_app.dart';
 
@@ -31,6 +32,36 @@ void main() {
     }
     await loader.load();
   });
+
+  for (final (scale, level) in [(1.0, 1), (1.0, 3), (1.3, 1), (1.3, 3)]) {
+    tradingTest('the chart tools on 320 dp at $scale, level $level',
+        startLevel: level, textScale: scale,
+        market: () => chartMarket(hours: 720), (tester, app) async {
+      final h = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(320, 2000);
+      await app.openStock();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      if (level == 3) {
+        for (final text in ['1A', 'Mum', 'Göstergeler']) {
+          await tester.tap(find.text(text));
+          await tester.pumpAndSettle();
+        }
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      }
+      expect(tester.takeException(), isNull);
+      // On one line each.
+      for (final text in ['Mum', 'Göstergeler']) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+                of: find.text(text), matching: find.byType(RichText)));
+        expect(paragraph.size.width,
+            greaterThanOrEqualTo(
+                paragraph.getMaxIntrinsicWidth(double.infinity)),
+            reason: text);
+      }
+      h.dispose();
+    });
+  }
 
   group('320 dp wide at 200%', () {
     void test(String name,
@@ -134,6 +165,53 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2. seviyede açılır'), findsWidgets);
       await app.openFund('TKFN');
+      await tester.ensureVisible(find.text('Şartları gör'));
+      await tester.pumpAndSettle();
+      expect(find.text('Şartları gör').hitTestable(), findsOneWidget);
+    });
+
+    test('the locked tools of the chart', startLevel: 1, (tester, app) async {
+      await app.openStock();
+      for (final text in ['Mum', 'Göstergeler', 'Şartları gör']) {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        expect(find.text(text).hitTestable(), findsOneWidget, reason: text);
+      }
+    });
+
+    test('candles and indicators', market: () => chartMarket(hours: 720),
+        (tester, app) async {
+      await app.openStock();
+      for (final text in ['1A', 'Mum', 'Göstergeler', 'RSI (14 saat)']) {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining('Bir mum: 20 saat.'), findsOneWidget);
+    });
+
+    test('the value table', market: valuationMarket, (tester, app) async {
+      final h = tester.ensureSemantics();
+      await tester.tap(find.bySemanticsLabel('Monitör'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Değer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('value-pb')));
+      await tester.pumpAndSettle();
+      expect(find.text('PD/DD ▲').hitTestable(), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.text('Derinsu Petrol').hitTestable(), findsOneWidget);
+      h.dispose();
+    });
+
+    test('the locked value table', startLevel: 2, (tester, app) async {
+      await tester.tap(find.bySemanticsLabel('Monitör'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Değer'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Şartları gör'));
       await tester.pumpAndSettle();
       expect(find.text('Şartları gör').hitTestable(), findsOneWidget);

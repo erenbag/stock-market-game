@@ -60,7 +60,8 @@ class Call {
 }
 
 class Env {
-  Env(this.calls, this.setNow);
+  Env(this.calls, this.setNow, this.controller);
+  final MarketController controller;
   final List<Call> calls;
   final void Function(int) setNow;
 }
@@ -102,7 +103,7 @@ Future<Env> _pump(
     ),
   ));
   await tester.pump();
-  return Env(calls, (v) => now = v);
+  return Env(calls, (v) => now = v, controller);
 }
 
 void main() {
@@ -165,6 +166,30 @@ void main() {
     expect(env.calls.last.nowMs, newNow);
     final chart = tester.widget<PriceChart>(find.byType(PriceChart));
     expect(chart.closes.last, 100 + newNow % 1000);
+  });
+
+  testWidgets('the series is built once for a tick and a period',
+      (tester) async {
+    final env = await _pump(tester);
+    expect(env.calls, hasLength(1));
+    // The same tick: other news of the market, another look of the chart.
+    env.setNow(_t0 + 9000);
+    await env.controller.refreshNow();
+    await tester.pump();
+    await tester.tap(find.text('Mum'));
+    await tester.pump();
+    await tester.tap(find.text('Çizgi'));
+    await tester.pump();
+    expect(env.calls, hasLength(1));
+    env.setNow(_t0 + 10000);
+    await tester.pump(const Duration(seconds: 10));
+    expect(env.calls, hasLength(2));
+    await tester.tap(find.text('1H'));
+    await tester.pump();
+    expect(env.calls, hasLength(3));
+    await tester.tap(find.text('Göstergeler'));
+    await tester.pump();
+    expect(env.calls, hasLength(3));
   });
 
   testWidgets('chart colour follows the sign of today change', (tester) async {

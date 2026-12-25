@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
-import '../../domain/account.dart';
 import '../../domain/money.dart';
 import '../../domain/ticker.dart';
 import '../../l10n/app_localizations.dart';
@@ -44,7 +43,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
   static const _newsTab = 1;
 
   /// What the market tab lists; kept while another tab is open.
-  InstrumentKind _marketKind = InstrumentKind.stock;
+  MarketSection _marketSection = MarketSection.stocks;
 
   @override
   void didChangeDependencies() {
@@ -127,8 +126,9 @@ class _MonitorScreenState extends State<MonitorScreen> {
                   children: [
                     MarketTab(
                       ticker: _ticker!,
-                      kind: _marketKind,
-                      onKind: (kind) => setState(() => _marketKind = kind),
+                      section: _marketSection,
+                      onSection: (section) =>
+                          setState(() => _marketSection = section),
                     ),
                     NewsTab(feed: _news!, index: _newsTab),
                     PortfolioTab(ticker: _ticker!),

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_scope.dart';
-import '../../data/market_snapshot.dart';
 import '../../data/schema.dart';
 import '../../domain/account.dart';
 import '../../domain/chart_series.dart';
@@ -19,13 +18,9 @@ import '../widgets/change_label.dart';
 import '../widgets/detail_parts.dart';
 import '../widgets/stale_banner.dart';
 import '../../market_controller.dart';
-import 'price_chart.dart';
+import 'stock_chart.dart';
 
-/// Builds the candle series for the chart; injectable for tests.
-typedef SeriesBuilder = List<Candle> Function(
-    MarketSnapshot, String, ChartPeriod, int nowMs);
-
-/// Stock detail: price, change, line chart and the buttons that open the
+/// Stock detail: price, change, chart and the buttons that open the
 /// buy/sell sheet. The company id arrives as the route argument.
 class StockScreen extends StatefulWidget {
   const StockScreen({
@@ -46,7 +41,6 @@ class StockScreen extends StatefulWidget {
 class _StockScreenState extends State<StockScreen> {
   Ticker? _ticker;
   NewsFeedNotifier? _news;
-  ChartPeriod _period = ChartPeriod.day;
 
   @override
   void didChangeDependencies() {
@@ -85,8 +79,6 @@ class _StockScreenState extends State<StockScreen> {
         final now = c.nowMs();
         final price = playback.priceAt(company.id, now);
         final bp = playback.changeTodayBp(company.id, now);
-        final candles = widget.seriesBuilder(snapshot, company.id, _period, now);
-        final closes = [for (final k in candles) k.c];
         final end = playback.dataEndMs;
         final screen = Scaffold(
           body: SafeArea(
@@ -125,17 +117,12 @@ class _StockScreenState extends State<StockScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        PriceChart(
-                          closes: closes,
+                        StockChart(
+                          snapshot: snapshot,
+                          companyId: company.id,
+                          nowMs: now,
                           color: changeColor(bp),
-                          semanticsLabel: l10n
-                              .stockChartSemantics(periodLabel(l10n, _period)),
-                        ),
-                        const SizedBox(height: 12),
-                        PeriodSelector(
-                          periods: ChartPeriod.values,
-                          selected: _period,
-                          onSelected: (p) => setState(() => _period = p),
+                          seriesBuilder: widget.seriesBuilder,
                         ),
                         const SizedBox(height: 24),
                         _tradeButtons(l10n, company),
