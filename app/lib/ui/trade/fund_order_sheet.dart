@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -41,6 +40,7 @@ Future<void> showFundOrderSheet(
     TradeSide.sell =>
       formatUnits(min(units ?? _unit, _unit), locale, grouped: false),
   };
+  final onLesson = lessonCallback(context);
   return showAppSheet(
       context,
       (_) => _FundOrderSheet(
@@ -48,13 +48,7 @@ Future<void> showFundOrderSheet(
             side: side,
             ticker: ticker,
             initialText: initialText,
-            // The order may end after the player has left the screen.
-            onPlaced: () {
-              if (context.mounted) {
-                unawaited(
-                    maybeShowLesson(context, LessonTrigger.fundOrderPlaced));
-              }
-            },
+            onLesson: onLesson,
           ));
 }
 
@@ -119,14 +113,16 @@ class _FundOrderSheet extends StatefulWidget {
     required this.side,
     required this.ticker,
     required this.initialText,
-    required this.onPlaced,
+    required this.onLesson,
   });
 
   final Fund fund;
   final TradeSide side;
   final Listenable ticker;
   final String initialText;
-  final VoidCallback onPlaced;
+
+  /// Something happened that a lesson is about.
+  final ValueChanged<LessonTrigger> onLesson;
 
   @override
   State<_FundOrderSheet> createState() => _FundOrderSheetState();
@@ -177,7 +173,7 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
     final l10n = AppLocalizations.of(context)!;
     final locale = _locale;
     final dayTime = localDayTime(context);
-    final onPlaced = widget.onPlaced;
+    final onLesson = widget.onLesson;
     return submitOrder(
       send: (account) => _isBuy
           ? account.buyFund(
@@ -192,7 +188,7 @@ class _FundOrderSheetState extends State<_FundOrderSheet> with OrderSheet {
           ? _queuedText(l10n, locale, dayTime, result.order)
           : null,
       refusalText: (error) => _errorText(l10n, locale, error, quote),
-      onDone: (_) => onPlaced(),
+      onDone: (_) => onLesson(LessonTrigger.fundOrderPlaced),
     );
   }
 

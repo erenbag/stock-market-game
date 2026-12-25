@@ -1,21 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/account_controller.dart';
 
+import '../support/lesson_bundle.dart';
 import '../support/trading_app.dart';
-
-/// The app bundle with one lesson file that is not valid.
-class _BrokenLesson extends CachingAssetBundle {
-  _BrokenLesson(this.id);
-
-  final String id;
-
-  @override
-  Future<ByteData> load(String key) => key.endsWith('/$id.json')
-      ? Future.value(ByteData.sublistView(Uint8List.fromList([0x7b])))
-      : rootBundle.load(key);
-}
 
 Future<void> _openList(WidgetTester tester) async {
   await tester.tap(find.text('Eğitim'));
@@ -106,7 +94,7 @@ void main() {
     });
 
     tradingTest('works with a broken lesson file', height: 2000,
-        bundle: _BrokenLesson('komisyon'), (tester, app) async {
+        bundle: LessonBundle(broken: {'komisyon'}), (tester, app) async {
       await _openList(tester);
       expect(find.text('Al-sat'), findsOneWidget);
       expect(find.text('Komisyon'), findsNothing);
@@ -214,6 +202,48 @@ void main() {
           findsOneWidget);
       expect(find.text('Tekrar dene'), findsNothing);
       expect(app.account.progress!.lessonsDone.keys, ['komisyon']);
+    });
+
+    tradingTest('once the account is there it is stored without a tap',
+        height: 2000, startLevel: 1, offline: true, (tester, app) async {
+      await app.openLesson('komisyon');
+      await _answer(tester, '100 TL');
+      expect(find.textContaining('hesabın henüz açılmadı'), findsOneWidget);
+      app.connect();
+      await app.market.refreshNow();
+      await app.account.idle;
+      await tester.pumpAndSettle();
+      expect(find.text('Ders tamamlandı · 1. seviyede 1/5 ders'),
+          findsOneWidget);
+      expect(app.account.progress!.lessonsDone.keys, ['komisyon']);
+    });
+
+    tradingTest('that is tried once; a full disk then is the new reason',
+        height: 2000, startLevel: 1, offline: true, (tester, app) async {
+      await app.openLesson('komisyon');
+      await _answer(tester, '100 TL');
+      app.account.failNextLesson = true;
+      app.connect();
+      await app.market.refreshNow();
+      await app.account.idle;
+      await tester.pumpAndSettle();
+      expect(app.account.failNextLesson, isFalse); // it was tried
+      // The next write would work, so a second try would have stored it.
+      app.account.closeTrading(null);
+      await tester.pumpAndSettle();
+      expect(app.account.progress!.lessonsDone, isEmpty);
+      expect(find.textContaining('Telefonunda yer açıp'), findsOneWidget);
+    });
+
+    tradingTest('a wrong answer is not stored when the account comes',
+        height: 2000, startLevel: 1, offline: true, (tester, app) async {
+      await app.openLesson('komisyon');
+      await _answer(tester, '10 TL');
+      app.connect();
+      await app.market.refreshNow();
+      await app.account.idle;
+      await tester.pumpAndSettle();
+      expect(app.account.progress!.lessonsDone, isEmpty);
     });
 
     tradingTest('when the write fails', height: 2000, startLevel: 1,

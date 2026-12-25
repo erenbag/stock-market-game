@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../account_controller.dart';
@@ -29,20 +27,13 @@ Future<void> showTradeSheet(
   required Company company,
   required TradeSide side,
   required Listenable ticker,
-}) =>
-    showAppSheet(
-        context,
-        (_) => _TradeSheet(
-              company: company,
-              side: side,
-              ticker: ticker,
-              // The order may end after the player has left the screen.
-              onLesson: (trigger) {
-                if (context.mounted) {
-                  unawaited(maybeShowLesson(context, trigger));
-                }
-              },
-            ));
+}) {
+  final onLesson = lessonCallback(context);
+  return showAppSheet(
+      context,
+      (_) => _TradeSheet(
+          company: company, side: side, ticker: ticker, onLesson: onLesson));
+}
 
 /// The order as it would go through at [nowMs]; made anew in every build.
 class _Quote {

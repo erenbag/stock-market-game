@@ -32,8 +32,10 @@ void main() {
 
   group('320 dp wide at 200%', () {
     void test(String name,
-            Future<void> Function(WidgetTester, TradingApp) body) =>
+            Future<void> Function(WidgetTester, TradingApp) body,
+            {bool lessonPopups = false}) =>
         tradingTest(name, market: fundMarket, textScale: 2,
+            lessonPopups: lessonPopups,
             (tester, app) async {
           tester.view.physicalSize = const Size(320, 711);
           await tester.pumpAndSettle();
@@ -56,6 +58,17 @@ void main() {
           greaterThanOrEqualTo(48));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       h.dispose();
+    });
+
+    test('a lesson pop-up', lessonPopups: true, (tester, app) async {
+      await app.openStock();
+      for (final label in ['Dersi aç', 'Şimdi değil']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        expect(find.text(label).hitTestable(), findsOneWidget);
+      }
+      await tester.tap(find.text('Şimdi değil'));
+      await tester.pumpAndSettle();
     });
 
     test('a lesson and its list', (tester, app) async {

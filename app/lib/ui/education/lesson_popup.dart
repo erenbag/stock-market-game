@@ -20,12 +20,21 @@ import 'lesson_screen.dart';
 /// navigator.
 Future<void> maybeShowLesson(
     BuildContext context, LessonTrigger trigger) async {
-  final popups = Navigator.of(context)
-      .widget
-      .observers
-      .whereType<LessonOffers>()
-      .firstOrNull;
-  await popups?._offer(context, trigger);
+  await LessonOffers._of(context)?._offer(context, trigger);
+}
+
+/// [maybeShowLesson] for something that ends later, such as an order: the
+/// screen of [context] may be gone by then, and an event is then offered at the
+/// next opening of another one.
+ValueChanged<LessonTrigger> lessonCallback(BuildContext context) {
+  final offers = LessonOffers._of(context);
+  return (trigger) {
+    if (context.mounted) {
+      unawaited(maybeShowLesson(context, trigger));
+    } else {
+      offers?._miss(trigger);
+    }
+  };
 }
 
 /// These happen once; the others happen again whenever the screen is opened.
@@ -43,15 +52,22 @@ class LessonOffers extends NavigatorObserver {
   /// Screens that were covered when something happened on them.
   final _waiting = <Route<Object?>, (BuildContext, Set<LessonTrigger>)>{};
 
-  /// Events whose screen had already had its pop-up. The next screen that is
+  /// Events whose screen had already had its pop-up or was closed. The next screen that is
   /// opened offers one if it has none of its own.
   final _missed = <LessonTrigger>{};
 
-  /// Lessons offered since the app started, whether or not that was stored.
+  /// Lessons offered since the app started, whether or not that was stored, and
+  /// those that cannot be because their file is broken.
   final _offered = <String>{};
 
   /// The screens that have had their pop-up.
   final _used = Expando<bool>();
+
+  static LessonOffers? _of(BuildContext context) => Navigator.of(context)
+      .widget
+      .observers
+      .whereType<LessonOffers>()
+      .firstOrNull;
 
   static LessonInfo _lessonOf(LessonTrigger trigger) =>
       lessonCatalog.firstWhere((l) => l.trigger == trigger);
@@ -93,7 +109,9 @@ class LessonOffers extends NavigatorObserver {
           _lessonOf(next), Localizations.localeOf(context).languageCode);
     } on LessonFormatException {
       _used[route] = null;
-      return;
+      _offered.add(_lessonOf(next).id);
+      // There may be another one behind it.
+      return context.mounted ? _offer(context, trigger) : null;
     }
     if (!context.mounted) return _miss(next);
     if (!route.isCurrent) {
@@ -119,8 +137,11 @@ class LessonOffers extends NavigatorObserver {
   }
 
   void _wait(
-          Route<Object?> route, BuildContext context, LessonTrigger trigger) =>
-      _waiting.putIfAbsent(route, () => (context, {})).$2.add(trigger);
+      Route<Object?> route, BuildContext context, LessonTrigger trigger) {
+    // A screen that is sliding away does not come back.
+    if (!route.isActive) return _miss(trigger);
+    _waiting.putIfAbsent(route, () => (context, {})).$2.add(trigger);
+  }
 
   @override
   void didPop(Route<Object?> route, Route<Object?>? previousRoute) {

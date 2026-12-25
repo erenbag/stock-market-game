@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/domain/account.dart';
+import 'package:stockgame/ui/stock/stock_screen.dart';
 
+import '../support/lesson_bundle.dart';
 import '../support/trading_app.dart';
 import '../support/trading_desk.dart' show noon;
 
@@ -50,9 +52,10 @@ void _popupTest(
   MarketSnapshot Function() market = tradingMarket,
   bool onFile = false,
   bool offline = false,
+  LessonBundle? bundle,
 }) =>
     tradingTest(name, body,
-        market: market, onFile: onFile, offline: offline, lessonPopups: true);
+        market: market, onFile: onFile, offline: offline, bundle: bundle, lessonPopups: true);
 
 void main() {
   _popupTest('the first stock screen offers al-sat', (tester, app) async {
@@ -179,6 +182,69 @@ void main() {
       await _later(tester);
     });
 
+    for (final (time, leaving) in [
+      ('after the player has left', false),
+      ('while the screen slides away', true),
+    ]) {
+      _popupTest('a result that comes $time is offered at the next opening',
+          (tester, app) async {
+        await _seen(app, ['al-sat']);
+        await app.openStock();
+        await app.openSheet('AL');
+        final hold = app.account.hold = Completer<void>();
+        await tester.tap(find.byKey(_tradeConfirm));
+        await tester.pump();
+        await _back(tester); // the sheet
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        if (leaving) {
+          await tester.pump(const Duration(milliseconds: 50));
+        } else {
+          await tester.pumpAndSettle();
+        }
+        expect(find.byType(StockScreen),
+            leaving ? findsOneWidget : findsNothing);
+        hold.complete();
+        await tester.pump();
+        await app.account.idle;
+        expect(find.byType(StockScreen),
+            leaving ? findsOneWidget : findsNothing);
+        await tester.pumpAndSettle();
+        expect(app.trades, 1);
+        expect(_popup, findsNothing);
+        await app.openStock();
+        expect(_title('Komisyon'), findsOneWidget);
+        await _later(tester);
+      });
+    }
+
+    final counting = LessonBundle();
+    _popupTest('a covered screen does not read the lesson yet',
+        bundle: counting, (tester, app) async {
+      await _seen(app, ['al-sat']);
+      await app.openStock();
+      await _buyInSheet(tester, app, qty: '1200');
+      await _tap(tester, find.text('Vazgeç'));
+      expect(counting.asked, isEmpty);
+      await _back(tester);
+      expect(counting.asked, ['parayi-bolmek']);
+      await _later(tester);
+    });
+
+    _popupTest('a broken lesson does not hold up the one behind it',
+        bundle: LessonBundle(broken: {'komisyon'}), (tester, app) async {
+      await app.openStock();
+      await _later(tester); // al-sat
+      await _buyInSheet(tester, app);
+      await _buyInSheet(tester, app, qty: '1200');
+      await _tap(tester, find.text('Yine de al'));
+      expect(_popup, findsNothing);
+      await _back(tester);
+      await app.openStock();
+      expect(_title('Parayı bölmek'), findsOneWidget);
+      await _later(tester);
+    });
+
     _popupTest('one per opening: the other comes at the next one',
         (tester, app) async {
       await app.openStock();
@@ -249,6 +315,39 @@ void main() {
       expect(find.textContaining('1 adet satıldı'), findsOneWidget);
       expect(_popup, findsNothing);
     });
+  });
+
+  final slow = LessonBundle();
+  _popupTest('a sheet opened while the lesson is read is not covered',
+      bundle: slow, (tester, app) async {
+    slow.gates['al-sat'] = Completer<void>();
+    await app.openStock();
+    expect(slow.asked, ['al-sat']);
+    await app.openSheet('AL');
+    slow.gates['al-sat']!.complete();
+    await tester.pumpAndSettle();
+    expect(_popup, findsNothing);
+    await _back(tester);
+    expect(_title('Al-sat'), findsOneWidget);
+    await _later(tester);
+  });
+
+  _popupTest('a fund order that ends after the player has left is offered too',
+      market: fundMarket, (tester, app) async {
+    await _seen(app, ['al-sat']);
+    await app.openFund();
+    await app.openSheet('AL');
+    final hold = app.account.hold = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('fund-confirm')));
+    await tester.pump();
+    await _back(tester);
+    await _back(tester);
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(app.fundOrders, 1);
+    await app.openStock();
+    expect(_title('Emir türleri'), findsOneWidget);
+    await _later(tester);
   });
 
   _popupTest('the fund list offers fon-ve-risk, the first order emir-turleri',

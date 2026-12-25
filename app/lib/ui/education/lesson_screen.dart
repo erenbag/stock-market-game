@@ -185,9 +185,24 @@ class _MiniTask extends StatefulWidget {
 class _MiniTaskState extends State<_MiniTask> {
   int? _answer;
   bool _saving = false;
-  bool _saveFailed = false;
+
+  /// Why the last try to store the lesson failed, as it was then.
+  TradeBlock? _notSaved;
+
+  bool _hadProgress = false;
 
   bool get _isRight => _answer == widget.task.answer;
+
+  /// Stores an answer that was given before there was an account, once there is
+  /// one. A failure after that is not tried again without the player.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hasProgress = AppScope.accountOf(context).progress != null;
+    final appeared = hasProgress && !_hadProgress;
+    _hadProgress = hasProgress;
+    if (appeared && _notSaved != null && !_saving) unawaited(_save());
+  }
 
   void _choose(int option) {
     setState(() => _answer = option);
@@ -212,7 +227,13 @@ class _MiniTaskState extends State<_MiniTask> {
     if (!mounted) return;
     setState(() {
       _saving = false;
-      _saveFailed = !saved;
+      // Without progress the ledger was never opened; otherwise the write
+      // failed.
+      _notSaved = saved
+          ? null
+          : account.progress == null
+              ? account.tradeBlock(market.nowMs()) ?? TradeBlock.loading
+              : TradeBlock.storage;
     });
   }
 
@@ -264,34 +285,28 @@ class _MiniTaskState extends State<_MiniTask> {
               ],
             ),
           ),
-        ] else if (_saveFailed)
-          ..._notSaved(l10n, account),
+        ] else if (_notSaved case final reason?)
+          ..._notSavedNote(l10n, reason),
       ],
     );
   }
 
-  List<Widget> _notSaved(AppLocalizations l10n, AccountController account) {
-    // Without progress the ledger was never opened; otherwise the write failed.
-    final block = account.progress == null
-        ? account.tradeBlock(AppScope.of(context).nowMs())
-        : TradeBlock.storage;
-    return [
-      const SizedBox(height: 4),
-      ReasonBox(switch (block) {
-        TradeBlock.storage => l10n.lessonNotSavedStorage,
-        TradeBlock.appOutdated => l10n.lessonNotSavedOutdated,
-        _ => l10n.lessonNotSavedNoAccount,
-      }),
-      if (block != TradeBlock.appOutdated) ...[
-        const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _saving ? null : () => unawaited(_save(again: true)),
-          style: fillButtonStyle(),
-          child: Text(l10n.offlineRetry),
-        ),
-      ],
-    ];
-  }
+  List<Widget> _notSavedNote(AppLocalizations l10n, TradeBlock reason) => [
+        const SizedBox(height: 4),
+        ReasonBox(switch (reason) {
+          TradeBlock.storage => l10n.lessonNotSavedStorage,
+          TradeBlock.appOutdated => l10n.lessonNotSavedOutdated,
+          _ => l10n.lessonNotSavedNoAccount,
+        }),
+        if (reason != TradeBlock.appOutdated) ...[
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _saving ? null : () => unawaited(_save(again: true)),
+            style: fillButtonStyle(),
+            child: Text(l10n.offlineRetry),
+          ),
+        ],
+      ];
 }
 
 /// One answer; once it is chosen, [why] says whether it is right.
