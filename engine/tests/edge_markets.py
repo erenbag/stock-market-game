@@ -81,6 +81,8 @@ def simulate(seed: bytes) -> Market:
             sign = {"up": 1, "down": -1, None: 0}[direction[e.template_id]]
             for company in targets:
                 add(company, e.kind, e.time_ms, sign)
+        # The surprise is hidden, but its sign is fair to use: the published net income,
+        # compared with the price just before the report, gives almost always the same sign.
         for r in out.earnings:
             add(r.company_id, "earnings", r.time_ms, 1 if r.surprise > 0 else -1)
     return Market(prices, tuple(items))

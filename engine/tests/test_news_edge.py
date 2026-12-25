@@ -24,7 +24,7 @@ from edge_markets import (
     simulate_all,
 )
 
-pytestmark = pytest.mark.slow  # ~20 s on eight free cores
+pytestmark = pytest.mark.slow  # ~30 s on 8 cores, ~105 s on 4
 
 SEEDS = [f"news-edge-seed-{i:04d}".encode() for i in range(1, 9)]
 NEWS = ("fundamental", "major", "long_term", "sector")
@@ -82,7 +82,7 @@ def test_a_rumor_is_worth_nothing_on_average(markets):
 
 
 def test_the_first_minutes_do_not_tell_the_rest_of_the_hour(markets):
-    # Directions, not sizes: with sizes the few major items decide the result.
+    # Directions of all items; sizes only without the few major items, which would decide it.
     def direction(m, x, a, b):
         move = m.change(x.company, x.first + a, x.first + b)
         return (move > 0) - (move < 0)
@@ -91,6 +91,11 @@ def test_the_first_minutes_do_not_tell_the_rest_of_the_hour(markets):
         (direction(m, x, 0, 2), direction(m, x, 2, HOUR)) for m, x in _items(markets, NEWS, HOUR)
     ]
     assert -0.10 < _correlation(pairs) < 0.10
+    sizes = [
+        (m.change(x.company, x.first, x.first + 2), m.change(x.company, x.first + 2, x.first + HOUR))
+        for m, x in _items(markets, ("fundamental", "long_term", "sector"), HOUR)
+    ]
+    assert -0.10 < _correlation(sizes) < 0.10
 
 
 def test_mean_jump_of_rumors_and_major_news(markets):
@@ -217,6 +222,7 @@ def test_rule_4_hold_stocks_with_running_good_long_term_news(markets):
 
 
 def test_rule_5_buy_wild_stocks_that_fell_without_news(markets, quiet):
+    # Weak alone: 3 of only 4 stocks, against a mean with them in it; the slope test covers it.
     def lowest_three(n, m, d):
         s = quiet[n]
         return sorted(MEMBERS[3], key=lambda c: s[c][d * 24] - s[c][(d - 3) * 24])[:3]
