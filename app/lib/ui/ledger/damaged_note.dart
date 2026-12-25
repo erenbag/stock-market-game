@@ -11,8 +11,8 @@ import '../theme.dart';
 import '../trade/sheet_widgets.dart';
 
 /// Puts a damaged ledger aside and opens a new account, after a question, or
-/// says that the ledger turned out to be sound. Part
-/// of the [ReasonBox] that says why.
+/// says that the ledger turned out to be sound. Part of the [ReasonBox] that
+/// says why.
 class StartOverButton extends StatefulWidget {
   const StartOverButton({super.key});
 

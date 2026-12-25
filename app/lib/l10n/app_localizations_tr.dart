@@ -865,6 +865,25 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.';
 
   @override
+  String get blockMarketReset =>
+      'Piyasa yeniden başladı. Yeni piyasada başlayınca işlem açılır.';
+
+  @override
+  String get marketResetTitle => 'Yeni piyasa';
+
+  @override
+  String marketResetBody(String cash) {
+    return 'Piyasa yeniden başladı. Yeni piyasada $cash TL ile başlıyorsun. Unvanın ve derslerin duruyor.';
+  }
+
+  @override
+  String get marketResetStart => 'Başla';
+
+  @override
+  String get marketResetFailed =>
+      'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
+
+  @override
   String get blockAppOutdated =>
       'Hesap kaydın uygulamanın daha yeni bir sürümüne ait. İşlem yapmak için uygulamayı güncelle.';
 

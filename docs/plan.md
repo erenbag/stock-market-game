@@ -259,7 +259,7 @@ Veri modeli [`veri-modeli.md`](veri-modeli.md)'ne dayanır (2026-12-23'te kesinl
 **Sonraki fazlara devreden kararlar** (gerekçe: [Faz 5 planı](superpowers/plans/2026-12-23-faz-5-islem.md) > Alan denetimi ve Kararlar):
 
 - Faz 6: temettü her seviyede ödenir; 2. seviyede neyin açılacağı (dersi ve gösterimi) Faz 6 planında sorulur. Seviye için geçmiş portföy değeri ayrı tabloda tutulmaz; `trades`, günlük mum ve NAV'dan kurulur. Takas süresi, stopaj, günlük fiyat sınırı ve seans saatleri oyunda yoktur; derslerde "Unutma: gerçek hayatta" notu olur.
-- Faz 7: Android yedeği kapalıdır, hesap gelince yeniden değerlendirilir ([`guvenlik.md`](guvenlik.md) > Yedekleme). "Sen yokken" özetinin verisi defterdedir. Piyasa sıfırlanırsa (`genesis --force`) uygulama eski portföyü yeni piyasaya uygular ve bunu fark edemez; yayından önce ele alınır.
+- Faz 7: Android yedeği kapalıdır, hesap gelince yeniden değerlendirilir ([`guvenlik.md`](guvenlik.md) > Yedekleme). "Sen yokken" özetinin verisi defterdedir. Piyasa sıfırlanırsa (`genesis --force`) uygulama bunu fark eder, eski defteri saklar ve yeni defter açar (#81, [`runbook.md`](runbook.md) 13.1).
 
 **Gereksinimler:** FR-04, 05, 06, 07, 08; NFR-13. **Güvenlik:** MASVS Faz 5 (depolama). **Yayın/işletme:** iç sürüm; şema sürümü ve göç yedeği (`VACUUM INTO`) cihazda.
 

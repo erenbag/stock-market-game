@@ -347,10 +347,10 @@ Tablo değişmez, şema v2 kalır, göç yoktur. Hepsi cihazda kalır, buluta gi
 
 | Anahtar | Değer | Kural |
 | --- | --- | --- |
-| `market_marker` | Defterin ait olduğu piyasanın izi: kimliği alfabe sırasında en küçük üç şirketin (dosyadaki sıraya bakılmaz) ilk günlük mumu (`<kod>:<zaman>:<açılış>:<en yüksek>:<en düşük>:<kapanış>`, şirketler <code>&#124;</code> ile ayrılır) | Yakalamadan önce karşılaştırılır; tutmazsa işlem kapanır, eski deftere hiçbir şey uygulanmaz. İzi olmayan eski defter bugünkü piyasayı benimser |
+| `market_marker` | Defterin ait olduğu piyasanın izi: kimliği alfabe sırasında en küçük üç şirketin (dosyadaki sıraya bakılmaz) ilk günlük mumu (`<kod>:<zaman>:<açılış>:<en yüksek>:<en düşük>:<kapanış>`, şirketler <code>&#124;</code> ile ayrılır) | Yakalamadan önce karşılaştırılır; tutmazsa işlem kapanır, eski deftere hiçbir şey uygulanmaz. İzi olmayan eski defter bugünkü piyasayı benimser. Yalnız izde yazılı üç şirkete bakılır: biri farklıysa piyasa başkadır; farklı olan yok ama biri dosyada yoksa bilinemez ve hiçbir şey kapanmaz. Yeni defterde ilk kayıtla aynı işlemde yazılır |
 | `away_since_ms` | Uygulama arka plana geçerken `market_cursor.applied_ms` | `away_total_kurus` ile aynı işlemde yazılır. Gösterilecek özet varken ya da sunucuya ulaşılmamışken değişmez, yoksa özet görülmeden silinirdi; özet görülünce onun bittiği ana ilerler |
 | `away_total_kurus` | O andaki toplam değer (kuruş) | Fiyatı bilinmeyen varlık varsa yazılmaz; özette değer değişimi satırı çıkmaz |
-| `tour_done` | Turun bittiği ya da geçildiği | Yoksa ve defterde hiç işlem yoksa tur başlar |
+| `tour_done` | Turun bittiği ya da geçildiği | Yoksa ve defterde hiç işlem yoksa tur başlar. Piyasa sıfırlanınca taşınır; eski defterde işlem varsa `1` yazılır, yoksa eski oyuncuya tur yeniden başlardı |
 | `guest_warned` | Misafir uyarısının gösterildiği | Uyarı ilk işlemden sonra bir kez çıkar; işlemi olan eski defterde de bir kez |
 | `cloud_version` (Bölüm C) | Telefonun bildiği son bulut sürümü | Başarılı yükleme ve geri yüklemede yazılır; yoksa telefon hiç eşitlenmemiştir |
 | `cloud_changed` (Bölüm C) | Son yüklemeden beri oyuncunun işi (emir, ders) olduğu | Oyuncunun işiyle aynı işlemde yazılır, yükleme o hâli kapsıyorsa silinir |
@@ -577,6 +577,14 @@ Tekrar çalışma güvenlidir: imleç uygulanmış olayları aralığın dışı
 - Cihazda daha yeni bir şema varsa (eski uygulama sürümü) veritabanı açılmaz (`LedgerTooNew`), güncelleme istenir.
 - Açılamayan veritabanı **silinmez ve sıfırlanmaz**.
 - **Yeniden başlama:** yalnız bozuk defterde (`isLedgerDamaged`: `SQLITE_CORRUPT`, `SQLITE_NOTADB`, `LedgerVersionMismatch`) ve oyuncu ikinci kez onaylayınca. Hasarı ders ya da seviye kaydı da ortaya çıkarabilir; bulununca, dosya yeniden açılabilse de yeniden başlayana ya da uygulama kapanana kadar hatırlanır. Hata tek seferlik ve yanlış olabilir; bu yüzden onaydan sonra defter önce yeniden açılıp denetlenir (`PRAGMA integrity_check` ve `runAudit`). İkisi de temizse defter kalır, oyuncu kaldığı yerden devam eder; hasar bulunur ya da denetim çalışamazsa aşağıdaki gibi taşınır. `AccountController.startOver` bağlantıyı kapatır, `archiveLedger` dosyayı yanındaki `ledger-damaged-<n>` klasörüne taşır, sonra ilk açılıştaki gibi yeni defter kurulur. Önce `-shm`, `-wal` ve `-journal`, en son asıl dosya taşınır: yarıda kalırsa asıl dosya yerindedir, sonraki deneme aynı klasörde tamamlar ve yeni defterin yanında eski günlük kalmaz. Klasördeki hiçbir dosyanın üzerine yazılmaz.
+- **Yeni piyasa:** `market_marker` tutmuyorsa (`marketReset`) hesap, hareketler ve bekleyen özet gösterilmez, eski deftere piyasadan hiçbir şey uygulanmaz ve seviye değerlendirilmez; ders tamamlanabilir. Oyuncu onaylayınca `AccountController.startInNewMarket` şu sırayla çalışır:
+  1. Taşınacaklar `ledger-carry.json` dosyasına yazılır (önce `.tmp`, sonra ad değişir): seviye, biten dersler, görülen pop-up'lar, `level_shown`, `tour_done`, `guest_warned`. Para, hisse, emir, haber ve ayrılma işaretleri taşınmaz.
+  2. `PRAGMA wal_checkpoint(TRUNCATE)` günlüğün tamamını asıl dosyaya geçirir; `busy` dönerse durulur. Bağlantı kapanır.
+  3. Defter `ledger-market-<n>` klasörüne taşınır. Bozuk olmayan bir defterin yanında dolu bir `-wal` ya da `-journal` varsa `archiveLedger` reddeder: günlük önce taşınıp uygulama ölseydi, defter son işlemleri olmadan sorunsuzmuş gibi açılırdı.
+  4. Yeni defterin ilk kaydı, izi ve taşınanlar **tek işlemde** yazılır; `attained_ms`, `completed_ms` ve `seen_ms` yeni imleçtir. Yeni piyasanın ilk tick'i henüz yoksa bu, sonraki bir açılışta olabilir.
+  5. `ledger-carry.json` silinir. Defter açıldığında ilk kaydı varsa da silinir: yarıda kalmış bir geçişten kalmıştır.
+
+  Uygulama hangi adımda ölürse ölsün ya eski defter tam ve yerindedir (pencere yeniden gelir) ya da yeni defter taşınanlarla kurulur. Dosya okunamayacak kadar bozuksa hata günlüğe yazılır ve oyuncu 1. seviyeden başlar; eski defter klasörde durur.
 - **Taşınan defterin klasörü** nedeni söyler (Faz 7): bozuk defter `ledger-damaged-<n>`, sıfırlanan piyasanın defteri `ledger-market-<n>`, hesaptaki kopya seçilince telefondaki `ledger-replaced-<n>` (Bölüm C).
 
 ## 9. Defter test listesi

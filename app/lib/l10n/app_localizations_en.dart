@@ -869,6 +869,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your saved account is fine. You can go on where you left off.';
 
   @override
+  String get blockMarketReset =>
+      'The market has started again. Trading opens when you start in the new one.';
+
+  @override
+  String get marketResetTitle => 'New market';
+
+  @override
+  String marketResetBody(String cash) {
+    return 'The market has started again. You begin in the new one with $cash TL. Your title and your lessons stay.';
+  }
+
+  @override
+  String get marketResetStart => 'Start';
+
+  @override
+  String get marketResetFailed =>
+      'Starting in the new market did not work. Your old account is still in place; try again in a moment.';
+
+  @override
   String get blockAppOutdated =>
       'Your saved account belongs to a newer version of the app. Update the app to trade.';
 

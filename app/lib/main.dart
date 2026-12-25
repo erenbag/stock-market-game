@@ -12,6 +12,7 @@ import 'app_scope.dart';
 import 'app_version.dart';
 import 'config/game_config.g.dart';
 import 'data/ledger/ledger_archive.dart';
+import 'data/ledger/ledger_carry.dart';
 import 'data/ledger/ledger_database.dart';
 import 'data/market_repository.dart';
 import 'data/server_clock.dart';
@@ -22,6 +23,7 @@ import 'ui/app_shell.dart';
 import 'ui/education/lesson_popup.dart';
 import 'ui/education/lesson_screen.dart';
 import 'ui/fund/fund_screen.dart';
+import 'ui/ledger/market_reset_dialog.dart';
 import 'ui/level/level_up_dialog.dart';
 import 'ui/stock/stock_screen.dart';
 import 'ui/theme.dart';
@@ -69,6 +71,7 @@ Future<void> main() async {
     market: market,
     openLedger: () => LedgerDatabase.open(ledgerFile),
     archiveLedger: (reason) => archiveLedger(ledgerFile, reason),
+    carry: ProgressCarry(File(p.join(supportDir.path, 'ledger-carry.json'))),
   );
   return (market: market, account: account);
 }
@@ -98,6 +101,7 @@ class StockGameApp extends StatefulWidget {
 
 class _StockGameAppState extends State<StockGameApp> {
   final _lessonOffers = LessonOffers();
+  final _marketResetWindow = MarketResetWindow();
   final _levelUpWindow = LevelUpWindow();
 
   @override
@@ -116,7 +120,7 @@ class _StockGameAppState extends State<StockGameApp> {
           ...GlobalMaterialLocalizations.delegates,
         ],
         home: AppShell(),
-        navigatorObservers: [_lessonOffers, _levelUpWindow],
+        navigatorObservers: [_marketResetWindow, _lessonOffers, _levelUpWindow],
         onGenerateRoute: (settings) {
           final id = settings.arguments;
           if (id is! String) return null;

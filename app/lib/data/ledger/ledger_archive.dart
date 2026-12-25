@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'ledger_database.dart' show LedgerDatabase;
+
 /// Why a ledger was put aside. The names are part of the folder names.
 enum ArchiveReason {
   /// SQLite cannot read it.
@@ -26,6 +28,11 @@ enum ArchiveReason {
 /// still in its place, and the next call moves the rest to the same folder. A
 /// new ledger thus never meets the files of the old one, which SQLite would
 /// apply to it. Nothing in a folder is ever replaced.
+///
+/// Unless it is damaged, all of the ledger must be in its file, see
+/// [LedgerDatabase.emptyLog]; this throws a [StateError] if not. Moving a log
+/// with trades first would leave, if the app dies then, a ledger that opens as
+/// if they had never been.
 Future<Directory> archiveLedger(File ledger, ArchiveReason reason) async {
   final beside = [
     // `-journal` is there if the app died before the ledger used a log.
@@ -33,6 +40,13 @@ Future<Directory> archiveLedger(File ledger, ArchiveReason reason) async {
       if (await File('${ledger.path}$suffix').exists())
         File('${ledger.path}$suffix'),
   ];
+  if (reason != ArchiveReason.damaged) {
+    for (final file in beside) {
+      if (!file.path.endsWith('-shm') && await file.length() > 0) {
+        throw StateError('the ledger was not closed cleanly');
+      }
+    }
+  }
   final folder = await _folderFor(ledger, reason, beside);
   await folder.create();
   for (final file in [...beside, ledger]) {

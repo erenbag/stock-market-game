@@ -256,6 +256,17 @@ class LedgerDatabase extends _$LedgerDatabase {
     }
   }
 
+  /// Writes all of the log into the file of the ledger, so that this is whole
+  /// without the files beside it. Throws if that cannot be done now.
+  Future<void> emptyLog() async {
+    final result =
+        await customSelect('PRAGMA wal_checkpoint(TRUNCATE)').getSingle();
+    // Without a log the other two columns are -1.
+    if (result.read<int>('busy') != 0) {
+      throw StateError('the log of the ledger is in use');
+    }
+  }
+
   /// Whether the ledger has its starting state.
   Future<bool> isInitialized() async =>
       (await customSelect('SELECT 1 FROM meta').get()).isNotEmpty;

@@ -1409,6 +1409,36 @@ abstract class AppLocalizations {
   /// **'Hesap kaydın sağlam, kaldığın yerden devam edebilirsin.'**
   String get startOverKept;
 
+  /// No description provided for @blockMarketReset.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa yeniden başladı. Yeni piyasada başlayınca işlem açılır.'**
+  String get blockMarketReset;
+
+  /// No description provided for @marketResetTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni piyasa'**
+  String get marketResetTitle;
+
+  /// No description provided for @marketResetBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa yeniden başladı. Yeni piyasada {cash} TL ile başlıyorsun. Unvanın ve derslerin duruyor.'**
+  String marketResetBody(String cash);
+
+  /// No description provided for @marketResetStart.
+  ///
+  /// In tr, this message translates to:
+  /// **'Başla'**
+  String get marketResetStart;
+
+  /// No description provided for @marketResetFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
+  String get marketResetFailed;
+
   /// No description provided for @blockAppOutdated.
   ///
   /// In tr, this message translates to:

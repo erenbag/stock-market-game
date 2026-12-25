@@ -9,7 +9,9 @@ import '../../domain/day_closes.dart';
 import '../../domain/lesson.dart';
 import '../../domain/level_condition.dart';
 import '../../domain/level_rules.dart';
+import '../../domain/market_marker.dart';
 import '../market_snapshot.dart';
+import 'ledger_carry.dart';
 import 'ledger_database.dart';
 import 'ledger_rows.dart';
 
@@ -102,6 +104,9 @@ class ProgressStore {
   static const _levelShown = 'level_shown';
   static const _awaySince = 'away_since_ms';
   static const _awayTotal = 'away_total_kurus';
+  static const _marketMarker = 'market_marker';
+  static const _tourDone = 'tour_done';
+  static const _guestWarned = 'guest_warned';
 
   final LedgerDatabase _db;
   final LedgerRows _rows;
@@ -170,6 +175,65 @@ class ProgressStore {
         if (storedMs != null && storedMs > sinceMs) return;
         await _rows.writeSetting(_awaySince, sinceMs);
         await _rows.writeSetting(_awayTotal, totalKurus);
+      });
+
+  /// Gives a new ledger its starting state at [marketMs], the marker of its
+  /// market and what the player brings along from another one; all of it or
+  /// nothing.
+  Future<void> start(
+          {required int marketMs,
+          String? marketMarker,
+          CarriedProgress? carried}) =>
+      _db.transaction(() async {
+        await _db.ensureInitialized(marketMs: marketMs);
+        if (marketMarker != null) {
+          await _rows.writeSetting(_marketMarker, marketMarker);
+        }
+        if (carried == null) return;
+        for (var level = await _rows.readLevel() + 1;
+            level <= carried.level;
+            level++) {
+          await _rows.writeLevel(level, marketMs);
+        }
+        for (final id in carried.lessons) {
+          await _rows.writeLessonDone(id, marketMs);
+        }
+        for (final id in carried.popups) {
+          await _rows.writePopupSeen(id, marketMs);
+        }
+        for (final MapEntry(:key, :value) in carried.settings.entries) {
+          await _rows.writeSetting(key, value);
+        }
+      });
+
+  /// Whether the ledger belongs to the market of [s]. One without a marker
+  /// takes that market, if it can be told.
+  Future<MarketMatch> checkMarket(MarketSnapshot s) =>
+      _db.transaction(() async {
+        final stored = (await _rows.readSettings())[_marketMarker];
+        if (stored != null) return matchMarket(stored, s);
+        final marker = marketMarker(s);
+        if (marker == null) return MarketMatch.unknown;
+        await _rows.writeSetting(_marketMarker, marker);
+        return MarketMatch.same;
+      });
+
+  /// What [start] gives to the ledger of the next market: nothing about news,
+  /// absences or anything else that happened in this one.
+  Future<CarriedProgress> loadCarried() => _db.transaction(() async {
+        final settings = await _rows.readSettings();
+        return CarriedProgress(
+          level: await _rows.readLevel(),
+          lessons: [...(await _rows.readLessonsDone()).keys],
+          popups: [...await _rows.readPopupsSeen()],
+          settings: {
+            for (final key in const [_levelShown, _tourDone, _guestWarned])
+              key: ?settings[key],
+            // The new ledger has no trade, which is how a new player looks.
+            if (!settings.containsKey(_tourDone) && await _rows.hasTrade())
+              _tourDone: '1',
+          },
+        );
       });
 
   /// The row could never be removed again. The id stays out of the error,

@@ -7,6 +7,7 @@ import '../domain/lesson.dart';
 import '../l10n/app_localizations.dart';
 import 'education/education_screen.dart';
 import 'education/lesson_popup.dart';
+import 'ledger/market_reset_dialog.dart';
 import 'level/level_up_dialog.dart';
 import 'monitor/monitor_screen.dart';
 import 'office/office_screen.dart';
@@ -42,6 +43,7 @@ class _AppShellState extends State<AppShell> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final account = AppScope.accountOf(context);
+    MarketResetWindow.accountChanged(context, account);
     LevelUpWindow.accountChanged(context, account);
     if (!account.hasDividend) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {

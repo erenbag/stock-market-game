@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'data/ledger/audit.dart';
 import 'data/ledger/ledger_archive.dart';
+import 'data/ledger/ledger_carry.dart';
 import 'data/ledger/ledger_database.dart';
 import 'data/ledger/ledger_store.dart';
 import 'data/ledger/progress_store.dart';
@@ -14,6 +15,7 @@ import 'domain/account.dart';
 import 'domain/away_summary.dart';
 import 'domain/catch_up_result.dart';
 import 'domain/market_events.dart';
+import 'domain/market_marker.dart';
 import 'domain/market_playback.dart';
 import 'domain/movement.dart';
 import 'domain/news_feed.dart';
@@ -41,6 +43,11 @@ enum TradeBlock {
   /// [AccountController.startOver] or a restart of the app, even if the file
   /// opens again: only some of its pages may be damaged.
   ledgerDamaged,
+
+  /// The market was started anew and the ledger belongs to the one before.
+  /// Nothing of the new one is applied to it. It stays that way until
+  /// [AccountController.startInNewMarket].
+  marketReset,
 
   /// The ledger is from a newer version of the app, which has to be updated.
   appOutdated,
@@ -85,10 +92,12 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     required MarketController market,
     required Future<LedgerDatabase> Function() openLedger,
     Future<void> Function(ArchiveReason reason)? archiveLedger,
+    ProgressCarry? carry,
     this.openTimeout = const Duration(seconds: 30),
   })  : _market = market, // ignore: prefer_initializing_formals
         _openLedger = openLedger, // ignore: prefer_initializing_formals
-        _archiveLedger = archiveLedger { // ignore: prefer_initializing_formals
+        _archiveLedger = archiveLedger, // ignore: prefer_initializing_formals
+        _carry = carry { // ignore: prefer_initializing_formals
     // Not in [start], which waits for the first frame: a pause before that
     // counts too.
     WidgetsBinding.instance.addObserver(this);
@@ -109,6 +118,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// start over.
   final Future<void> Function(ArchiveReason reason)? _archiveLedger;
 
+  /// Null only in tests that never start in a new market.
+  final ProgressCarry? _carry;
+
   /// An open that takes longer is given up as a storage failure, so that it
   /// cannot hold the queue for ever.
   final Duration openTimeout;
@@ -120,6 +132,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _hasDividend = false;
   ProgressState? _progress;
+
+  /// The market data that the ledger was last found to belong to, or not to be
+  /// known to belong to another market. Nothing else is applied to it.
+  MarketSnapshot? _matched;
 
   /// The market data and the market day of the cursor at the last evaluation of
   /// the level. Not a memory of the days it saw: older data may lack some.
@@ -174,21 +190,22 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   bool _lateOpen = false;
 
   /// The account after the last applied event or order; null until the first
-  /// market data has been applied.
+  /// market data has been applied, and while it belongs to another market.
   AccountState? get account => _account;
 
   /// Every market event applied since the app started, oldest first, those
   /// applied by an order included. It only grows: a screen that remembers how
-  /// many it has shown finds the new ones behind them. Only [startOver] empties
-  /// it, because the orders of a new ledger have the same ids again.
+  /// many it has shown finds the new ones behind them. Only [startOver] and
+  /// [startInNewMarket] empty it, because the orders of a new ledger have the
+  /// same ids again.
   List<AppliedEvent> get appliedEvents => _events;
 
   /// The last 20 trades and dividends, newest first. The same list as long as
   /// there is no new one.
   List<Movement> get movements => _movements;
 
-  /// Level, lessons and marks; null as long as [account] is. The check of the
-  /// next level follows a moment after the first one.
+  /// Level, lessons and marks; null until the ledger has been read. The check
+  /// of the next level follows a moment after the first one.
   ProgressState? get progress => _progress;
 
   /// Whether a dividend has ever been paid, also one that is no longer among
@@ -220,6 +237,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         ? AccountStatus.clockBehind
         : AccountStatus.ready;
   }
+
+  /// Whether trading is closed because of [TradeBlock.marketReset].
+  bool get marketReset => _failure?.block == TradeBlock.marketReset;
 
   bool canTrade(int nowMs) => tradeBlock(nowMs) == null;
 
@@ -327,6 +347,58 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     }
     return true;
   }
+
+  /// Puts the ledger of the market before aside and opens one for the present
+  /// market, with the starting cash. Titles, lessons and pop-ups stay, money,
+  /// holdings and orders do not. Does nothing unless [marketReset].
+  ///
+  /// The result is whether the old ledger was moved; if not, it is still in its
+  /// place and this can be called again. The app may die at any point: either
+  /// the old ledger is whole and in its place, or the next start opens the new
+  /// one with what [ProgressCarry] kept.
+  Future<bool> startInNewMarket() => _enqueue(() async {
+        final archive = _archiveLedger;
+        final carry = _carry;
+        if (_disposed || !marketReset || archive == null || carry == null) {
+          return false;
+        }
+        final snapshot = _market.snapshot;
+        if (snapshot == null) return false;
+        final visit = _checkedVisit;
+        try {
+          final ledger = _ledger ??= await _open();
+          final progress = ProgressStore(ledger);
+          // The sync that follows new market data may still be waiting.
+          if (await progress.checkMarket(snapshot) != MarketMatch.other) {
+            return false;
+          }
+          await carry.write(await progress.loadCarried());
+          await ledger.emptyLog();
+          await ledger.close();
+          _ledger = null;
+          await archive(ArchiveReason.market);
+        } on Object catch (e, st) {
+          if (isLedgerDamaged(e)) {
+            _fail(e, st);
+          } else if (e is! _OpenTimeout && !isLedgerStorageFailure(e)) {
+            _report(e, st);
+          }
+          // Lessons can still be stored in it.
+          if (_ledger == null && !_isDamaged && _dataReady) {
+            await _catchUp(snapshot, _market.nowMs());
+          }
+          _publish(changed: false);
+          return false;
+        }
+        _forgetLedger();
+        if (_dataReady) {
+          await _catchUp(snapshot, _market.nowMs());
+          await _caughtUp(visit);
+        }
+        _publish(changed: true);
+        _requestEvaluation();
+        return true;
+      });
 
   /// The orders and cancellations of [LedgerStore], at the time and with the
   /// market data of the moment they start. Any failure to use the ledger is
@@ -640,8 +712,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   bool get _isDamaged => _failure?.block == TradeBlock.ledgerDamaged;
 
   /// The answer to an order that the ledger could not take.
-  OrderRejected get _refused => OrderRejected(
-      _isDamaged ? TradeError.ledgerDamaged : TradeError.storage);
+  OrderRejected get _refused => OrderRejected(switch (_failure?.block) {
+        TradeBlock.ledgerDamaged => TradeError.ledgerDamaged,
+        TradeBlock.marketReset => TradeError.marketReset,
+        _ => TradeError.storage,
+      });
 
   // --------------------------------------------------------------- progress
 
@@ -711,6 +786,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         _ledger == null ||
         _failure != null ||
         snapshot == null ||
+        // It may have come after the last catch-up.
+        !identical(snapshot, _matched) ||
         account == null) {
       return null;
     }
@@ -765,6 +842,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _absence = _Absence.told;
       return;
     }
+    // The sync that follows new market data comes back here.
+    if (!identical(snapshot, _matched)) return;
     try {
       final stored = await ProgressStore(ledger).loadStored();
       AwaySummary? summary;
@@ -830,10 +909,11 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   // ----------------------------------------------------------------- ledger
 
   /// Whether a catch-up at [nowMs] has something to write: an event, or a
-  /// cursor that lags. Looks at the loaded account only, not at the ledger.
+  /// cursor that lags, or whether [snapshot] has not been matched yet. Looks at
+  /// the loaded account only, not at the ledger.
   bool _isDue(MarketSnapshot snapshot, int nowMs, {required bool flushCursor}) {
     final account = _account;
-    if (account == null) return true;
+    if (account == null || !identical(snapshot, _matched)) return true;
     try {
       final targetMs = catchUpTarget(snapshot, nowMs);
       if (targetMs == null || targetMs <= account.cursorMs) return false;
@@ -854,21 +934,37 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// [_failure].
   ///
   /// A new ledger stays empty, and [account] null, while no tick has been
-  /// published at [nowMs].
+  /// published at [nowMs]. One of another market is left as it is.
   Future<void> _catchUp(MarketSnapshot snapshot, int nowMs) async {
     try {
       var ledger = _ledger;
+      final isOpened = ledger == null;
       if (ledger == null) {
         ledger = _ledger = await _open();
         unawaited(_reportAudit(ledger));
       }
-      if (!await ledger.isInitialized()) {
+      final isNew = !await ledger.isInitialized();
+      if (isNew) {
         final tickMs = catchUpTarget(snapshot, nowMs);
         if (tickMs == null) {
           _failure = null;
           return;
         }
-        await ledger.ensureInitialized(marketMs: tickMs);
+        await ProgressStore(ledger).start(
+            marketMs: tickMs,
+            marketMarker: marketMarker(snapshot),
+            carried: await _readCarried());
+      }
+      // The ledger has it, or it is of a change that was not completed.
+      if (isNew || isOpened) await _carry?.clear();
+      if (!identical(snapshot, _matched)) {
+        final progress = ProgressStore(ledger);
+        if (await progress.checkMarket(snapshot) == MarketMatch.other) {
+          _progress ??= await progress.loadStored();
+          _leaveMarket();
+          return;
+        }
+        _matched = snapshot;
       }
       final store = LedgerStore(ledger);
       final result = await store.catchUp(snapshot, nowMs);
@@ -883,6 +979,29 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     } on Object catch (e, st) {
       _fail(e, st);
     }
+  }
+
+  Future<CarriedProgress?> _readCarried() async {
+    try {
+      return await _carry?.read();
+    } on FormatException catch (e, st) {
+      // The player must be able to go on; the old ledger still has it.
+      _report(e, st);
+      return null;
+    }
+  }
+
+  /// The ledger is of another market: its holdings have no price in this one
+  /// and what happened in it is no longer worth telling.
+  void _leaveMarket() {
+    _failure = const _Failure(TradeBlock.marketReset, retryable: false);
+    _account = null;
+    _movements = const [];
+    _movementsStale = true;
+    _hasDividend = false;
+    _pricesMissing = false;
+    _awaySummary = null;
+    _absence = _Absence.unknown;
   }
 
   Future<void> _load(LedgerStore store) async {
@@ -981,6 +1100,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     _hasDividend = false;
     _progress = null;
     _evaluatedAt = null;
+    _matched = null;
+    _awaySummary = null;
     _pricesMissing = false;
     _failure = null;
   }
