@@ -11,6 +11,21 @@ plugins {
 val debugSigning = providers.gradleProperty("debugSigning").orNull == "true"
 val uploadKeyFields = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
 
+/** This checkout, the main one and every other worktree of the same repository. */
+fun checkouts(): List<File> {
+    val here = rootProject.projectDir.parentFile.parentFile
+    val git = here.resolve(".git") // a folder, or in a worktree a file with "gitdir: <path>"
+    val common = if (git.isFile) {
+        here.resolve(git.readText().removePrefix("gitdir:").trim()).normalize().parentFile.parentFile
+    } else {
+        git
+    }
+    val worktrees = common.resolve("worktrees").listFiles().orEmpty()
+        .filter { it.resolve("gitdir").isFile }
+        .map { it.resolve(it.resolve("gitdir").readText().trim()).normalize().parentFile }
+    return (listOf(here, common.parentFile) + worktrees).map { it.canonicalFile }
+}
+
 /** Reads the upload key, or throws with a reason; never puts a value of the file into a message. */
 fun readUploadKey(): Map<String, String> {
     val variable = "STOCKGAME_KEY_PROPERTIES"
@@ -23,7 +38,6 @@ fun readUploadKey(): Map<String, String> {
                 "Yalniz olcum icin derliyorsan -PdebugSigning=true ekle.",
         )
     }
-    val repository = rootProject.projectDir.parentFile.parentFile.canonicalFile
     val file = File(path)
     if (!file.isAbsolute || !file.isFile) {
         throw GradleException("$variable bir dosyanin tam yolu olmali; bulunamadi: $path")
@@ -43,8 +57,11 @@ fun readUploadKey(): Map<String, String> {
     if (!store.isFile) {
         throw GradleException("$path icindeki storeFile bulunamadi. Yolda \\ yerine / kullan.")
     }
-    if (listOf(file, store).any { it.canonicalFile.startsWith(repository) }) {
-        throw GradleException("Yukleme anahtari ve $variable dosyasi deponun disinda durmali.")
+    val inside = checkouts().firstOrNull { checkout ->
+        listOf(file, store).any { it.canonicalFile.startsWith(checkout) }
+    }
+    if (inside != null) {
+        throw GradleException("Yukleme anahtari ve $variable dosyasi deponun disinda durmali; icinde: $inside")
     }
     return uploadKeyFields.associateWith { values.getProperty(it) } + ("storeFile" to store.path)
 }
