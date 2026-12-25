@@ -6,6 +6,7 @@ import 'package:stockgame/config/game_config.g.dart';
 void main() {
   final manifest =
       File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+  final gradle = File('android/app/build.gradle.kts').readAsStringSync();
 
   test('only the INTERNET permission is requested', () {
     final permissions = RegExp(r'<uses-permission[^>]*android:name="([^"]+)"')
@@ -13,6 +14,28 @@ void main() {
         .map((m) => m.group(1))
         .toList();
     expect(permissions, ['android.permission.INTERNET']);
+  });
+
+  // NFR-12: a Flutter upgrade must not change the oldest supported Android.
+  test('the oldest supported Android is API 24', () {
+    expect(
+      RegExp(r'^\s*minSdk\s*=\s*(.+)$', multiLine: true)
+          .allMatches(gradle)
+          .map((m) => m.group(1)!.trim())
+          .toList(),
+      ['24'],
+    );
+  });
+
+  test('a release build uses the debug key only when asked to', () {
+    expect(gradle, contains('STOCKGAME_KEY_PROPERTIES'));
+    expect(
+      RegExp(r'^.*getByName\("debug"\).*$', multiLine: true)
+          .allMatches(gradle)
+          .map((m) => m.group(0)!.trim())
+          .toList(),
+      ['debugSigning -> signingConfigs.getByName("debug")'],
+    );
   });
 
   test('cleartext traffic is disabled on the application', () {

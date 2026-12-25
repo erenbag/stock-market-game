@@ -31,6 +31,8 @@ app/.dart_tool/
 app/.flutter-plugins
 app/.flutter-plugins-dependencies
 app/build/
+*.aab
+*.apk
 app/.packages
 app/android/.gradle/
 app/android/local.properties
@@ -39,7 +41,9 @@ app/ios/Runner/GoogleService-Info.plist
 app/ios/Pods/
 *.jks
 *.keystore
-key.properties
+*key.properties
+*.p12
+*.pfx
 
 # IDE / OS
 .idea/
