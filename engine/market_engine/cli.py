@@ -25,7 +25,7 @@ from market_engine.fetch import fetch_site
 from market_engine.health import incident_action, manifest_generated_at_ms, parse_issues
 from market_engine.history import generate_genesis
 from market_engine.news import HOUR_MS
-from market_engine.news_v2 import genesis_schedule, passed_switches, schedule_for
+from market_engine.news_v2 import genesis_schedule, passed_switches, schedule_for, utc_text
 from market_engine.publish import (
     WINDOW_MS,
     PublicData,
@@ -230,6 +230,12 @@ def _advance(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     schedule = schedule_for(saved)
     prev = read_previous(args.out)
     _check_in_step(prev.manifest, state.t_ms, args.out)
+    published_at = prev.manifest.get("generated_at_ms")
+    # Only a time given by hand: the clock may be before the launch genesis was dated to.
+    if args.now is not None and type(published_at) is int and now_ms < published_at:
+        raise UsageError(
+            f"--now {utc_text(now_ms)} is before the last publication ({utc_text(published_at)})"
+        )
     sim = live_simulator(seed, schedule)
     until = ceil_window(now_ms + cfg.window_hours * HOUR_MS)
     state, windows = advance_published(

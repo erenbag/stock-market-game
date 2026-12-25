@@ -317,6 +317,25 @@ def test_published_prices_that_would_change_exit_3(new, place, live, capsys):
     assert str(LAST) in err
 
 
+def test_a_time_before_the_last_publication_exits_2(new, place, live, capsys):
+    # It would keep candles the publication has dropped, and a later restore would stop falsely.
+    live((2, SWITCH))
+    base = place(new.state(3), new.out(4))
+    err = refused(capsys, base, lambda: advance(base, 3), 2)
+    assert "--now" in err
+    assert "2027-01-01T18:00:00Z" in err and "2027-01-02T00:00:00Z" in err
+
+
+def test_the_clock_may_be_before_the_launch(old, place, live, monkeypatch):
+    # Genesis dates its publication to a launch that may still be hours away (runbook 14); the
+    # first scheduled runs come before it.
+    base = place(old.state(0), old.out(0))
+    monkeypatch.setattr("market_engine.cli.time.time_ns", lambda: (LAUNCH - 3 * HOUR) * 10**6)
+    assert run(base, "advance") == 0
+    manifest = json.loads((base / "out" / "manifest.json").read_bytes())
+    assert manifest["generated_at_ms"] == LAUNCH - 3 * HOUR
+
+
 def test_an_unreadable_published_window_exits_3(new, place, live, capsys):
     live((2, SWITCH))
     base = place(new.state(3), new.out(4))
