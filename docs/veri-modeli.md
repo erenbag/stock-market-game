@@ -24,6 +24,7 @@ Motor fiyatı zaten kuruş tamsayı yayımlar; uygulamada ondalıktan dönüşü
 | Mum (zarar kes yedeği) | `candles/1h` (son 31 gün), `candles/1d` (tümü) | kuruş |
 | Fon NAV | `funds.json`: `{fund_id: [[day_ms, nav_e4]]}`. Değerleme: `day_ms ≤ now` olan en son NAV. Emir: emirden sonraki ilk NAV (§7) | TL × 10⁴ |
 | Temettü | `corporate.json` > `dividends`: `company_id`, `ex_ms`, `amount_per_share_kurus`; `announce_ms`'ten 400 gün sonrasına kadar dosyada kalır (ex = duyuru + 2 gün → ex'ten sonra ≈ 398 gün) | kuruş/hisse |
+| Bilanço (Faz 6: haber ve değer tablosu) | `corporate.json` > `earnings`: `company_id`, `time_ms`, `net_income_kurus` (negatif olabilir), `book_value_per_share_kurus`; hisse sayısı `universe.json` > `shares_outstanding` | kuruş |
 | Başlangıç parası | `GameConfig.startingCashKurus` (`config/game.json` > `starting_cash` × 100) | kuruş |
 | Komisyon oranı | `GameConfig.commissionPpm` (milyonda; 1000 = binde 1) | ppm |
 | Yoğunlaşma eşiği | `GameConfig.concentrationWarnBp` (on binde; 5000 = %50) | baz puan |
@@ -40,8 +41,10 @@ Hesaplar; yuvarlama yönü (`half_up`, `floor`) ADR-0005'teki kuraldır, burada 
 | Pozisyon değeri | hisse: `qty × fiyat`; fon: `half_up(qty × nav_e4 / 10⁸)` |
 | Portföy değeri | `bakiye + Σ pozisyon değeri` (bloke tutar bakiyenin içindedir) |
 | Yoğunlaşma uyarısı | Alım sonrası bu hissenin değeri, alım sonrası portföy değerinin `concentration_warn_bp` payını **aşarsa** "Emin misin?" sorulur; alım engellenmez |
+| F/K (Faz 6, yalnız gösterim) | `half_up(fiyat × hisse sayısı / (son 4 bilançonun net kârı × 13))`; 4 bilanço yoksa ya da toplam `≤ 0` ise yok |
+| PD/DD (Faz 6, yalnız gösterim) | `half_up(fiyat / son defter değeri)`; bilanço yoksa ya da değer 0 ise yok |
 
-Temettü maliyeti düşürmez; ayrı gelir olarak görünür.
+Oranlar iki ondalığa yuvarlanır ve saklanmaz. Temettü maliyeti düşürmez; ayrı gelir olarak görünür.
 
 ## 3. ER diyagramı
 
@@ -333,10 +336,10 @@ BEGIN SELECT RAISE(ABORT, 'progress_no_delete'); END;
 v2 yalnız ekler: `level_events`, `lesson_popups` ve ilerleme tetikleyicileri. `progress`, `lesson_progress` ve `settings` tabloları v1'deki gibidir.
 
 - **Seviye:** seviye atlanırken tek işlemde önce `level_events` satırı, sonra `progress.level + 1` yazılır. `attained_ms` şartların sağlandığı andır, uygulamanın açıldığı an değil. Unvan geri alınmaz.
-- **Şartlar veritabanında değildir:** `config/levels.json`'dadır; `scripts/sync_config.py` onlardan `app/lib/config/level_rules.g.dart` dosyasını üretir (bu kısım kodda var). Rakam değişince kazanılmış satırlar kalır.
+- **Şartlar veritabanında değildir:** `config/levels.json`'dadır; `scripts/sync_config.py` onlardan `app/lib/config/level_rules.g.dart` dosyasını üretir. Rakam değişince kazanılmış satırlar kalır.
 - **Portföy geçmişi saklanmaz:** gün kapanışları `trades`, `cash_ledger`, günlük mum ve NAV'dan yeniden kurulur.
 - **Zaman:** `completed_ms` ve `seen_ms`, yazıldığı andaki `market_cursor.applied_ms`'tir; cihaz saatinden etkilenmez.
-- **`settings` anahtarları** (cihazda kalır, eşitlenmez): `news_seen_ms`, `news_seen_ms:<şirket>`, `level_shown`.
+- **`settings` anahtarları** (cihazda kalır, eşitlenmez): `news_seen_ms` (Haber sekmesinde görülen en yeni haberin zamanı), `news_seen_ms:<şirket>` (aynısı hisse penceresi için), `level_shown` (penceresi gösterilen en yüksek seviye). Haber işareti yoksa defterin açılışından 24 saat öncesine kadarki haberler görülmüş sayılır. Sunucuya ulaşılmadan haber işareti yazılmaz.
 
 ## 5. Değişmezler ve denetim sorguları
 

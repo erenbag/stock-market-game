@@ -28,8 +28,22 @@ Hazırlık: Ayarlar > Erişilebilirlik > TalkBack açık; Ayarlar > Ekran > Yaz�
 | Portföy | Bekleyen emirde "Emri iptal et" fonu ve emri söyler; hareket satırı tek cümle okunur, nakde giren ve çıkan ayrılır | kısmen | Emülatör (API 37), TalkBack, 2026-12-23: ilk harekete kadar gezildi, hareket satırı uygun; bekleyen emir ayrıca denenmedi |
 | Zarar kes penceresi | Odak sırası: başlık, kapat, fiyat ve eldeki adet, fiyat, adet, uzaklık, notlar, düğme; ret nedeni ve sonuç kendiliğinden okunur | kısmen | Emülatör (API 37), TalkBack, 2026-12-23: sıra ve etiketler uygun, çift dokunuşla emir kondu; ret nedeninin ve sonucun kendiliğinden okunması denenmedi |
 | İşlem kapalı bandı | Kayda ulaşılamıyorsa neden ve "Tekrar dene" okunur; deneme sürerken düğme devre dışı | | Faz 5, cihazda denenecek |
-| Eğitim | "Dersler yakında" ve açıklama okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Eğitim | "Dersler yakında" ve açıklama okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18; bu yer tutucu Faz 6'da kalktı |
 | Profil | Seviye, Dil, Veri ve sürüm satırı sırayla okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
+| Ofis | Seviye çipi "Seviye 1, Stajyer, Ev masası" ve düğme olarak okunur, seviye penceresini açar | | Faz 6, cihazda denenecek |
+| Monitör › Haber | Gün başlıkları başlık olarak okunur; satır "etiket, zaman, Yeni, metin" diye tek cümle okunur, söylentinin sonucu da cümlededir; şirket haberi düğmedir | | Faz 6, cihazda denenecek |
+| Monitör › Haber | Okunmamış haber varken sekme "Haber, okunmamış haber var" diye okunur; hisse ekranındaki Haber düğmesi de | | Faz 6, cihazda denenecek |
+| Hissenin haberleri | Başlık, kapat ve haberler sırayla okunur; satırlar düğme değildir | | Faz 6, cihazda denenecek |
+| Eğitim | Seviye özeti, seviye başlıkları ve sayılar okunur; ders satırı ad ve durumuyla ("Tamamlandı", "Sıradaki ders") tek düğmedir | | Faz 6, cihazda denenecek |
+| Ders | Odak sırası: geri, seviye, başlık, metin, örnek, mini görev, "Unutma: gerçek hayatta"; örnek mum sözle okunur | | Faz 6, cihazda denenecek |
+| Ders | Yanıt seçilince doğru ya da yanlış olduğu ve açıklaması, ders kaydedilemezse nedeni kendiliğinden okunur | | Faz 6, cihazda denenecek |
+| Ders pop-up'ı | Açılınca başlık ve cümle okunur; "Şimdi değil" ve "Dersi aç" çalışır; geri hareketi kapatır | | Faz 6, cihazda denenecek |
+| Seviye penceresi | Her şart ad, değer ve açıklamayla tek öğedir; çubuk ayrıca okunmaz; "Derslere git" çalışır | | Faz 6, cihazda denenecek |
+| Seviye atlama | Pencere açılınca yeni unvan okunur, açılan araçlar sırayla; boşluğa dokunmak kapatmaz, "Devam" ve geri kapatır | | Faz 6, cihazda denenecek |
+| Kilitli araçlar | Zarar kes, sektör fonu, Mum, Göstergeler ve Değer'de hangi seviyede açıldığı okunur; "Şartları gör" seviye penceresini açar | | Faz 6, cihazda denenecek |
+| Hisse › grafik | Çizgi / Mum seçimi ve Göstergeler durumunu söyler; mum grafiği yükselen, düşen ve değişmeyen mum sayısıyla özetlenir | | Faz 6, cihazda denenecek |
+| Hisse › göstergeler | Ortalama değeriyle, RSI "RSI 100 üzerinden 66,7" diye okunur; hesaplanamıyorsa söylenir | | Faz 6, cihazda denenecek |
+| Piyasa › Değer | Başlık sıralama yönünü söyler; satır "ad, fiyat, F/K, PD/DD" diye okunur, "—" yerine "hesaplanamıyor" | | Faz 6, cihazda denenecek |
 | Bayat bant | "Veri güncel değil · son güncelleme SS:DD" okunur | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Boş durum | Başlık, açıklama ve "Tekrar dene" okunur; yenileme sürerken düğme devre dışı | G | A36, Android 17, TalkBack (Google TTS, Türkçe), 2026-12-18 |
 | Hepsi | Yazı %200: hiçbir ekranda taşma, kesilmiş fiyat yok; liste kaydırılır | G | Otomatik testte (`accessibility_test.dart`); cihazda en büyük yazı boyutu ayrıca denenmedi |

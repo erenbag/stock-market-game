@@ -29,9 +29,17 @@ Tehdit modeli, faz bazında güvenlik kontrolleri ve gizli bilgi envanteri. Aç�
   - [ ] Cihazdan cihaza gerçek bir aktarımdan sonra defterin gelmediği telefonda denenmedi.
   - [x] Günlükte bakiye, işlem ya da `install_id` yok. `print` yalnız debug derlemesinde indirilen bayt sayısını yazar; drift'in sorgu günlüğü kapalıdır. Beklenmeyen bir defter hatası cihaz günlüğüne yalnız `AccountController._report` üzerinden gider; `ledgerErrorForLog` hata kodunu ve `?` işaretli SQL metnini bırakır, parametreleri atar (`ledger/schema_test.dart`, grup `an error for the device log`; `account_controller_test.dart::a constraint failure inside an order is reported`, `::a failure of the first opening is reported without the install id`, `::a failure to close is reported without the values too`). Emülatör denemesinde uygulamanın günlük satırlarında bakiye ya da `install_id` görülmedi.
   - [x] SQL parametrelidir; dosyadan gelen kimlikler sorguya metin olarak eklenmez (`ledger_rows.dart`, `ledger_store.dart`, `ledger_catch_up.dart`). Metne eklenen tek değer uygulamanın kendi şema sürümüdür (`PRAGMA user_version`).
-  - [x] Göç yedeği aynı klasöre yazılır ve başarılı açılıştan sonra silinir (`migration_test.dart`, grup `T-16`). Defteri kaybolmuş bir yedek `ledger.sqlite.lost-v<sürüm>` adıyla aynı klasörde kalır.
+  - [x] Göç yedeği aynı klasöre yazılır ve başarılı açılıştan ve temiz denetimden sonra silinir (`migration_test.dart`, grup `T-16`; Faz 6). Defteri kaybolmuş bir yedek `ledger.sqlite.lost-v<sürüm>` adıyla aynı klasörde kalır.
   - [x] Yeni izin ve dışa açık bileşen yok (`platform_config_test.dart::only the INTERNET permission is requested`; manifestte yalnız yedekleme öznitelikleri eklendi).
   - [x] Yeni bağımlılıklar `pubspec.lock`'ta sabit; `sqlite3` paketi indirdiği ikiliyi kendi içindeki SHA-256 listesiyle karşılaştırır (paketin build hook'u).
+- [ ] **Faz 6 (ilerleme, haber, ders):** ayrıntı:
+  - [x] v1 → v2 göçünün yedeği uygulamanın özel klasöründedir; başarılı açılıştan ve temiz denetimden sonra silinir, denetim bulgu verirse kalır (`migration_test.dart`, grup `v1 to v2`).
+  - [x] Yeni izin, ağ adresi, paket ya da dışa açık bileşen yok: `pubspec.lock` ve `app/android/` Faz 5'e göre değişmedi, `pubspec.yaml`'a yalnız ders klasörü eklendi (`platform_config_test.dart::only the INTERNET permission is requested`).
+  - [x] İlerleme kaydında kişisel veri yok: seviye, ders, pop-up ve görüldü işaretleri; zamanlar piyasa zamanıdır ([`veri-modeli.md`](veri-modeli.md) §4).
+  - [x] Günlükte seviye, ders ya da bakiye yok: hatalar değerleri atılarak yazılır (`account_controller_test.dart::a bug in storing a mark is reported without its values`), göç denetimi yalnız kod yazar (`::audit findings are reported once per start and trading goes on`).
+  - [x] Haberdeki kimlikler yalnız düz metin olarak gösterilir; bilinmeyen şirketin haberi hiçbir ekran açmaz (`news_test.dart::unknown templates, companies, sectors and kinds`). Görüldü işareti SQL'e parametreyle yazılır (`ledger_rows.dart`).
+  - [ ] Göç, Faz 5 sürümünün üstüne kurulumla telefonda denenmedi.
+  - Kabul edilmiş risk: dosyayı kök erişimiyle değiştiren oyuncu kendi seviyesini yükseltebilir (yukarıdaki yerel SQLite satırı).
 - [ ] **Faz 7:** RLS testleri geçer; `service_role` uygulamada yok; Play App Signing; gizlilik politikası, KVKK/GDPR veri silme isteği, yaş 13+.
 
 ## Yedekleme (Faz 5)
