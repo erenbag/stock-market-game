@@ -84,3 +84,16 @@ jobs:
       - run: flutter test --coverage
         working-directory: app
       - run: python scripts/check_dart_coverage.py
+
+  # The cloud schema on a throwaway local database: no real project, no secret.
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npx --yes supabase@3.8.0 db start
+      - run: npx --yes supabase@3.8.0 test db

@@ -283,7 +283,7 @@ def test_publish_header_documents_order_and_concurrency():
     ("path", "job", "minutes"),
     [(PUBLISH, "publish", 30), (PUBLISH, "incident", 10), (GENESIS, "genesis", 90),
      (HEALTH, "health", 10), (DRILL, "drill", 30),
-     (CI, "engine", 30), (CI, "app", 20), (CI, "engine-windows", 20)],
+     (CI, "engine", 30), (CI, "app", 20), (CI, "engine-windows", 20), (CI, "supabase", 15)],
 )
 def test_every_job_has_a_timeout(path, job, minutes):
     # fetch has only per-socket timeouts; a slow-drip server must not hold a run for 6 h
@@ -433,3 +433,24 @@ def test_drill_order_and_state_extraction():
     drill_run = steps(wf)[drill]["run"]
     assert '--state "$RUNNER_TEMP/old-state.enc" --site live-site' in drill_run
     assert '--head-state "$RUNNER_TEMP/head-state.enc"' in drill_run
+
+
+# --- database -------------------------------------------------------------------------
+
+
+def test_supabase_job_tests_a_local_database_with_a_pinned_cli():
+    job = load(CI)["jobs"]["supabase"]
+    assert "permissions" not in job  # nothing beyond the read-only top level
+    assert "environment" not in job and "if" not in job
+    assert not SECRETS_RE.search(yaml.safe_dump(job))
+    assert job["env"] == {"SUPABASE_TELEMETRY_DISABLED": "1"}
+    runs = [s["run"] for s in job["steps"] if "run" in s]
+    # the database only, not the whole stack; one exact version, never "latest"
+    assert runs == ["npx --yes supabase@3.8.0 db start", "npx --yes supabase@3.8.0 test db"]
+    assert not any(s.get("continue-on-error") for s in job["steps"])
+
+
+def test_supabase_cli_has_one_version_everywhere():
+    files = [CI, REPO / "supabase/config.toml", *(REPO / "supabase/tests").glob("*.sql")]
+    versions = [v for f in files for v in re.findall(r"supabase@(\S+)", f.read_text(encoding="utf-8"))]
+    assert versions and set(versions) == {"3.8.0"}

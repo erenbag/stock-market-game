@@ -14,14 +14,14 @@ Alttan üste: çok, hızlı ve saf testler; üstte az, yavaş ve geniş testler.
 | İstatistik | `test_news_edge.py`: yeni haber modelinde basit kurallar kesin kazanç vermez (8 sabit tohum × 46 gün, dakikalık adım; piyasalar ayrı süreçlerde üretilir) | - |
 | Entegrasyon | CLI uçtan uca (`test_cli.py`, `test_publish.py`) | Gerçek SQLite ile veri katmanı: `docs/veri-modeli.md` §9 listesi (T-01...T-36); burada tekrar yazılmaz |
 | Widget ve golden (az) | - | Figma ekranları, Faz 4 sonrası |
-| Güvenlik | - | Supabase RLS testleri yerel Supabase CLI ile, Faz 7 |
+| Güvenlik | - | Supabase RLS testleri: pgTAP (`supabase/tests/`), yerel veritabanında gerçek rol ve JWT ile |
 | Elle (en az) | - | Cihaz denemesi, faz sonunda kontrol listesiyle |
 
 ## Test-önce kanıtı
 Kural ve RED kanıtı (mutasyon dahil): [`surec.md`](surec.md).
 
 ## CI'da ne, ne zaman
-- `main`'e her push ve her pull request: `ruff`, motor + betik testlerinin tamamı (`slow` dahil), uygulama için `gen-l10n` çıktısının güncel olduğu denetimi, drift çıktısı denetimi, `analyze` ve `test`.
+- `main`'e her push ve her pull request: `ruff`, motor + betik testlerinin tamamı (`slow` dahil), uygulama için `gen-l10n` çıktısının güncel olduğu denetimi, drift çıktısı denetimi, `analyze` ve `test`; geçici yerel veritabanında Supabase RLS testleri (`supabase` işi; gerçek proje ve secret yok).
 - `slow` işareti yalnızca yerel hızlı döngü içindir: `pytest -m "not slow"`. CI hepsini çalıştırır.
 - Kapsama: motor satır kapsaması her CI çalışmasında ölçülür; `--cov-fail-under=96` altına düşen PR kırmızı olur (ölçüm %98; eşik ölçümün 2 puan altı, hedef >= %90 sağlanıyor). Eşik yalnızca yukarı taşınır. Uygulamada yalnız para kodu için eşik vardır: `scripts/check_dart_coverage.py`, `flutter test --coverage` raporundan `lib/domain/` (>= %96) ve `lib/data/ledger/` (>= %95) satır kapsamasını ayrı ayrı denetler; üretilen `*.g.dart` sayılmaz. Raporun, bir klasörün verisinin ya da hiçbir testin yüklemediği bir dosyanın eksik olması hatadır.
 - Kapsama tek başına kalite değildir: kritik kurallar (komisyon, zarar kes, temettü) için mutasyon denemesi her fazın incelemesinde elle yapılır.
