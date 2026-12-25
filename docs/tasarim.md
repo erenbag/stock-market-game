@@ -9,7 +9,7 @@ Kurgusal bir borsada oynayarak borsa öğreten, dikey ekranlı mobil oyun. Hedef
 - Gerçek para, gerçek şirket adı ve gerçek borsa verisi yok (veri dağıtımı lisans ister).
 - Yatırım tavsiyesi ve şans kutusu yok; mümkün olduğunca az kişisel veri toplanır.
 - Gerçek para oyun içi avantaj satın almaz. Oyun içi para ise seviye atlamanın ve sıralamanın ölçüsüdür; ilerleme öğrenmeyle açılır.
-- Sinyaller her zaman tutmaz (10'da 7), yoksa oyuncu yanlış güven öğrenir.
+- Sinyaller her zaman tutmaz (söylentilerin 10'da 7'si doğrulanır), yoksa oyuncu yanlış güven öğrenir.
 - Oyun korkutur ama hamleyi engellemez.
 
 ## Sürümler
@@ -38,7 +38,7 @@ Kurgusal bir borsada oynayarak borsa öğreten, dikey ekranlı mobil oyun. Hedef
 - Fiyatları tek bir sunucu üretir; herkes aynı anda aynı fiyatı ve haberi görür.
 - Piyasa 7/24 açıktır, fiyat 5-10 saniyede bir değişir. Grafik süreleri (1G, 1H, 1A) gerçek zamandır; geçmiş, açılıştan önce üretilir.
 - 20 hayali şirketle başlanır (öneri: 5 sektör). Şirketler batmaz; uzun süre çok düşük kalabilir ya da çok yükselebilir. Bilançoyu haftada bir açıklarlar.
-- Her şirketin yavaş değişen bir gerçek değeri vardır, fiyat onun etrafında dalgalanır. Temelli haber (büyük sözleşme, bilanço) gerçek değeri kalıcı değiştirir; söylenti ve abartı fiyatı oynatır, sonra fiyat geri döner.
+- Her şirketin yavaş değişen bir gerçek değeri vardır, fiyat onun etrafında dalgalanır. Haberin etkisi haber anında fiyata yansır: temelli haber (büyük sözleşme, bilanço) gerçek değeri kalıcı değiştirir, sonraki bir saatin yönü belirsizdir; yalnız uzun vadeli haber haftalarca sürer. Söylenti fiyatı hemen oynatır, en geç bir gün içinde doğrulanır ya da yalanlanır; yalanlanınca etkisi geri alınır.
 - Haberler şablonlardan üretilir: olay türü, etki gücü, süre, şirket.
 - Fiyat motoru tohumludur: aynı başlangıç sayısı aynı piyasayı üretir (test, ders senaryoları, bulmaca için).
 - Fonlar iki türlüdür: oyundaki şirketlerin ortak sektörlerinden oluşan sektör fonları ve şirketlerden bağımsız, kendi fiyat grafiği olan 1-2 sakin fon (düşük riskli, yavaş yükselen para piyasası tipi ve biraz daha oynak ikinci bir fon); fiyatları günde bir güncellenir, risk değeri 1-7'dir (öneri).
@@ -112,7 +112,7 @@ Fazlar sırayla yapılır; her fazın sonunda çalışan, denenebilir bir şey o
 3. **Yayın hattı.** GitHub Actions motoru günde birkaç kez çalıştırır, 12 saatlik dosyaları ücretsiz dosya barındırmaya yükler, durumu repoya yazar (60 gün hareketsizlik kuralı için). Bitti sayılır: dosyalar kendiliğinden yenileniyor.
 4. **Flutter iskeleti.** Dikey ekran; ofis, monitör, Piyasa, Haber, Portföy sekmeleri; dosyaları indirip saate göre gösterme; internet yokken son veriyle devam. Bitti sayılır: telefonda canlı akan piyasa görünüyor.
 5. **İşlem.** Al-sat, komisyon, zarar kes, portföy, fon ve temettü; kayıt telefonda tutulur.
-6. **Haber ve eğitim.** Haber ekranı ve hisse sağ üstündeki Haber düğmesi; 1-3. seviye dersleri ve pop-up; seviye atlama ve ofis değişimi; sinyaller (10'da 7).
+6. **Haber ve eğitim.** Haber ekranı ve hisse sağ üstündeki Haber düğmesi; 1-3. seviye dersleri ve pop-up; seviye atlama ve ofis değişimi; sinyaller (söylentilerin 10'da 7'si doğrulanır).
 7. **Hesap ve yayın.** Firebase girişi, ilerlemenin kaydı, "Sen yokken" özeti, 2 dakikalık tur; kapalı test (12 kişi, 14 gün) ve mağaza yayını.
 
 Sonra: 2. aşama özellikleri; lig ile birlikte gerçek sunucuya geçiş.
