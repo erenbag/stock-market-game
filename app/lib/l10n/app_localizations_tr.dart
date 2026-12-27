@@ -881,7 +881,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get marketResetFailed =>
-      'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
+      'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.';
 
   @override
   String get tourOffice => 'Monitöre dokun: borsa orada.';

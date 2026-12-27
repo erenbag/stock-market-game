@@ -885,7 +885,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketResetFailed =>
-      'Starting in the new market did not work. Your old account is still in place; try again in a moment.';
+      'Starting in the new market did not work. Your old account is still in place. If your phone is low on space, free some up, then try again.';
 
   @override
   String get tourOffice => 'Tap the monitor: the market is there.';

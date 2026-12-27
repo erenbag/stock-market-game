@@ -1436,7 +1436,7 @@ abstract class AppLocalizations {
   /// No description provided for @marketResetFailed.
   ///
   /// In tr, this message translates to:
-  /// **'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
+  /// **'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.'**
   String get marketResetFailed;
 
   /// No description provided for @tourOffice.

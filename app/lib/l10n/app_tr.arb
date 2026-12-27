@@ -312,7 +312,7 @@
   "marketResetBody": "Piyasa yeniden başladı. Yeni piyasada {cash} TL ile başlıyorsun. Unvanın ve derslerin duruyor.",
   "@marketResetBody": {"placeholders": {"cash": {"type": "String"}}},
   "marketResetStart": "Başla",
-  "marketResetFailed": "Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.",
+  "marketResetFailed": "Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.",
   "tourOffice": "Monitöre dokun: borsa orada.",
   "tourMarket": "İstediğin hisseyi seç. Bu bir öneri değildir.",
   "tourStock": "Bu hisseden almak için AL'a dokun.",

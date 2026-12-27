@@ -359,12 +359,13 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
             !_isDamaged) {
           return StartOver.failed;
         }
+        final visit = _checkedVisit;
         try {
           // SQLite removes the log by its name when a connection closes, so
           // one that did not close could take that of the new ledger.
           await _ledger?.close();
           _ledger = null;
-          if (await _reopenIfSound()) {
+          if (await _reopenIfSound(visit)) {
             _publish(changed: true);
             _requestEvaluation();
             return StartOver.kept;
@@ -380,6 +381,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         final snapshot = _market.snapshot;
         if (_dataReady && snapshot != null) {
           await _catchUpHere(snapshot, _market.nowMs());
+          await _caughtUp(visit);
         }
         _publish(changed: true);
         _requestEvaluation();
@@ -389,7 +391,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// Opens the ledger and uses it again if it is sound. If not, it may be left
   /// open. Throws what does not say anything about the ledger: [_OpenTimeout],
   /// when the file is still in use, and a storage failure.
-  Future<bool> _reopenIfSound() async {
+  Future<bool> _reopenIfSound(int? visit) async {
     try {
       final ledger = _ledger = await _open();
       unawaited(_reportAudit(ledger));
@@ -407,6 +409,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     final snapshot = _market.snapshot;
     if (_dataReady && snapshot != null) {
       await _catchUpHere(snapshot, _market.nowMs());
+      await _caughtUp(visit);
       if (_isDamaged) return false;
     }
     return true;
@@ -1020,15 +1023,16 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       _absence = _Absence.told;
     } on Object catch (e, st) {
       if (isLedgerStorageFailure(e)) return; // the next tick tries again
-      _absence = _Absence.failed;
-      _report(e, st);
+      // If the ledger turns out to be sound, the absence is still to be told.
+      if (!isLedgerDamaged(e)) _absence = _Absence.failed;
+      _failProgress(e, st);
     }
   }
 
   /// Stores that the player left now and knows everything up to now, or up to
   /// the cursor of [seen] if events were applied after it. If the absence before
   /// was not [told], that time stays: the next summary covers both, and what was
-  /// between them. A failure does the same.
+  /// between them. A failure does the same; damage also closes trading.
   Future<void> _markLeaving(AccountState? seen, MarketSnapshot snapshot,
       {required bool told}) async {
     final ledger = _ledger;
@@ -1049,7 +1053,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       }
       _progress = (await store.loadStored()).withNext(_progress?.next);
     } on Object catch (e, st) {
-      if (!isLedgerStorageFailure(e)) _report(e, st);
+      _failProgress(e, st);
     }
   }
 

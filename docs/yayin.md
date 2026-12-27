@@ -154,10 +154,12 @@ Kurgusal şirketlerin hisselerini oyun parasıyla alıp sattığın bir borsa ö
 Borsayı hiç bilmiyorsan buradan başlayabilirsin. 100.000 TL oyun parasıyla başlarsın. Fiyatlar 10 saniyede bir yenilenir ve piyasa her gün, günün her saati açıktır.
 
 NELER VAR?
+• İlk açılışta kısa bir tur: ilk hisseni sen seçer ve alırsın. İstersen turu geçersin.
 • 5 sektörde 20 kurgusal şirket ve 7 yatırım fonu
 • Hisse alma ve satma, binde 1 komisyon, zarar kes emri, temettü
 • Şirket ve sektör haberleri. Söylentilerin hepsi doğru çıkmaz.
 • Portföyünün değeri, dağılımı ve son hareketlerin
+• Geri döndüğünde "Sen yokken" özeti: çalışan emirlerin, temettülerin ve portföyünün değerindeki değişim
 • Çizgi ve mum grafikleri, hareketli ortalama, RSI, F/K ve PD/DD
 
 OYNARKEN ÖĞREN
@@ -176,13 +178,13 @@ Oyundaki sonuçlar gerçek yatırımda ne olacağını göstermez.
 ```
 
 - **Yazılmayan sözler:** "kazan…", "gerçek borsa", "sinyal", gerçek şirket adı, sıralama ("en iyi") ve fiyat sözü ("ücretsiz").
-- **Henüz yazılmayan özellikler:** büyüyen ofis (iki görsel pakete girince), tur ve "Sen yokken" özeti (sürümde olunca). Metin yalnız yüklenen pakette olanı anlatır.
+- **Henüz yazılmayan özellik:** büyüyen ofis (iki görsel pakete girince). Tur ve "Sen yokken" özeti 0.5.0 sürümünde vardır ve metindedir. Metin yalnız yüklenen pakette olanı anlatır.
 - **Store settings:** Game, kategori **Simulation**. İletişim: 2. bölümdeki e-posta. Ülke (**Production > Countries / regions**): yalnız Türkiye. Dil: yalnız Türkçe.
 - **Görseller:** ajan hazırlar, sen onaylar ve yüklersin. Kapalı testten önce gerekir (7). Simge 512×512 PNG; tanıtım görseli 1024×500; telefon ekran görüntüsü: Play en az 2 ister, hedefimiz 4 (1080×1920). Görüntüler yüklenen paketteki ekranlardır. Görsel yapay zekâyla yapıldıysa Play'in o görsel için gösterdiği kutuyu işaretle.
 
 ### Form yanıtları
 
-**Sen** doldurur ve gönderirsin: **Policy and programs > App content**. Formlar kapalı testten önce biter; veri güvenliği formundan yalnız iç test muaftır. Yanıtlar bugünkü koda göredir (2026-12-25). Ekrandaki soru tabloda yoksa ya da farklıysa tahmin etme, ajana sor.
+**Sen** doldurur ve gönderirsin: **Policy and programs > App content**. Formlar kapalı testten önce biter; veri güvenliği formundan yalnız iç test muaftır. Yanıtlar 0.5.0 sürümünün koduna göredir (2026-12-28'de yeniden okundu). Ekrandaki soru tabloda yoksa ya da farklıysa tahmin etme, ajana sor.
 
 | Form | Yanıt | Gerekçe |
 | --- | --- | --- |
@@ -203,7 +205,7 @@ Oyundaki sonuçlar gerçek yatırımda ne olacağını göstermez.
 **Data safety, neden "hayır"?** Google "toplamak" sözüyle verinin telefondan dışarı gönderilmesini anlatır.
 
 - Uygulama yalnız piyasa dosyalarını indirir (`market_repository.dart`): tek adrese, HTTPS ile. İstekte yalnız `stockgame/<sürüm>` yazar; kimlik, bakiye ya da işlem gitmez.
-- Oyun kaydı ve rastgele kurulum numarası telefondan çıkmaz. Android yedeği kapalıdır.
+- Oyun kaydı, uygulamadan ayrıldığın an ve rastgele kurulum numarası telefondan çıkmaz. Android yedeği kapalıdır.
 - Çökme bilgisini uygulama göndermez. Onu, telefonunda izin veren kullanıcılardan Google Play toplar.
 - **Yorum payı:** her indirmede olduğu gibi GitHub, IP adresini görür ve güvenlik için kaydeder. Biz bu kayda erişemeyiz ve IP'yi kullanmayız; bu yüzden yanıt "hayır"dır. Google'ın metni tam bu durumu yazmaz. Gizlilik sayfası bunu açıkça söyler.
 
@@ -257,7 +259,12 @@ Kapalı test için **gerekmeyenler:** küçük ve büyük ofis görselleri ile o
 - [ ] **Sen:** testçileri bul. 18 yaş altı için velisiyle konuş. Adresleri yalnız Play Console'daki listeye yaz; depoya ve sohbete yazma.
 - [ ] **Sen:** iç teste katılan kapalı testi alamaz. Önce **kendi telefonunu** geçir: iç testten katılım sayfasında ayrıl, adresini iç test listesinden sil, kapalı test listesine ekle ve kapalı testin bağlantısından katıl. Testçileri iç test listesine hiç ekleme.
 - [ ] **Sen:** paketi **4 Ocak 2027, 03.00'ten önce gönderme**: inceleme bitince sürüm kendiliğinden açılır.
-- [ ] **Sen:** **Closed testing** ülkesi Türkiye; geri bildirim adresi 2. bölümdeki e-posta. Paketi yükle, bağlantıyı testçilere kendin gönder. Mesaja şunu ekle: "Uygulama açılmazsa, paran yanlışsa ya da 'Hesap kaydına ulaşılamıyor' yazısını görürsen ekran görüntüsüyle bu adrese yaz. Uygulamayı silme." Play bu hataları bize göstermez.
+- [ ] **Sen:** **Closed testing** ülkesi Türkiye; geri bildirim adresi 2. bölümdeki e-posta. Paketi yükle, bağlantıyı testçilere kendin gönder. Mesaja aşağıdaki kutuyu ekle. Play bu hataları bize göstermez.
+
+  ```text testci-mesaji
+  Uygulama açılmazsa, paran yanlışsa ya da "Hesap kaydına ulaşılamıyor" veya "Hesap kaydın bozulmuş, açılamıyor" yazısını görürsen ekran görüntüsüyle bu adrese yaz. "Yeniden başla"ya dokunmadan önce ekran görüntüsü al. Uygulamayı silme.
+  ```
+
 - [ ] **Ajan:** 1., 7. ve 14. günde kaydeder: testçi sayısı, çökme, geri bildirim özeti. Ad ve e-posta yazmaz; sayıları sen söylersin.
 - [ ] **Sen ve ajan:** durdurma denemesi. İkinci sürümü %50 ile aç, 9. bölümdeki gibi durdur, sonra sürdür ve %100 yap. Durduğunu Play Console'da görürsün. Güncelleme %50'de senin telefonuna gelmeyebilir; %100'den sonra **senin telefonunda** (artık kapalı testte) kur: nakit, hisse ve emirler aynı kalmalıdır.
 - [ ] **Sen:** test bitince ve üretim onayı gelince testçi listesini sil.
@@ -284,7 +291,7 @@ Kapalı test için **gerekmeyenler:** küçük ve büyük ofis görselleri ile o
 | Yeni kritik hata yok (açılmıyor, para yanlış, ilerleme kayboldu) | E-posta, mağaza yorumları, `bug` issue'ları |
 | Çökmesiz kullanım ≥ %99, yani **User-perceived crash rate** ≤ %1 | **Android vitals > Overview**, bu sürüm için |
 | **User-perceived ANR rate** (donma) ≤ %0,47 | Aynı yer |
-| Yeni defter hatası yok ("Hesap kaydına ulaşılamıyor" iletisi) | Yalnız e-posta ve yorumlar; Play bunu **göstermez**. Sürüm notunun sonuna "Bu yazıyı görürsen uygulamayı silme, bize e-posta yaz" cümlesi eklenir |
+| Yeni defter hatası yok ("Hesap kaydına ulaşılamıyor" ya da "Hesap kaydın bozulmuş, açılamıyor" iletisi) | Yalnız e-posta ve yorumlar; Play bunu **göstermez**. Sürüm notunun sonuna eklenir: "Hesap kaydınla ilgili bir hata yazısı görürsen uygulamayı silme, bize e-posta yaz. "Yeniden başla"ya dokunmadan önce ekran görüntüsü al." |
 
 - Play oturum değil, gün başına etkilenen kullanıcı sayar. Az kullanıcı varken oran hiç görünmez. Boş ekran "sorun yok" demek değildir: **Crashes and ANRs** listesine ve e-postaya bak, basamağı 2 gün daha uzat.
 - Bir şart tutmazsa ilerleme; 9. bölüme geç.

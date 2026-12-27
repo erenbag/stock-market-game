@@ -288,6 +288,21 @@ void main() {
     });
   }
 
+  _tourTest('and when the player swipes to the next tab of the monitor',
+      (tester, app) async {
+    await app.tourToEnd();
+    await app.back();
+    expectStep(tourDone, button: 'Tamam');
+    // Not far enough: the tab stays.
+    await tester.drag(find.byType(TabBarView), const Offset(-60, 0));
+    await tester.pumpAndSettle();
+    expectStep(tourDone, button: 'Tamam');
+    await tester.drag(find.byType(TabBarView), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expectStep(null);
+    expect(find.text(guestTitle), findsOneWidget);
+  });
+
   for (final tab in ['Eğitim', 'Profil']) {
     _tourTest('and when the player goes to $tab', (tester, app) async {
       await app.tourToEnd();

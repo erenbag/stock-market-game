@@ -744,8 +744,8 @@ void main() {
       await _reset(app);
       app.failArchive = true;
       await _tap(tester, _start);
-      const failed = 'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; '
-          'biraz sonra tekrar dene.';
+      const failed = 'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor. '
+          'Telefonunda yer azsa biraz yer aç, sonra tekrar dene.';
       expect(find.text(failed), findsOneWidget);
       app.failArchive = false;
       await _tap(tester, _start);
@@ -800,6 +800,14 @@ void main() {
           find.text('The market has started again. You begin in the new one '
               'with 100,000 TL. Your title and your lessons stay.'),
           findsOneWidget);
+      app.failArchive = true;
+      await _tap(tester, find.text('Start'));
+      expect(
+          find.text('Starting in the new market did not work. Your old account '
+              'is still in place. If your phone is low on space, free some up, '
+              'then try again.'),
+          findsOneWidget);
+      app.failArchive = false;
       await _tap(tester, find.text('Start'));
       expect(find.byType(AlertDialog), findsNothing);
     });

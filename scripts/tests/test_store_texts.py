@@ -115,3 +115,27 @@ def test_numbers_in_the_text_are_those_of_the_game(texts, config):
     assert counts == (5, 20, 7)
     assert "17 kısa ders" in text
     assert len(list((ROOT / "app" / "assets" / "lessons" / "tr").glob("*.json"))) == 17
+
+
+@pytest.mark.parametrize("section", ["## 7. Kapalı test", "## 8. Mağaza ve aşamalı dağıtım"])
+def test_testers_and_the_rollout_watch_for_both_ledger_messages(section):
+    """Play reports neither, so the words have to be those of the app."""
+    markdown = (ROOT / "docs" / "yayin.md").read_text(encoding="utf-8")
+    text = markdown.split(f"\n{section}\n")[1].split("\n## ")[0]
+    arb = json.loads((ROOT / "app" / "lib" / "l10n" / "app_tr.arb").read_text(encoding="utf-8"))
+    for key, sentence in [
+        ("blockStorage", "Hesap kaydına ulaşılamıyor"),
+        ("blockLedgerDamaged", "Hesap kaydın bozulmuş, açılamıyor"),
+    ]:
+        assert arb[key].startswith(f"{sentence}.")
+        assert sentence in text
+    assert arb["startOver"] == "Yeniden başla"
+    assert "\"Yeniden başla\"ya dokunmadan önce ekran görüntüsü al" in text
+
+
+def test_long_text_names_the_tour_and_the_summary(texts):
+    text = texts["uzun-aciklama"]
+    assert "kısa bir tur" in text
+    assert "\"Sen yokken\" özeti" in text
+    arb = json.loads((ROOT / "app" / "lib" / "l10n" / "app_tr.arb").read_text(encoding="utf-8"))
+    assert arb["awayTitle"] == "Sen yokken"

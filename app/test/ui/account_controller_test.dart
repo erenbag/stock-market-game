@@ -142,6 +142,7 @@ class _Faults extends QueryInterceptor {
 
 final _diskFull =
     SqliteException(extendedResultCode: 13, message: 'disk is full');
+final _corrupt = SqliteException(extendedResultCode: 11, message: 'malformed');
 
 class _CountedLedger extends LeveledLedger {
   _CountedLedger(super.executor, this.openAudit, this.onClose,
@@ -2106,10 +2107,66 @@ void main() {
       await rig.resume();
       expect(rig.account.awaySummary, isNull);
       expect(rig.account.awayPending, isTrue);
+      expect(rig.account.canTrade(rig.now), isTrue);
       rig.faults.failWhere = null;
       await rig.tickAt(noon + 2 * _hour + 10000);
       expect(rig.account.awaySummary!.events, hasLength(1));
     });
+
+    test('damage that only the summary meets closes trading', () async {
+      final rig = await left(falling(_hour));
+      rig.faults
+        ..failWhere = 'FROM "dividend_payouts"'
+        ..failWhereWith = _corrupt;
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.ledgerDamaged);
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isFalse);
+      expect(rig.reported, hasLength(1));
+      rig.reported.clear();
+
+      // It was a single false error: the summary is not lost.
+      rig.faults.failWhere = null;
+      expect(await rig.account.startOver(), StartOver.kept);
+      await rig.account.idle;
+      expect(events(rig.account.awaySummary),
+          ['3600 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('and so does damage that only storing the leaving meets', () async {
+      final rig = _Rig();
+      await rig.start();
+      rig.faults
+        ..failWhere = 'settings'
+        ..failWhereWith = _corrupt;
+      await rig.pause();
+      expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      expect(rig.reported, hasLength(1));
+      rig.reported.clear();
+      rig.faults.failWhere = null;
+      rig.spoil();
+      await rig.resume();
+      expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      expect(await rig.account.startOver(), StartOver.startedOver);
+      expect(rig.account.canTrade(noon), isTrue);
+    });
+
+    for (final (name, code) in [('full', 13), ('busy', 5)]) {
+      test('a $name disk while leaving leaves trading open', () async {
+        final rig = _Rig();
+        await rig.start();
+        rig.faults
+          ..failWhere = 'settings'
+          ..failWhereWith =
+              SqliteException(extendedResultCode: code, message: name);
+        await rig.pause();
+        expect(rig.mark, (null, null));
+        rig.faults.failWhere = null;
+        await rig.resume();
+        expect(rig.account.canTrade(noon), isTrue);
+      });
+    }
 
     test('a bug in it is reported once, holds nothing up and loses nothing',
         () async {
@@ -2459,9 +2516,6 @@ void main() {
   });
 
   group('starting over', () {
-    final corrupt =
-        SqliteException(extendedResultCode: 11, message: 'malformed');
-
     /// A ledger with trades whose first 100 bytes are gone.
     Future<File> damagedLedger() async {
       final temp = TempLedger.create();
@@ -2625,7 +2679,7 @@ void main() {
       await rig.start();
       rig.faults
         ..failWhere = 'INTO "trades"'
-        ..failWhereWith = corrupt;
+        ..failWhereWith = _corrupt;
       expect(await rig.buy(1), rejectedWith(TradeError.ledgerDamaged));
       rig.faults.failWhere = null; // it would open and work again
       rig.spoil();
@@ -2665,7 +2719,7 @@ void main() {
       await account.completeLesson('al-sat');
       faults
         ..failWhere = 'INTO "trades"'
-        ..failWhereWith = corrupt;
+        ..failWhereWith = _corrupt;
       expect(await buy('y', 1), rejectedWith(TradeError.ledgerDamaged));
       faults.failWhere = null;
 
@@ -2687,7 +2741,7 @@ void main() {
       await rig.buy(10);
       rig.faults
         ..failWhere = 'INTO "trades"'
-        ..failWhereWith = corrupt;
+        ..failWhereWith = _corrupt;
       await rig.buy(1, id: 'buy-2');
       rig.faults.failWhere = null;
       await rig.pause();
@@ -2706,7 +2760,7 @@ void main() {
       await rig.buy(10);
       rig.faults
         ..failWhere = 'INTO "trades"'
-        ..failWhereWith = corrupt;
+        ..failWhereWith = _corrupt;
       await rig.buy(1, id: 'buy-2');
       rig.faults
         ..failWhere = 'integrity_check'
@@ -2724,7 +2778,7 @@ void main() {
         await rig.buy(10);
         rig.faults
           ..failWhere = 'INTO "trades"'
-          ..failWhereWith = corrupt;
+          ..failWhereWith = _corrupt;
         await rig.buy(1, id: 'buy-2');
         rig.faults
           ..failWhere = 'integrity_check'
@@ -2741,12 +2795,12 @@ void main() {
     }
 
     test('damage that the check meets as an error is damage', () async {
-      final rig = _Rig()..openError = corrupt;
+      final rig = _Rig()..openError = _corrupt;
       await rig.start();
       rig
         ..openError = null
         ..faults.failWhere = 'integrity_check'
-        ..faults.failWhereWith = corrupt;
+        ..faults.failWhereWith = _corrupt;
       expect(await rig.account.startOver(), StartOver.startedOver);
       expect(rig.archived, hasLength(1));
       rig.reported.clear();
@@ -2754,7 +2808,7 @@ void main() {
 
     test('nothing is moved while the check still opens the ledger', () async {
       final rig = _Rig(openTimeout: const Duration(milliseconds: 50))
-        ..openError = corrupt;
+        ..openError = _corrupt;
       await rig.start();
       rig.openError = null;
       final gate = rig.openGate = Completer<void>();
@@ -2823,6 +2877,17 @@ void main() {
       });
     }
 
+    test('nothing waits for a summary after it', () async {
+      final rig = _Rig()..openError = _corrupt;
+      await rig.start();
+      rig.openError = null;
+      expect(await rig.account.startOver(), StartOver.startedOver);
+      // Without a tick, for which the first tour would wait.
+      expect(rig.account.awayPending, isFalse);
+      expect(rig.account.awaySummary, isNull);
+      rig.reported.clear();
+    });
+
     test('nothing of the old account is left', () async {
       final rig = _Rig(
           market: _market(
@@ -2837,7 +2902,7 @@ void main() {
 
       rig.faults
         ..failWhere = 'INTO "trades"'
-        ..failWhereWith = corrupt;
+        ..failWhereWith = _corrupt;
       expect(await rig.buy(1, id: 'buy-2'),
           rejectedWith(TradeError.ledgerDamaged));
       expect(rig.account.tradeBlock(rig.now), TradeBlock.ledgerDamaged);
@@ -2861,7 +2926,7 @@ void main() {
     });
 
     test('a double tap starts over once', () async {
-      final rig = _Rig(level: 1)..openError = corrupt;
+      final rig = _Rig(level: 1)..openError = _corrupt;
       await rig.start();
       rig.openError = null;
       expect(
@@ -2875,7 +2940,7 @@ void main() {
     });
 
     test('ticks, new market data and orders wait for it', () async {
-      final rig = _Rig()..openError = corrupt;
+      final rig = _Rig()..openError = _corrupt;
       await rig.start();
       expect(rig.openAttempts, 1);
       rig.openError = null;
@@ -2900,7 +2965,7 @@ void main() {
 
     test('while the app is paused the new ledger waits for the clock',
         () async {
-      final rig = _Rig()..openError = corrupt;
+      final rig = _Rig()..openError = _corrupt;
       await rig.start();
       rig.openError = null;
       final gate = rig.archiveGate = Completer<void>();
@@ -2918,7 +2983,7 @@ void main() {
     });
 
     test('a full disk when the check opens the ledger moves nothing', () async {
-      final rig = _Rig()..openError = corrupt;
+      final rig = _Rig()..openError = _corrupt;
       await rig.start();
       rig.openError = _diskFull;
       expect(await rig.account.startOver(), StartOver.failed);
@@ -2929,7 +2994,7 @@ void main() {
 
     test('a full disk after the move is tried again at the next tick',
         () async {
-      final rig = _Rig()..openError = corrupt;
+      final rig = _Rig()..openError = _corrupt;
       await rig.start();
       final gate = rig.archiveGate = Completer<void>();
       final done = rig.account.startOver();
@@ -2950,7 +3015,7 @@ void main() {
       await rig.start();
       rig.faults
         ..failWhere = 'INTO "trades"'
-        ..failWhereWith = corrupt;
+        ..failWhereWith = _corrupt;
       await rig.buy(1);
       rig.spoil();
       rig.closeError = StateError('still open');
