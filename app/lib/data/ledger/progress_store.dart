@@ -5,6 +5,7 @@ library;
 import 'dart:math';
 
 import '../../config/level_rules.g.dart' as config;
+import '../../domain/catch_up_result.dart';
 import '../../domain/day_closes.dart';
 import '../../domain/lesson.dart';
 import '../../domain/level_condition.dart';
@@ -29,7 +30,10 @@ class ProgressState {
     required this.levelShown,
     this.awaySinceMs,
     this.awayTotalKurus,
+    this.awayLeftMs,
+    Set<String> awayTold = const {},
   })  : lessonsDone = Map.unmodifiable(lessonsDone),
+        awayTold = Set.unmodifiable(awayTold),
         popupsSeen = Set.unmodifiable(popupsSeen),
         companyNewsSeenMs = Map.unmodifiable(companyNewsSeenMs);
 
@@ -67,6 +71,13 @@ class ProgressState {
   /// The total value at [awaySinceMs]; null if it was unknown.
   final int? awayTotalKurus;
 
+  /// The market cursor when the player left the app after [awaySinceMs]; null if
+  /// the player has been here again since.
+  final int? awayLeftMs;
+
+  /// The events after [awaySinceMs] that a notice has told, see [toldKey].
+  final Set<String> awayTold;
+
   /// News up to this time are not unread, in the news tab or in the list of
   /// [companyId]. For a new player that is a day before the opening.
   int newsSeenUntilMs({String? companyId}) =>
@@ -87,6 +98,8 @@ class ProgressState {
         levelShown: levelShown,
         awaySinceMs: awaySinceMs,
         awayTotalKurus: awayTotalKurus,
+        awayLeftMs: awayLeftMs,
+        awayTold: awayTold,
       );
 }
 
@@ -104,6 +117,8 @@ class ProgressStore {
   static const _levelShown = 'level_shown';
   static const _awaySince = 'away_since_ms';
   static const _awayTotal = 'away_total_kurus';
+  static const _awayLeft = 'away_left_ms';
+  static const _awayTold = 'away_told';
   static const _marketMarker = 'market_marker';
   static const _tourDone = 'tour_done';
   static const _guestWarned = 'guest_warned';
@@ -168,14 +183,48 @@ class ProgressStore {
       _db.transaction(() => _rows.raiseSetting(_levelShown, level));
 
   /// The player knows everything up to [sinceMs], a time of the cursor, when
-  /// the total value was [totalKurus]. Does nothing if a later time is stored.
-  Future<void> markAway(int sinceMs, int? totalKurus) =>
+  /// the total value was [totalKurus]. [leftMs] is when the player left, null
+  /// if the player is here. Does nothing if a later time is stored.
+  Future<void> markAway(int sinceMs, int? totalKurus, {int? leftMs}) =>
       _db.transaction(() async {
         final storedMs = (await _rows.readIntSettings())[_awaySince];
         if (storedMs != null && storedMs > sinceMs) return;
         await _rows.writeSetting(_awaySince, sinceMs);
         await _rows.writeSetting(_awayTotal, totalKurus);
+        await _rows.writeSetting(_awayLeft, leftMs);
+        await _writeTold((await _readTold()).where((key) =>
+            (int.tryParse(key.split(':').first) ?? sinceMs) > sinceMs));
       });
+
+  /// The player was here and has left again before being told what happened
+  /// since [ProgressState.awaySinceMs].
+  Future<void> markLeftUntold() =>
+      _db.transaction(() => _rows.writeSetting(_awayLeft, null));
+
+  /// Notices have told [events]. They are kept until [markAway] passes them.
+  Future<void> markTold(Iterable<AppliedEvent> events) =>
+      _db.transaction(() async => _writeTold(
+          {...await _readTold(), for (final event in events) toldKey(event)}));
+
+  /// The same for an event that was applied and for that event read from the
+  /// ledger. It begins with the time of the event.
+  static String toldKey(AppliedEvent event) => switch (event) {
+        DividendApplied(:final timeMs, :final companyId) =>
+          '$timeMs:dividend:$companyId',
+        FundOrderFilled(:final timeMs, :final order) ||
+        FundOrderVoided(:final timeMs, :final order) =>
+          '$timeMs:fund:${order.id}',
+        StopSold(:final timeMs, :final order) ||
+        StopVoided(:final timeMs, :final order) =>
+          '$timeMs:stop:${order.id}',
+      };
+
+  Future<Set<String>> _readTold() async => {
+        ...?(await _rows.readSettings())[_awayTold]?.split(' '),
+      };
+
+  Future<void> _writeTold(Iterable<String> keys) =>
+      _rows.writeSetting(_awayTold, keys.isEmpty ? null : keys.join(' '));
 
   /// Gives a new ledger its starting state at [marketMs], the marker of its
   /// market and what the player brings along from another one; all of it or
@@ -262,6 +311,8 @@ class ProgressStore {
       levelShown: settings[_levelShown] ?? 1,
       awaySinceMs: settings[_awaySince],
       awayTotalKurus: settings[_awayTotal],
+      awayLeftMs: settings[_awayLeft],
+      awayTold: await _readTold(),
     );
   }
 

@@ -140,6 +140,41 @@ void main() {
       expect((state.awaySinceMs, state.awayTotalKurus), (noon + 10000, 2));
     });
 
+    test('what was told goes when the time passes it', () async {
+      final db = await openMemoryLedger();
+      final store = ProgressStore(db);
+      DividendApplied paid(int timeMs) => DividendApplied(timeMs,
+          companyId: 'C1',
+          qtyHeld: 10,
+          amountPerShareKurus: 85,
+          amountKurus: 850);
+      await store.markAway(noon, 1, leftMs: noon + 30000);
+      await store.markTold([paid(noon + 10000)]);
+      await store.markTold([paid(noon + 10000), paid(noon + 20000)]);
+      var state = (await store.loadStored()).withNext(null);
+      expect(state.awayLeftMs, noon + 30000);
+      expect(state.awayTold,
+          {'1798804810000:dividend:C1', '1798804820000:dividend:C1'});
+      await store.markAway(noon + 10000, 2);
+      state = await store.loadStored();
+      expect(state.awayLeftMs, isNull);
+      expect(state.awayTold, {'1798804820000:dividend:C1'});
+      await store.markAway(noon + 20000, 2);
+      expect((await store.loadStored()).awayTold, isEmpty);
+      expect(
+          await db.rows("SELECT * FROM settings WHERE \"key\" = 'away_told'"),
+          isEmpty);
+    });
+
+    test('a broken list of what was told locks nothing', () async {
+      final db = await openMemoryLedger();
+      final store = ProgressStore(db);
+      await db.run("INSERT INTO settings VALUES ('away_told', 'x  :y')");
+      expect((await store.loadStored()).awaySinceMs, isNull);
+      await store.markAway(noon, 1);
+      expect((await store.loadStored()).awayTold, isEmpty);
+    });
+
     test('is written whole or not at all', () async {
       final db = await openMemoryLedger();
       final store = ProgressStore(db);

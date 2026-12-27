@@ -102,6 +102,38 @@ void main() {
     }
   });
 
+  group('when the player left', () {
+    AwaySummary of(int? leftMs, {bool traded = false}) => buildAwaySummary(
+          sinceMs: noon,
+          untilMs: noon + 9 * _hour,
+          leftMs: leftMs,
+          traded: traded,
+          beforeKurus: 10000000,
+          afterKurus: 10050000,
+          events: [_sold(noon + 10000)],
+          feed: const [],
+          companyIds: const {},
+        );
+
+    for (final (name, summary, awayMs, difference, presentation) in [
+      ('at the mark', of(noon), 32400000, 50000, AwayPresentation.window),
+      ('later', of(noon + 7 * _hour), 7200000, null, AwayPresentation.window),
+      ('30 min ago', of(noon + 30600000), 1800000, null,
+          AwayPresentation.notice),
+      ('unknown', of(null), null, 50000, AwayPresentation.window),
+      ('unknown, with an order', of(null, traded: true), null, null,
+          AwayPresentation.window),
+      ('before an order', of(noon, traded: true), null, null,
+          AwayPresentation.window),
+    ]) {
+      test(name, () {
+        expect(summary.awayMs, awayMs);
+        expect(summary.differenceKurus, difference);
+        expect(summary.presentation, presentation);
+      });
+    }
+  });
+
   test('the newest 5 of 7 events, newest first', () {
     final summary = _away(8 * _hour,
         events: [for (var i = 1; i <= 7; i++) _paid(noon + i * 10000)]);

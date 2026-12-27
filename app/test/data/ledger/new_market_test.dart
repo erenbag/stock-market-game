@@ -6,6 +6,7 @@ import 'package:stockgame/data/ledger/ledger_archive.dart';
 import 'package:stockgame/data/ledger/ledger_carry.dart';
 import 'package:stockgame/data/ledger/ledger_database.dart';
 import 'package:stockgame/data/ledger/progress_store.dart';
+import 'package:stockgame/domain/catch_up_result.dart';
 
 import '../../support/ledger_harness.dart';
 import '../../support/reset_market.dart';
@@ -109,7 +110,14 @@ void main() {
       await store.markLevelShown(2);
       await store.markNewsSeen(900);
       await store.markNewsSeen(900, companyId: 'C1');
-      await store.markAway(1000, 10000000);
+      await store.markAway(1000, 10000000, leftMs: 1000);
+      await store.markTold([
+        const DividendApplied(2000,
+            companyId: 'C1',
+            qtyHeld: 1,
+            amountPerShareKurus: 85,
+            amountKurus: 85),
+      ]);
       await db.run("INSERT INTO settings VALUES ('guest_warned', '1'), "
           "('market_marker', 'x')");
       final carried = await store.loadCarried();

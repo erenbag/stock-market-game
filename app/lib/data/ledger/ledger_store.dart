@@ -55,6 +55,11 @@ class LedgerStore {
       _db.transaction(
           () => _rows.readEvents(afterMs: afterMs, untilMs: untilMs));
 
+  /// Whether the player bought or sold shares after [afterMs], up to [untilMs].
+  Future<bool> hasOwnTrade({required int afterMs, required int untilMs}) =>
+      _db.transaction(
+          () => _rows.hasOwnTrade(afterMs: afterMs, untilMs: untilMs));
+
   /// Applies the dividends, fund orders and stop-losses that have come due up
   /// to the last published tick at or before [nowMs]. Does nothing if that
   /// tick has been applied already or there is no data.

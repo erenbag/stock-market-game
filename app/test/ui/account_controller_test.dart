@@ -1697,6 +1697,139 @@ void main() {
           ['3600 stop 1 triggered: 10 at 3950']);
     });
 
+    test('killed after one of two notices: the next summary has the other',
+        () async {
+      final rig = _Rig(
+          market: _market(hours: 12, c1: {
+        for (var i = 3; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 20000, 85),
+      ]));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.tickAt(noon + 30000);
+      expect(rig.notices, hasLength(2));
+      rig.account.markNoticeShown(rig.account.notices.first);
+      await rig.pause();
+      final next = await rig.restart(at: noon + 2 * _hour);
+      expect(events(next.awaySummary), ['30 stop 1 triggered: 10 at 3950']);
+    });
+
+    /// An offline return after 2 hours, the sale at 3 hours told by a notice,
+    /// 100 shares bought, left after 6 hours, killed, online 10 minutes later.
+    Future<AccountController> killedAfterPlay(
+        {List<DividendRecord> dividends = const []}) async {
+      final rig = await leftWithMore(_market(hours: 12, c1: {
+        for (var i = 3 * 360; i < 12 * 360; i++) i: 3950,
+      }, dividends: dividends));
+      offline(rig);
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      await rig.tickAt(noon + 3 * _hour);
+      expect(rig.notices, ['10800 stop 1 triggered: 10 at 3950']);
+      rig.account.markNoticeShown(rig.account.notices.single);
+      expect(await rig.buy(100, id: 'more'), isA<OrderDone>());
+      await rig.tickAt(noon + 6 * _hour);
+      await rig.pause();
+      rig.source.results
+        ..clear()
+        ..add(RefreshResult.unchanged);
+      return rig.restart(at: noon + 6 * _hour + 10 * _minute);
+    }
+
+    test('killed after an offline visit: what was told is not repeated',
+        () async {
+      final next = await killedAfterPlay();
+      expect(next.awaySummary, isNull);
+      expect(next.awayPending, isFalse);
+    });
+
+    test('what was not told comes, without a time or a change of the total',
+        () async {
+      final next =
+          await killedAfterPlay(dividends: [dividend(noon + 5 * _hour, 85)]);
+      final summary = next.awaySummary!;
+      expect(events(summary), ['18000 C1 pays 110 x 85 = 9350']);
+      expect(summary.presentation, AwayPresentation.window);
+      expect(summary.awayMs, isNull);
+      expect(summary.differenceKurus, isNull);
+    });
+
+    test('two absences without an order between them: the change is known',
+        () async {
+      final rig = await left(falling(_hour));
+      offline(rig);
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      await rig.pause();
+      rig
+        ..now = noon + 3 * _hour
+        ..source.results.clear()
+        ..source.results.add(RefreshResult.unchanged);
+      await rig.resume();
+      final summary = rig.account.awaySummary!;
+      expect(summary.awayMs, isNull);
+      expect(summary.differenceKurus, -2640);
+    });
+
+    test('killed while playing: the own order is no change while away',
+        () async {
+      final rig = await left(_market(hours: 12));
+      rig.now = noon + _minute;
+      await rig.resume();
+      expect(await rig.buy(10, id: 'more'), isA<OrderDone>());
+      final next = await rig.restart(at: noon + 9 * _hour);
+      final summary = next.awaySummary!;
+      expect(summary.awayMs, isNull);
+      expect(summary.differenceKurus, isNull);
+    });
+
+    test('the time away counts from the leaving, not from an unshown notice',
+        () async {
+      for (final (minutes, presentation) in [
+        (1, AwayPresentation.notice),
+        (180, AwayPresentation.window),
+      ]) {
+        final rig = _Rig(market: falling(30000));
+        await rig.start();
+        await rig.buy(10);
+        await rig.stop(10, 4000);
+        await rig.tickAt(noon + 30000); // it waits behind an open sheet
+        await rig.tickAt(noon + 2 * _hour);
+        await rig.pause();
+        rig.now = noon + 2 * _hour + minutes * _minute;
+        await rig.resume();
+        final summary = rig.account.awaySummary!;
+        expect(events(summary), ['30 stop 1 triggered: 10 at 3950']);
+        expect(summary.awayMs, minutes * 60000);
+        expect(summary.presentation, presentation);
+        // The rest of it was before the leaving.
+        expect(summary.differenceKurus, isNull);
+      }
+    });
+
+    test('a full disk: a told notice is not told again in this run', () async {
+      final rig = _Rig(market: falling(30000));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.tickAt(noon + 30000);
+      rig.faults
+        ..failWhere = 'settings'
+        ..failWhereWith = _diskFull;
+      rig.account.markNoticeShown(rig.account.notices.single);
+      await rig.account.idle;
+      expect(rig.notices, isEmpty);
+      expect(rig.account.canTrade(rig.now), isTrue);
+      await rig.pause(); // the leaving cannot be stored either
+      rig.faults.failWhere = null;
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isFalse);
+    });
+
     test('a second pause does not replace the first one that still waits',
         () async {
       final rig = _Rig(market: falling(_hour));
