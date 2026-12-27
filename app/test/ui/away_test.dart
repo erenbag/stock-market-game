@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,14 @@ Future<void> _tap(WidgetTester tester, String text) async {
   await tester.tap(_in(text));
   await tester.pumpAndSettle();
 }
+
+/// The dialogs that are on the navigator; one that fades out is not any more.
+int _openDialogs(WidgetTester tester) => {
+      for (final e in find
+          .byType(AlertDialog, skipOffstage: false)
+          .evaluate())
+        if (ModalRoute.of(e) case final route? when route.isActive) route,
+    }.length;
 
 Future<void> _back(WidgetTester tester) async {
   await tester.binding.handlePopRoute();
@@ -156,16 +165,22 @@ void main() {
     expect(_in('Bulutkuşu Yazılım 1.000 adet için ₺850,00 temettü ödedi.'),
         findsOneWidget);
 
-    /// Closes the window with [button]; the next one never comes over it.
+    // At no frame is there a second one above or below it.
+    var most = 0;
+    var watching = true;
+    void watch() => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!watching) return;
+          most = max(most, _openDialogs(tester));
+          watch();
+        });
+    watch();
+
+    /// Closes the window with [button].
     Future<void> close(String button) async {
       await tester.ensureVisible(_in(button));
       await tester.tap(_in(button));
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 25));
-        final open = tester
-            .widgetList(find.byWidgetPredicate((w) => w is ModalBarrier))
-            .length;
-        expect(tester.widgetList(_window).length, lessThanOrEqualTo(open));
       }
       await tester.pumpAndSettle();
     }
@@ -178,6 +193,20 @@ void main() {
     expect(_in('Temettü'), findsOneWidget);
     await close('Şimdi değil');
     expect(_window, findsNothing);
+    watching = false;
+    expect(most, 1);
+  });
+
+  tradingTest('two dialogs at once would be noticed', (tester, app) async {
+    final context = tester.element(find.byType(Scaffold).first);
+    for (final text in ['one', 'two']) {
+      unawaited(showDialog<void>(
+          context: context, builder: (_) => AlertDialog(title: Text(text))));
+    }
+    await tester.pumpAndSettle();
+    expect(_openDialogs(tester), 2);
+    await _back(tester);
+    expect(_openDialogs(tester), 1);
   });
 
   tradingTest('waits until an open sheet is closed', market: fallingMarket,
@@ -253,10 +282,112 @@ void main() {
     await app.leave();
     await app.comeBack(noon + 5 * awayHour);
     expect(_window, findsOneWidget);
-    expect(_in('5 saattir yoktun'), findsOneWidget);
+    // The player was here in between.
+    expect(_in('Son girişinden bu yana'), findsOneWidget);
+    expect(_in('Sen yokken'), findsNothing);
+    expect(_in('▼ %0,03 · ₺26,40 azaldı'), findsOneWidget);
     await _tap(tester, 'Tamam');
     expect(_window, findsNothing);
     expect(app.account.awaySummary, isNull);
+  });
+
+  tradingTest('an order between two absences: no change of the total',
+      onFile: true, market: fallingMarket, (tester, app) async {
+    await _leaveWithStop(app);
+    app.setOnline(false);
+    await app.comeBack(noon + 1800000);
+    await app.buy(100);
+    await app.leave();
+    app
+      ..setOnline(true)
+      ..now = noon + 6 * awayHour;
+    await app.restart();
+    await tester.pumpAndSettle();
+    expect(_in('Son girişinden bu yana'), findsOneWidget);
+    expect(find.textContaining('yoktun'), findsNothing);
+    expect(_in(_sale), findsOneWidget);
+    expect(_in('Portföyünün değeri'), findsOneWidget);
+    expect(find.textContaining('azaldı'), findsNothing);
+  });
+
+  tradingTest('without the server for 9 hours: nothing is said about events',
+      market: fallingMarket, (tester, app) async {
+    await app.leave();
+    app.setOnline(false);
+    await app.comeBack(noon + awayHour);
+    await app.leave();
+    app.setOnline(true);
+    await app.comeBack(noon + 9 * awayHour);
+    expect(_in('Son girişinden bu yana'), findsOneWidget);
+    expect(_in('Hesabında olanlar'), findsNothing);
+    expect(_in('Emirlerinde ve temettüde hareket olmadı'), findsNothing);
+  });
+
+  tradingTest('a notice behind an open sheet, then away for a minute',
+      market: () => fallingMarket(fallMs: noon + 30000), (tester, app) async {
+    await app.buy(10);
+    await app.stop(10, 4000);
+    await app.openStock('C2');
+    await app.openSheet('AL');
+    await app.tickAt(noon + 30000);
+    await app.tickAt(noon + 2 * awayHour);
+    await app.leave();
+    await app.comeBack(noon + 2 * awayHour + 60000);
+    await _back(tester);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(_window, findsNothing);
+    expect(find.text(_sale), findsOneWidget);
+  });
+
+  tradingTest('a lesson comes after the summary', lessonPopups: true,
+      market: fallingMarket, (tester, app) async {
+    await _leaveWithStop(app);
+    final gate = app.source.refreshGate = Completer<RefreshResult>();
+    await app.comeBack(noon + 2 * awayHour);
+    await app.openStock();
+    expect(app.account.awayPending, isTrue);
+    expect(_window, findsNothing);
+    gate.complete(RefreshResult.unchanged);
+    await tester.pump();
+    await app.account.idle;
+    await tester.pumpAndSettle();
+    expect(_window, findsOneWidget);
+    expect(_in('Sen yokken'), findsOneWidget);
+    await _tap(tester, 'Tamam');
+    expect(_window, findsOneWidget);
+    expect(_in('Al-sat'), findsOneWidget);
+  });
+
+  tradingTest('a lesson does not wait for the server', lessonPopups: true,
+      market: fallingMarket, (tester, app) async {
+    await _leaveWithStop(app);
+    app.setOnline(false);
+    final gate = app.source.refreshGate = Completer<RefreshResult>();
+    await app.comeBack(noon + 2 * awayHour);
+    await app.openStock();
+    expect(_window, findsNothing);
+    gate.complete(const RefreshResult.failed('offline'));
+    await tester.pump();
+    await app.account.idle;
+    await tester.pumpAndSettle();
+    expect(_in('Al-sat'), findsOneWidget);
+  });
+
+  tradingTest('the dividend lesson comes when the summary cannot be stored',
+      lessonPopups: true,
+      market: () => fallingMarket(dividends: const [
+            DividendRecord(
+                companyId: 'C1',
+                announceMs: noon,
+                exMs: noon + 1800000,
+                amountPerShareKurus: 85),
+          ]), (tester, app) async {
+    await _leaveWithStop(app);
+    app.account.failAwayShown = true;
+    await app.comeBack(noon + 2 * awayHour);
+    await _tap(tester, 'Tamam');
+    expect(_window, findsOneWidget);
+    expect(_in('Temettü'), findsOneWidget);
   });
 
   tradingTest('opens the portfolio from any screen', market: fallingMarket,

@@ -11,6 +11,7 @@ import '../../domain/money.dart';
 import '../../domain/news_feed.dart';
 import '../../l10n/app_localizations.dart';
 import '../app_shell.dart';
+import '../education/lesson_popup.dart';
 import '../level/level_names.dart';
 import '../news/news_row.dart';
 import '../news/news_texts.dart';
@@ -105,7 +106,10 @@ class AwayWindow extends NavigatorObserver {
     );
     _closed = account.awaySummary;
     if (openPortfolio ?? false) AppShell.openPortfolio(navigator!);
-    await account.markAwayShown();
+    // The account says nothing if that failed.
+    if (!await account.markAwayShown() && (navigator?.mounted ?? false)) {
+      LessonOffers.retry(navigator!);
+    }
   }
 }
 
@@ -146,7 +150,8 @@ class _AwayDialogState extends State<_AwayDialog> {
     final universe = AppScope.of(context).snapshot?.universe;
     if (summary == null || universe == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context)!;
-    final awayMs = summary.untilMs - summary.sinceMs;
+    final awayMs = summary.awayMs;
+    final toldMs = summary.untilMs - summary.sinceMs;
     final portfolio = DialogButton(
       l10n.awayOpenPortfolio,
       onPressed: () => Navigator.of(context).pop(true),
@@ -175,21 +180,28 @@ class _AwayDialogState extends State<_AwayDialog> {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(l10n.awayTitle, style: AppText.title),
+                      child: Text(
+                          awayMs == null ? l10n.awaySince : l10n.awayTitle,
+                          style: AppText.title),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      awayMs < 2 * _dayMs
-                          ? l10n.awayHours('${awayMs ~/ _hourMs}')
-                          : l10n.awayDays('${awayMs ~/ _dayMs}'),
-                      style: AppText.body.copyWith(color: AppColors.textMuted),
-                    ),
+                    if (awayMs != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        awayMs < 2 * _dayMs
+                            ? l10n.awayHours('${awayMs ~/ _hourMs}')
+                            : l10n.awayDays('${awayMs ~/ _dayMs}'),
+                        style:
+                            AppText.body.copyWith(color: AppColors.textMuted),
+                      ),
+                    ],
                     if (summary.afterKurus case final total?)
                       _Value(summary, total),
                     if (summary.newLevel case final level?)
                       _NewLevel(levelName(l10n, level)),
-                    ..._events(l10n, universe, summary),
-                    if (awayMs > 2 * _dayMs &&
+                    // Notices may have told some already.
+                    if (awayMs != null || summary.events.isNotEmpty)
+                      ..._events(l10n, universe, summary),
+                    if (toldMs > 2 * _dayMs &&
                         summary.events.any((e) => e is StopSold))
                       _Note(l10n.awayOldSales),
                     if (summary.news.isNotEmpty) ...[
@@ -198,7 +210,7 @@ class _AwayDialogState extends State<_AwayDialog> {
                         _News(item, universe,
                             isLast: identical(item, summary.news.last)),
                     ],
-                    if (awayMs > 7 * _dayMs) _Note(l10n.awayOldNews),
+                    if (toldMs > 7 * _dayMs) _Note(l10n.awayOldNews),
                   ],
                 ),
               ),

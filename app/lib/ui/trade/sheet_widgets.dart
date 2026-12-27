@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -145,12 +146,15 @@ void setFieldText(TextEditingController controller, String text) =>
 /// A message at the bottom of the screen; screen readers read it out.
 SnackBar messageBar(IconData icon, Color iconColor, String text,
         {Duration duration = const Duration(seconds: 6),
-        VoidCallback? onVisible}) =>
+        VoidCallback? onVisible,
+        SnackBarAction? action}) =>
     SnackBar(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.surface2,
       duration: duration,
       onVisible: onVisible,
+      action: action,
+      persist: false, // one with an action would stay
       content: Row(
         children: [
           Icon(icon, color: iconColor, size: 20),
@@ -160,17 +164,29 @@ SnackBar messageBar(IconData icon, Color iconColor, String text,
       ),
     );
 
-/// Changes with every message of an order, which takes the place of any other.
-final orderMessages = ValueNotifier(0);
+/// The last message of an order, which took the place of any other; null when it
+/// is closed.
+final orderMessage = ValueNotifier<OrderMessage?>(null);
+
+class OrderMessage {
+  OrderMessage(this._messenger);
+
+  final ScaffoldMessengerState _messenger;
+
+  /// It is never closed when the whole app goes away with it.
+  bool get isOpen => _messenger.mounted;
+}
 
 /// Tells how an order ended, on whatever screen is open by then.
 void showOrderMessage(ScaffoldMessengerState messenger, IconData icon,
     Color iconColor, String text) {
   if (!messenger.mounted) return;
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(messageBar(icon, iconColor, text));
-  orderMessages.value++;
+  messenger.clearSnackBars();
+  final bar = messenger.showSnackBar(messageBar(icon, iconColor, text));
+  final message = orderMessage.value = OrderMessage(messenger);
+  unawaited(bar.closed.then((_) {
+    if (identical(orderMessage.value, message)) orderMessage.value = null;
+  }));
 }
 
 /// Label and value; the value goes below the label when both do not fit.

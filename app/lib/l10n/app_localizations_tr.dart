@@ -897,6 +897,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get awaySince => 'Son girişinden bu yana';
+
+  @override
   String get awayValue => 'Portföyünün değeri';
 
   @override
@@ -942,6 +945,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get awayOk => 'Tamam';
+
+  @override
+  String eventsMany(String count) {
+    return 'Hesabında $count hareket oldu';
+  }
 
   @override
   String eventStopSold(

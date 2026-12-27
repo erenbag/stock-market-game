@@ -901,6 +901,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get awaySince => 'Since your last visit';
+
+  @override
   String get awayValue => 'Value of your portfolio';
 
   @override
@@ -946,6 +949,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get awayOk => 'OK';
+
+  @override
+  String eventsMany(String count) {
+    return '$count things happened in your account';
+  }
 
   @override
   String eventStopSold(

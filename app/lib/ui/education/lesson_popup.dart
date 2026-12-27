@@ -7,6 +7,7 @@ import '../../data/ledger/progress_store.dart';
 import '../../data/lesson_loader.dart';
 import '../../domain/lesson.dart';
 import '../../l10n/app_localizations.dart';
+import '../away/away_window.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
 import '../widgets/whole_text.dart';
@@ -50,7 +51,8 @@ const _events = {
 /// Decides for [maybeShowLesson] when a pop-up may come. One for the whole
 /// app, among the observers of its navigator.
 class LessonOffers extends NavigatorObserver {
-  /// Screens that were covered when something happened on them.
+  /// Screens that were covered when something happened on them, or on which the
+  /// summary of an absence was still to come.
   final _waiting = <Route<Object?>, (BuildContext, Set<LessonTrigger>)>{};
 
   /// Events whose screen had already had its pop-up or was closed. The next
@@ -64,11 +66,25 @@ class LessonOffers extends NavigatorObserver {
   /// The screens that have had their pop-up.
   final _used = Expando<bool>();
 
-  static LessonOffers? _of(BuildContext context) => Navigator.of(context)
-      .widget
-      .observers
-      .whereType<LessonOffers>()
-      .firstOrNull;
+  static LessonOffers? _of(BuildContext context) =>
+      _on(Navigator.of(context));
+
+  static LessonOffers? _on(NavigatorState navigator) =>
+      navigator.widget.observers.whereType<LessonOffers>().firstOrNull;
+
+  /// To be called when the summary of an absence may no longer be expected.
+  /// Offers what waited on the open screen, after the windows that open at the
+  /// end of this frame.
+  static void retry(NavigatorState navigator) {
+    final offers = _on(navigator);
+    if (offers == null || offers._waiting.isEmpty) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => offers._waiting.keys
+          .where((route) => route.isCurrent)
+          .toList()
+          .forEach(offers._offerWaiting))
+      ..ensureVisualUpdate();
+  }
 
   static LessonInfo _lessonOf(LessonTrigger trigger) =>
       lessonCatalog.firstWhere((l) => l.trigger == trigger);
@@ -90,7 +106,9 @@ class LessonOffers extends NavigatorObserver {
       if (isNew) _miss(trigger);
       return;
     }
-    if (!route.isCurrent) {
+    bool mustWait() =>
+        !route.isCurrent || AwayWindow.isExpected(route.navigator!, account);
+    if (mustWait()) {
       if (isNew) _wait(route, context, trigger);
       return;
     }
@@ -115,7 +133,7 @@ class LessonOffers extends NavigatorObserver {
       return context.mounted ? _offer(context, trigger) : null;
     }
     if (!context.mounted) return _miss(next);
-    if (!route.isCurrent) {
+    if (mustWait()) {
       _used[route] = null;
       return _wait(route, context, next);
     }
@@ -147,19 +165,20 @@ class LessonOffers extends NavigatorObserver {
   @override
   void didPop(Route<Object?> route, Route<Object?>? previousRoute) {
     _waiting.remove(route)?.$2.forEach(_miss);
-    final waiting = _waiting.remove(previousRoute);
+    retry(navigator!);
+  }
+
+  void _offerWaiting(Route<Object?> route) {
+    final waiting = _waiting.remove(route);
     if (waiting == null) return;
-    // The navigator cannot open anything while it closes something.
-    scheduleMicrotask(() {
-      final (context, triggers) = waiting;
-      for (final trigger in triggers) {
-        if (context.mounted) {
-          unawaited(_offer(context, trigger));
-        } else {
-          _miss(trigger);
-        }
+    final (context, triggers) = waiting;
+    for (final trigger in triggers) {
+      if (context.mounted) {
+        unawaited(_offer(context, trigger));
+      } else {
+        _miss(trigger);
       }
-    });
+    }
   }
 }
 
