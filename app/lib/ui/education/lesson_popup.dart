@@ -8,6 +8,7 @@ import '../../data/lesson_loader.dart';
 import '../../domain/lesson.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme.dart';
+import '../tour/guest_warning.dart';
 import '../trade/sheet_widgets.dart';
 import '../widgets/whole_text.dart';
 import 'lesson_screen.dart';
@@ -17,8 +18,8 @@ import 'lesson_screen.dart';
 /// of a sheet above it: the pop-up waits until nothing covers that screen.
 ///
 /// There is at most one pop-up each time a screen is opened. Nothing is shown
-/// while the progress is not loaded, nor without a [LessonOffers] on the
-/// navigator.
+/// while the progress is not loaded or the first tour runs, nor without a
+/// [LessonOffers] on the navigator.
 Future<void> maybeShowLesson(
     BuildContext context, LessonTrigger trigger) async {
   await LessonOffers._of(context)?._offer(context, trigger);
@@ -86,11 +87,18 @@ class LessonOffers extends NavigatorObserver {
     final route = ModalRoute.of(context);
     if (progress == null || route == null) return;
     final isNew = _isNew(trigger, progress);
+    // What happens in the tour is offered later, on another screen.
+    if (GuestWarning.isTour(route.navigator!)) {
+      if (isNew) _miss(trigger);
+      return;
+    }
     if (_used[route] ?? false) {
       if (isNew) _miss(trigger);
       return;
     }
-    if (!route.isCurrent) {
+    // The warning opens in a moment, on this screen.
+    if (!route.isCurrent ||
+        GuestWarning.isExpected(route.navigator!, account)) {
       if (isNew) _wait(route, context, trigger);
       return;
     }

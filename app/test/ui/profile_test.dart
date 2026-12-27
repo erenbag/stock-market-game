@@ -57,6 +57,10 @@ void main() {
     expect(find.text('Türkçe'), findsOneWidget);
     expect(find.text('Kurgusal piyasa · yatırım tavsiyesi değildir'),
         findsOneWidget);
+    expect(
+        find.text('İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya '
+            'da telefon değiştirirsen kaybolur.'),
+        findsOneWidget);
   });
 
   testWidgets('profile in English', (tester) async {

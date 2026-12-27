@@ -4,16 +4,58 @@ import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'sheet_widgets.dart';
 
-/// Opens a sheet whose content is a [SheetFrame].
-Future<void> showAppSheet(BuildContext context, WidgetBuilder builder) =>
+/// Opens a sheet whose content is a [SheetFrame]. What [above] builds stays at
+/// the top of the screen as long as the sheet is open; the sheet begins below.
+Future<void> showAppSheet(BuildContext context, WidgetBuilder builder,
+        {String? routeName, WidgetBuilder? above}) =>
     showModalBottomSheet<void>(
       context: context,
+      routeSettings: RouteSettings(name: routeName),
       isScrollControlled: true,
       useSafeArea: true, // the top only; the frame keeps clear of the bottom
-      backgroundColor: AppColors.surface,
+      backgroundColor: above == null ? AppColors.surface : Colors.transparent,
+      elevation: above == null ? null : 0,
       barrierLabel: AppLocalizations.of(context)!.windowClose,
-      builder: builder,
+      builder: above == null
+          ? builder
+          : (context) => _SheetBelow(above: above, sheet: builder),
     );
+
+/// Fills the screen, so it has to do itself what a tap beside a sheet does.
+class _SheetBelow extends StatelessWidget {
+  const _SheetBelow({required this.above, required this.sheet});
+
+  final WidgetBuilder above;
+  final WidgetBuilder sheet;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          above(context),
+          Expanded(
+            child: Stack(
+              alignment: Alignment.bottomCenter,
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
+                Material(
+                  color: AppColors.surface,
+                  clipBehavior: Clip.antiAlias,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(28)),
+                  child: sheet(context),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+}
 
 /// Title with a close button, a part that scrolls when space is short, [input]
 /// and [details], and a [button] that always stays in sight, above the keyboard

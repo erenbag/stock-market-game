@@ -884,6 +884,38 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
 
   @override
+  String get tourOffice => 'Monitöre dokun: borsa orada.';
+
+  @override
+  String get tourMarket => 'İstediğin hisseyi seç. Bu bir öneri değildir.';
+
+  @override
+  String get tourStock => 'Bu hisseden almak için AL\'a dokun.';
+
+  @override
+  String get tourBuy =>
+      'Adet 1 hazır, istersen değiştir. Onaylamak için AL\'a dokun.';
+
+  @override
+  String get tourDone => 'İlk hisseni aldın. Değeri Portföy\'de.';
+
+  @override
+  String get tourSkip => 'Turu geç';
+
+  @override
+  String get tourOk => 'Tamam';
+
+  @override
+  String get guestTitle => 'İlerlemen bu telefonda';
+
+  @override
+  String get guestNote =>
+      'İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya da telefon değiştirirsen kaybolur.';
+
+  @override
+  String get guestOk => 'Anladım';
+
+  @override
   String get awayTitle => 'Sen yokken';
 
   @override

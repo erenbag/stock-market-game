@@ -1439,6 +1439,66 @@ abstract class AppLocalizations {
   /// **'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
   String get marketResetFailed;
 
+  /// No description provided for @tourOffice.
+  ///
+  /// In tr, this message translates to:
+  /// **'Monitöre dokun: borsa orada.'**
+  String get tourOffice;
+
+  /// No description provided for @tourMarket.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstediğin hisseyi seç. Bu bir öneri değildir.'**
+  String get tourMarket;
+
+  /// No description provided for @tourStock.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu hisseden almak için AL\'a dokun.'**
+  String get tourStock;
+
+  /// No description provided for @tourBuy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Adet 1 hazır, istersen değiştir. Onaylamak için AL\'a dokun.'**
+  String get tourBuy;
+
+  /// No description provided for @tourDone.
+  ///
+  /// In tr, this message translates to:
+  /// **'İlk hisseni aldın. Değeri Portföy\'de.'**
+  String get tourDone;
+
+  /// No description provided for @tourSkip.
+  ///
+  /// In tr, this message translates to:
+  /// **'Turu geç'**
+  String get tourSkip;
+
+  /// No description provided for @tourOk.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam'**
+  String get tourOk;
+
+  /// No description provided for @guestTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'İlerlemen bu telefonda'**
+  String get guestTitle;
+
+  /// No description provided for @guestNote.
+  ///
+  /// In tr, this message translates to:
+  /// **'İlerlemen yalnız bu telefonda durur. Uygulamayı silersen ya da telefon değiştirirsen kaybolur.'**
+  String get guestNote;
+
+  /// No description provided for @guestOk.
+  ///
+  /// In tr, this message translates to:
+  /// **'Anladım'**
+  String get guestOk;
+
   /// No description provided for @awayTitle.
   ///
   /// In tr, this message translates to:

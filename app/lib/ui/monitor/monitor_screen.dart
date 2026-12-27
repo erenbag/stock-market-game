@@ -8,6 +8,7 @@ import '../../market_controller.dart';
 import '../news/news_feed_notifier.dart';
 import '../news/news_tab.dart';
 import '../theme.dart';
+import '../tour/first_tour.dart';
 import '../widgets/change_label.dart';
 import '../widgets/stale_banner.dart';
 import 'market_tab.dart';
@@ -19,6 +20,7 @@ const Duration kMonitorTransition = Duration(milliseconds: 250);
 /// Route that fades the monitor in; popping it (button or Android back)
 /// returns to the office. It opens on the market, or on the [portfolio].
 Route<void> monitorRoute({bool portfolio = false}) => PageRouteBuilder<void>(
+      settings: const RouteSettings(name: MonitorScreen.routeName),
       transitionDuration: kMonitorTransition,
       reverseTransitionDuration: kMonitorTransition,
       pageBuilder: (context, animation, secondary) => 
@@ -29,6 +31,8 @@ Route<void> monitorRoute({bool portfolio = false}) => PageRouteBuilder<void>(
 
 class MonitorScreen extends StatefulWidget {
   const MonitorScreen({super.key, this.portfolio = false});
+
+  static const routeName = '/monitor';
 
   final bool portfolio;
 
@@ -115,6 +119,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                   ],
                 ),
               ),
+              const TourCard(TourStep.market),
               ListenableBuilder(
                 listenable: Listenable.merge([AppScope.of(context), _ticker!]),
                 builder: (context, _) {

@@ -1,7 +1,5 @@
-import 'dart:io';
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/data/market_snapshot.dart';
@@ -12,6 +10,7 @@ import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
 import '../support/away_market.dart';
 import '../support/chart_market.dart';
+import '../support/roboto.dart';
 import '../support/news_market.dart';
 import '../support/trading_app.dart';
 import '../support/trading_desk.dart' show noon;
@@ -19,23 +18,7 @@ import '../support/trading_desk.dart' show noon;
 /// Text at 200 % and the largest display size of a phone, with the font of
 /// Android: the letters of the test font are about twice as wide.
 void main() {
-  setUpAll(() async {
-    final fonts = Directory('${Platform.environment['FLUTTER_ROOT']}'
-            '/bin/cache/artifacts/material_fonts')
-        .listSync()
-        .whereType<File>()
-        // Their names are not in the same case everywhere.
-        .where((f) => RegExp(r'[/\\]roboto-(regular|medium|bold)\.ttf$',
-                caseSensitive: false)
-            .hasMatch(f.path))
-        .toList();
-    expect(fonts, hasLength(3));
-    final loader = FontLoader('Roboto');
-    for (final font in fonts) {
-      loader.addFont(font.readAsBytes().then(ByteData.sublistView));
-    }
-    await loader.load();
-  });
+  setUpAll(loadRoboto);
 
   for (final (scale, level) in [(1.0, 1), (1.0, 3), (1.3, 1), (1.3, 3)]) {
     tradingTest('the chart tools on 320 dp at $scale, level $level',

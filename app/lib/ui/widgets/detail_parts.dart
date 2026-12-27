@@ -7,6 +7,7 @@ import '../../domain/account.dart';
 import '../../domain/chart_series.dart';
 import '../../l10n/app_localizations.dart';
 import '../theme.dart';
+import '../tour/first_tour.dart';
 import '../trade/sheet_widgets.dart';
 
 /// Back button and, at the other end, [trailing].
@@ -184,8 +185,11 @@ class TradeButtons extends StatelessWidget {
         Row(
           children: [
             Expanded(
-                child: _button(l10n.stockBuy, l10n.stockBuySemantics,
-                    TradeSide.buy, onBuy)),
+                child: TourTarget(
+              TourStep.stock,
+              child: _button(l10n.stockBuy, l10n.stockBuySemantics,
+                  TradeSide.buy, onBuy),
+            )),
             const SizedBox(width: 12),
             Expanded(
                 child: _button(l10n.stockSell, l10n.stockSellSemantics,

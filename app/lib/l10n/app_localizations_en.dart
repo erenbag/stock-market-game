@@ -888,6 +888,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Starting in the new market did not work. Your old account is still in place; try again in a moment.';
 
   @override
+  String get tourOffice => 'Tap the monitor: the market is there.';
+
+  @override
+  String get tourMarket =>
+      'Pick any stock you like. This is not a recommendation.';
+
+  @override
+  String get tourStock => 'Tap BUY to buy this stock.';
+
+  @override
+  String get tourBuy =>
+      '1 share is ready, change it if you like. Tap BUY to confirm.';
+
+  @override
+  String get tourDone =>
+      'You bought your first share. Its value is in Portfolio.';
+
+  @override
+  String get tourSkip => 'Skip the tour';
+
+  @override
+  String get tourOk => 'OK';
+
+  @override
+  String get guestTitle => 'Your progress is on this phone';
+
+  @override
+  String get guestNote =>
+      'Your progress is on this phone only. It is lost if you delete the app or change phones.';
+
+  @override
+  String get guestOk => 'Got it';
+
+  @override
   String get awayTitle => 'While you were away';
 
   @override

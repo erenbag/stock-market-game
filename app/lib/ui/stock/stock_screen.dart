@@ -13,6 +13,7 @@ import '../news/news_feed_notifier.dart';
 import '../news/stock_news_sheet.dart';
 import '../sector_names.dart';
 import '../theme.dart';
+import '../tour/first_tour.dart';
 import '../trade/trade_sheet.dart';
 import '../widgets/change_label.dart';
 import '../widgets/detail_parts.dart';
@@ -87,6 +88,7 @@ class _StockScreenState extends State<StockScreen> {
                 DetailHeader(
                   trailing: StockNewsButton(name: company.name, feed: _news!),
                 ),
+                const TourCard(TourStep.stock),
                 if (c.status == MarketStatus.stale && end != null)
                   StaleBanner(lastUpdateMs: end),
                 Expanded(

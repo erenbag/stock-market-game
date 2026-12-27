@@ -15,6 +15,7 @@ import '../../l10n/app_localizations.dart';
 import '../../market_controller.dart';
 import '../education/lesson_popup.dart';
 import '../theme.dart';
+import '../tour/first_tour.dart';
 import 'order_sheet.dart';
 import 'sheet_frame.dart';
 import 'sheet_widgets.dart';
@@ -29,10 +30,18 @@ Future<void> showTradeSheet(
   required Listenable ticker,
 }) {
   final onLesson = lessonCallback(context);
+  final isBuy = side == TradeSide.buy;
   return showAppSheet(
-      context,
-      (_) => _TradeSheet(
-          company: company, side: side, ticker: ticker, onLesson: onLesson));
+    context,
+    (_) => _TradeSheet(
+        company: company, side: side, ticker: ticker, onLesson: onLesson),
+    routeName: isBuy ? FirstTour.buyRouteName : null,
+    above: isBuy && FirstTour.maybeOf(context)?.step != null
+        ? (context) => TourCard(TourStep.buy,
+            short: isLargeText(context) &&
+                MediaQuery.viewInsetsOf(context).bottom > 0)
+        : null,
+  );
 }
 
 /// The order as it would go through at [nowMs]; made anew in every build.

@@ -29,6 +29,8 @@ import 'ui/ledger/market_reset_dialog.dart';
 import 'ui/level/level_up_dialog.dart';
 import 'ui/stock/stock_screen.dart';
 import 'ui/theme.dart';
+import 'ui/tour/first_tour.dart';
+import 'ui/tour/guest_warning.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -107,6 +109,15 @@ class _StockGameAppState extends State<StockGameApp> {
   final _awayWindow = AwayWindow();
   final _levelUpWindow = LevelUpWindow();
   final _screenWatcher = ScreenWatcher();
+  late final _tour = FirstTour(
+      account: widget.account, nowMs: () => widget.controller.nowMs());
+  late final _guestWarning = GuestWarning(_tour);
+
+  @override
+  void dispose() {
+    _tour.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +125,11 @@ class _StockGameAppState extends State<StockGameApp> {
       controller: widget.controller,
       account: widget.account,
       toLocal: widget.toLocal ?? deviceLocalTime,
-      child: MaterialApp(
+      child: TourScope(tour: _tour, child: _app()),
+    );
+  }
+
+  Widget _app() => MaterialApp(
         title: GameConfig.gameName,
         theme: buildAppTheme(),
         locale: widget.locale,
@@ -129,6 +144,8 @@ class _StockGameAppState extends State<StockGameApp> {
         navigatorObservers: [
           _screenWatcher,
           _marketResetWindow,
+          _tour.observer,
+          _guestWarning,
           _lessonOffers,
           _awayWindow,
           _levelUpWindow,
@@ -146,7 +163,5 @@ class _StockGameAppState extends State<StockGameApp> {
           return MaterialPageRoute<void>(
               settings: settings, builder: (_) => screen);
         },
-      ),
-    );
-  }
+      );
 }

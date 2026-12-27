@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../level/level_names.dart';
 import '../level/level_sheet.dart';
 import '../theme.dart';
+import '../tour/first_tour.dart';
 import 'office_picture.dart';
 
 /// Design stage the office image and its hit area are laid out on.
@@ -40,14 +41,18 @@ class OfficeScreen extends StatelessWidget {
                 ),
                 Positioned.fromRect(
                   rect: kMonitorHitArea,
-                  child: Semantics(
-                    button: true,
-                    label: l10n.officeMonitorLabel,
-                    excludeSemantics: true,
-                    onTap: onOpenMonitor,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                  child: TourTarget(
+                    TourStep.office,
+                    gap: 1,
+                    child: Semantics(
+                      button: true,
+                      label: l10n.officeMonitorLabel,
+                      excludeSemantics: true,
                       onTap: onOpenMonitor,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onOpenMonitor,
+                      ),
                     ),
                   ),
                 ),
@@ -56,12 +61,15 @@ class OfficeScreen extends StatelessWidget {
           ),
         ),
         SafeArea(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: _LevelChip(level),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                child: _LevelChip(level),
+              ),
+              const TourCard(TourStep.office),
+            ],
           ),
         ),
       ],

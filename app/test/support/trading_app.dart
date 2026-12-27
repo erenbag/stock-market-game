@@ -273,6 +273,18 @@ class TestAccount extends AccountController {
   Future<bool> markAwayShown() async =>
       !failAwayShown && await super.markAwayShown();
 
+  /// The same for the tour and for the guest warning.
+  bool failTourDone = false;
+  bool failGuestWarned = false;
+
+  @override
+  Future<bool> markTourDone() async =>
+      !failTourDone && await super.markTourDone();
+
+  @override
+  Future<bool> markGuestWarned() async =>
+      !failGuestWarned && await super.markGuestWarned();
+
   int retries = 0;
 
   @override
@@ -346,7 +358,8 @@ class TradingApp {
             NativeDatabase.opened(_raw, closeUnderlyingOnClose: false),
             startLevel: _startLevel,
             popupsSeen: !_setup.lessonPopups,
-            levelUpSeen: !_setup.levelUp),
+            levelUpSeen: !_setup.levelUp,
+            tourSeen: !_setup.tour),
         // Only the ledger in memory; there is no file to keep.
         carry: _MemoryCarry(),
         archiveLedger: (_) async {
@@ -587,6 +600,11 @@ class TradingApp {
     sql('PRAGMA writable_schema = RESET');
   }
 
+  /// What the ledger has stored under [key].
+  String? setting(String key) => _raw
+      .select('SELECT value FROM settings WHERE "key" = ?', [key])
+      .singleOrNull?['value'] as String?;
+
   int get trades => _count('trades');
   int get stops => _count('stop_orders');
   int get fundOrders => _count('fund_orders');
@@ -601,6 +619,7 @@ typedef _Setup = ({
   bool levelUp,
   bool hideCheck,
   bool offline,
+  bool tour,
   AssetBundle? bundle,
 });
 
@@ -621,7 +640,8 @@ Future<File> _createLedger(WidgetTester tester) async {
 ///
 /// Lesson pop-ups are off unless the test is about [lessonPopups], and so is the
 /// window for [startLevel] unless it is about that [levelUp]. With [hideCheck]
-/// the next level is not checked until the test clears it. [offline]
+/// the next level is not checked until the test clears it. The first tour and
+/// the guest warning are off unless the test is about the [tour]. [offline]
 /// starts without market data and server time until [TradingApp.connect].
 void tradingTest(
   String name,
@@ -637,6 +657,7 @@ void tradingTest(
   bool levelUp = false,
   bool hideCheck = false,
   bool offline = false,
+  bool tour = false,
   AssetBundle? bundle,
 }) {
   testWidgets(name, (tester) async {
@@ -653,6 +674,7 @@ void tradingTest(
       levelUp: levelUp,
       hideCheck: hideCheck,
       offline: offline,
+      tour: tour,
       bundle: bundle,
     ));
     await app._start();

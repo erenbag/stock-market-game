@@ -145,7 +145,8 @@ final _diskFull =
 
 class _CountedLedger extends LeveledLedger {
   _CountedLedger(super.executor, this.openAudit, this.onClose,
-      {required super.startLevel});
+      {required super.startLevel})
+      : super(tourSeen: false);
   final void Function() onClose;
   bool _closed = false;
 

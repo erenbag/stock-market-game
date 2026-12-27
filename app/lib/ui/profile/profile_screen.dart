@@ -56,7 +56,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 8),
                 _InfoCard(l10n.profileLanguageLabel, l10n.profileLanguageValue),
                 const SizedBox(height: 8),
-                _InfoCard(l10n.profileDataLabel, l10n.profileDataValue),
+                _InfoCard(l10n.profileDataLabel, l10n.profileDataValue,
+                    note: l10n.guestNote),
                 const SizedBox(height: 8),
                 const _PrivacyRow(),
               ],
@@ -118,10 +119,11 @@ class _PrivacyRow extends StatelessWidget {
 }
 
 class _InfoCard extends StatelessWidget {
-  const _InfoCard(this.label, this.value);
+  const _InfoCard(this.label, this.value, {this.note});
 
   final String label;
   final String value;
+  final String? note;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -137,6 +139,10 @@ class _InfoCard extends StatelessWidget {
             Text(label, style: AppText.caption),
             const SizedBox(height: 2),
             Text(value, style: AppText.rowTitle),
+            if (note case final note?) ...[
+              const SizedBox(height: 8),
+              Text(note, style: AppText.body),
+            ],
           ],
         ),
       );

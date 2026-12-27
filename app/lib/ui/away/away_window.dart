@@ -15,6 +15,7 @@ import '../level/level_names.dart';
 import '../news/news_row.dart';
 import '../news/news_texts.dart';
 import '../theme.dart';
+import '../tour/guest_warning.dart';
 import '../trade/sheet_widgets.dart';
 import '../widgets/change_label.dart';
 import '../widgets/local_time.dart';
@@ -51,9 +52,10 @@ class AwayWindow extends NavigatorObserver {
   }
 
   /// Whether the window is open, waits to be opened, or may still come from the
-  /// refresh that runs.
+  /// refresh that runs, or waits for the tour or the guest warning.
   static bool isExpected(NavigatorState navigator, AccountController account) =>
       account.awayPending ||
+      GuestWarning.isExpected(navigator, account) ||
       navigator.widget.observers
           .any((o) => o is AwayWindow && o._isNew(account.awaySummary));
 
@@ -68,11 +70,14 @@ class AwayWindow extends NavigatorObserver {
     _queue();
   }
 
-  /// A window that comes before this one, such as a warning, is asked for here;
-  /// the market reset need not be: there is no summary then.
+  /// The tour and the guest warning come first. The market reset need not be
+  /// asked for: there is no summary then.
   bool get _isDue {
     final account = _account;
+    final navigator = this.navigator;
     return account != null &&
+        navigator != null &&
+        !GuestWarning.isExpected(navigator, account) &&
         !account.awayPending &&
         _isNew(account.awaySummary);
   }

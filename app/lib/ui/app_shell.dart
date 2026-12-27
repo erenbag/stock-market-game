@@ -14,6 +14,8 @@ import 'monitor/monitor_screen.dart';
 import 'office/office_screen.dart';
 import 'profile/profile_screen.dart';
 import 'theme.dart';
+import 'tour/first_tour.dart';
+import 'tour/guest_warning.dart';
 
 class AppShell extends StatefulWidget {
   AppShell() : super(key: _key);
@@ -48,14 +50,16 @@ class _AppShellState extends State<AppShell> {
   /// The lessons are not read from the disk before they are wanted.
   bool _learnOpened = false;
 
-  /// Runs at every change of the account. The windows come in this order, one at
+  /// Runs at every change of the account and of the tour. The windows come in this order, one at
   /// a time: market reset (or the first tour), guest warning, summary of the
   /// absence, new level, lesson. An open sheet makes them all wait.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final account = AppScope.accountOf(context);
+    FirstTour.maybeOf(context);
     MarketResetWindow.accountChanged(context, account);
+    GuestWarning.accountChanged(context, account);
     AwayWindow.accountChanged(context, account);
     LevelUpWindow.accountChanged(context, account);
     if (!account.hasDividend ||
