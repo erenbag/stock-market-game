@@ -143,23 +143,30 @@ void setFieldText(TextEditingController controller, String text) =>
     controller.value = TextEditingValue(
         text: text, selection: TextSelection.collapsed(offset: text.length));
 
-/// A message at the bottom of the screen; screen readers read it out.
+/// A message at the bottom of the screen; screen readers read it out. [button]
+/// goes below the text when both do not fit: a [SnackBarAction] would overflow.
 SnackBar messageBar(IconData icon, Color iconColor, String text,
         {Duration duration = const Duration(seconds: 6),
         VoidCallback? onVisible,
-        SnackBarAction? action}) =>
+        Widget? button}) =>
     SnackBar(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.surface2,
       duration: duration,
       onVisible: onVisible,
-      action: action,
-      persist: false, // one with an action would stay
       content: Row(
         children: [
           Icon(icon, color: iconColor, size: 20),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: AppText.body)),
+          Expanded(
+            child: button == null
+                ? Text(text, style: AppText.body)
+                : Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [Text(text, style: AppText.body), button],
+                  ),
+          ),
         ],
       ),
     );

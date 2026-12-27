@@ -183,11 +183,13 @@ class _AccountNoticesState extends State<AccountNotices>
           notice.count > 1
               ? l10n.eventsMany('${notice.count}')
               : awayEventText(l10n, universe, notice.events.single, locale),
-          action: notice.count > 1
-              ? SnackBarAction(
-                  label: l10n.awayOpenPortfolio,
-                  textColor: AppColors.accent,
+          button: notice.count > 1
+              ? TextButton(
+                  style: TextButton.styleFrom(
+                      foregroundColor: AppColors.accent,
+                      minimumSize: const Size(48, 48)),
                   onPressed: _openPortfolio,
+                  child: Text(l10n.awayOpenPortfolio),
                 )
               : null,
           duration: MediaQuery.accessibleNavigationOf(context)
@@ -214,6 +216,8 @@ class _AccountNoticesState extends State<AccountNotices>
   }
 
   void _openPortfolio() {
+    ScaffoldMessenger.of(context)
+        .hideCurrentSnackBar(reason: SnackBarClosedReason.action);
     final navigator = widget.watcher.navigator;
     if (navigator != null) AppShell.openPortfolio(navigator);
   }
