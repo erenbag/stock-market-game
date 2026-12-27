@@ -13,6 +13,7 @@ import '../education/lesson_popup.dart';
 import '../level/level_sheet.dart';
 import '../level/lock_note.dart';
 import '../theme.dart';
+import '../tour/first_tour.dart';
 import '../trade/sheet_widgets.dart';
 import '../widgets/detail_parts.dart';
 import 'candle_painter.dart';
@@ -84,6 +85,9 @@ class _StockChartState extends State<StockChart> {
     final series = _currentSeries();
     final candles = _candles && !candlesLocked;
     final indicators = _indicators && !indicatorsLocked && !isDaily;
+    // It needs the room of the notes, so that the name of the stock and AL can
+    // be seen together. The locks themselves stay.
+    final inTour = FirstTour.maybeOf(context)?.step != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,7 +98,7 @@ class _StockChartState extends State<StockChart> {
             indicators: indicators,
             indicatorsLocked: indicatorsLocked),
         const SizedBox(height: 12),
-        if (candlesLocked || indicatorsLocked) ...[
+        if (!inTour && (candlesLocked || indicatorsLocked)) ...[
           LockNote(
             candlesLocked ? Feature.candleChart : Feature.indicators,
             text: candlesLocked && indicatorsLocked
@@ -103,7 +107,7 @@ class _StockChartState extends State<StockChart> {
                 : null,
           ),
           const SizedBox(height: 12),
-        ] else if (isDaily) ...[
+        ] else if (!inTour && isDaily) ...[
           Text(l10n.indicatorsNotDaily, style: AppText.caption),
           const SizedBox(height: 12),
         ],

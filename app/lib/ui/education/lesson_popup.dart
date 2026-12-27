@@ -112,10 +112,9 @@ class LessonOffers extends NavigatorObserver {
       if (isNew) _miss(trigger);
       return;
     }
-    // The warning or the summary opens in a moment, on this screen.
+    // The guest warning or the summary opens in a moment, on this screen.
     bool mustWait() =>
         !route.isCurrent ||
-        GuestWarning.isExpected(route.navigator!, account) ||
         AwayWindow.isExpected(route.navigator!, account);
     if (mustWait()) {
       if (isNew) _wait(route, context, trigger);

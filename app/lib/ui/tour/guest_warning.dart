@@ -21,8 +21,9 @@ class GuestWarning extends NavigatorObserver {
   Route<Object?>? _top;
   AccountController? _account;
 
-  /// Since the app started, whether or not that could be stored.
-  bool _shown = false;
+  /// The number of the ledger for which it was shown since the app started,
+  /// whether or not that could be stored.
+  int? _shownFor;
   bool _queued = false;
 
   /// To be called at every change of [account] and of the tour.
@@ -48,7 +49,7 @@ class GuestWarning extends NavigatorObserver {
   /// During a market reset there is no trade.
   bool _isDue(AccountController? account) =>
       account != null &&
-      !_shown &&
+      _shownFor != account.ledgerNumber &&
       _tour.step == null &&
       account.hasTraded &&
       !(account.progress?.guestWarned ?? true);
@@ -73,15 +74,20 @@ class GuestWarning extends NavigatorObserver {
   Future<void> _show() async {
     final account = _account;
     final context = navigator?.context;
-    if (!_isDue(account) || context == null || _top is! PageRoute) return;
-    _shown = true;
+    if (account == null ||
+        !_isDue(account) ||
+        context == null ||
+        _top is! PageRoute) {
+      return;
+    }
+    _shownFor = account.ledgerNumber;
     await showDialog<void>(
       context: context,
       // A stray tap must not use up the window.
       barrierDismissible: false,
       builder: (_) => const _GuestDialog(),
     );
-    await account?.markGuestWarned();
+    await account.markGuestWarned();
   }
 }
 

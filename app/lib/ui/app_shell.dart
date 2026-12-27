@@ -72,10 +72,13 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _select(int index) => setState(() {
-        _index = index;
-        _learnOpened |= index == _learnTab;
-      });
+  void _select(int index) {
+    if (index != _index) FirstTour.maybeOf(context)?.tabChanged();
+    setState(() {
+      _index = index;
+      _learnOpened |= index == _learnTab;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -257,6 +257,14 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// never empty again after that: only those who hold shares get a dividend.
   bool get hasTraded => _movements.isNotEmpty;
 
+  /// Whether one of the [movements] is a purchase of shares.
+  bool get hasBoughtStock =>
+      _movements.any((m) => m.kind == MovementKind.stockBuy);
+
+  /// Another number after the ledger was replaced by a new one.
+  int get ledgerNumber => _ledgerNumber;
+  int _ledgerNumber = 0;
+
   /// Level, lessons and marks; null until the ledger has been read. The check
   /// of the next level follows a moment after the first one.
   ProgressState? get progress => _progress;
@@ -1252,6 +1260,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Drops everything that was read from a ledger that is no longer there.
   void _forgetLedger() {
+    _ledgerNumber++;
     _account = null;
     _events = const [];
     _movements = const [];

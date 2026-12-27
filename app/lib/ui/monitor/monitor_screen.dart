@@ -119,7 +119,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                   ],
                 ),
               ),
-              const TourCard(TourStep.market),
+              const TourTabs(child: TourCard(TourStep.market)),
               ListenableBuilder(
                 listenable: Listenable.merge([AppScope.of(context), _ticker!]),
                 builder: (context, _) {

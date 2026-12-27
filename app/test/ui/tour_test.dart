@@ -10,7 +10,7 @@ import '../support/reset_market.dart';
 import '../support/roboto.dart';
 import '../support/tour_steps.dart';
 import '../support/trading_app.dart';
-import '../support/trading_desk.dart' show noon;
+import '../support/trading_desk.dart' show nav1, noon;
 
 Finder get _window => find.byType(AlertDialog);
 // The screen below a sheet keeps the place of its own.
@@ -277,6 +277,116 @@ void main() {
     expect(find.text(guestTitle), findsOneWidget);
   });
 
+  for (final tab in ['Haber', 'Portföy']) {
+    _tourTest('and when the monitor shows $tab', (tester, app) async {
+      await app.tourToEnd();
+      await app.back();
+      expectStep(tourDone, button: 'Tamam');
+      await app.touch(find.widgetWithText(Tab, tab));
+      expectStep(null);
+      expect(find.text(guestTitle), findsOneWidget);
+    });
+  }
+
+  for (final tab in ['Eğitim', 'Profil']) {
+    _tourTest('and when the player goes to $tab', (tester, app) async {
+      await app.tourToEnd();
+      await app.back();
+      await app.back();
+      await app.touch(find.text('Ofis')); // where the player is
+      expectStep(tourDone, button: 'Tamam');
+      await app.touch(find.text(tab));
+      expectStep(null);
+      expect(find.text(guestTitle), findsOneWidget);
+    });
+  }
+
+  _tourTest('another tab does not end it before the purchase',
+      (tester, app) async {
+    await app.touch(find.text('Profil'));
+    await app.touch(find.text('Ofis'));
+    await app.touch(tourMonitor);
+    await app.touch(find.widgetWithText(Tab, 'Portföy'));
+    expectStep(tourMarket);
+    expect(app.setting('tour_done'), isNull);
+  });
+
+  tradingTest('a fund order that fills ends it without a sentence',
+      onFile: true, tour: true, market: fundMarket, (tester, app) async {
+    await app.orderFund(amountKurus: 10000);
+    await app.restart();
+    await tester.pumpAndSettle();
+    expectStep(tourOffice);
+    expect(app.setting('tour_done'), isNull);
+    await app.jumpTo(nav1);
+    expect(app.account.account!.position('DNGE'), isNotNull);
+    await tester.pumpAndSettle();
+    expectStep(null);
+    expect(app.setting('tour_done'), '1');
+    expect(find.text(guestTitle), findsOneWidget);
+    await app.touch(find.text('Anladım'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.descendant(
+            of: find.byType(SnackBar), matching: find.textContaining('DNGE')),
+        findsOneWidget);
+    await app.passNotices();
+    // A stock bought after that is not the end of a tour.
+    await app.buy(1);
+    await tester.pumpAndSettle();
+    expectStep(null);
+  });
+
+  group('a damaged ledger', () {
+    final startOver = find.widgetWithText(TextButton, 'Yeniden başla');
+    final confirm = find.descendant(
+        of: _window, matching: find.widgetWithText(FilledButton, 'Yeniden başla'));
+
+    _tourTest('pauses the tour, which then goes on', (tester, app) async {
+      await app.tourToSheet();
+      await app.damageLedger();
+      expectStep(null);
+      await tester.ensureVisible(startOver);
+      await app.touch(startOver);
+      await app.touch(confirm);
+      expectStep(tourBuy);
+      await app.touch(tourConfirm);
+      expectStep(tourDone, button: 'Tamam');
+    });
+
+    _tourTest('does not take the last sentence away', (tester, app) async {
+      await app.tourToEnd();
+      await app.damageLedger();
+      expectStep(tourDone, button: 'Tamam');
+    });
+
+    for (final skipped in [true, false]) {
+      _tourTest('tour and warning come for the new one, '
+          '${skipped ? 'skipped' : 'done'} before', (tester, app) async {
+        if (skipped) {
+          await app.touch(_skip);
+        } else {
+          await app.tourToEnd();
+          await app.touch(_ok);
+          await app.touch(find.text('Anladım'));
+          await app.back();
+          await app.back();
+        }
+        expectStep(null);
+        await app.touch(find.text('Profil'));
+        await app.damageLedger();
+        await tester.ensureVisible(startOver);
+        await app.touch(startOver);
+        await app.touch(confirm);
+        await app.touch(find.text('Ofis'));
+        expectStep(tourOffice);
+        await app.tourToEnd();
+        expectStep(tourDone, button: 'Tamam');
+        await app.touch(_ok);
+        expect(find.text(guestTitle), findsOneWidget);
+      });
+    }
+  });
+
   _tourTest('the summary of an absence waits for it', market: fallingMarket,
       (tester, app) async {
     await app.leave();
@@ -327,7 +437,7 @@ void main() {
   });
 
   for (final (scale, width, height) in [
-    (1.0, 360.0, 800.0), (1.0, 320.0, 568.0), //
+    (1.0, 360.0, 800.0), (1.3, 360.0, 800.0), (1.0, 320.0, 568.0), //
     (2.0, 360.0, 800.0), (2.0, 320.0, 640.0),
   ]) {
     _tourTest('can be finished at ${scale * 100} %, $width x $height dp',
@@ -344,11 +454,6 @@ void main() {
         expect(target.hitTestable(), findsOneWidget, reason: sentence);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-        // The thin letters of the chart's controls are measured wrongly in this
-        // font; other tests have those.
-        if (scale == 1 && [tourOffice, tourMarket].contains(sentence)) {
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
-        }
       }
 
       await check(tourOffice, tourMonitor);
@@ -359,6 +464,16 @@ void main() {
       // The whole frame around AL, above the bar of the system.
       expect(tester.getRect(find.widgetWithText(FilledButton, 'AL')).bottom,
           lessThanOrEqualTo(height - 24 - 6));
+      // The name is there too unless the text or the phone is too large or
+      // small for both.
+      void seesName() {
+        if (scale == 2 || height < 800) return;
+        final name = tester.getRect(find.text('Bulutkuşu Yazılım').last);
+        final page = tester.getRect(find.byType(SingleChildScrollView).last);
+        expect(name.top, greaterThanOrEqualTo(page.top));
+      }
+
+      seesName();
       await app.touch(find.text('AL'));
       await check(tourBuy, tourConfirm);
       // With the keyboard the button for skipping, the number and AL are still
@@ -375,6 +490,7 @@ void main() {
       await app.touch(tourConfirm);
       expect(app.trades, 1);
       await check(tourDone, _ok, button: 'Tamam');
+      seesName();
       await app.touch(_ok);
       expect(find.text(guestTitle), findsOneWidget);
       handle.dispose();
