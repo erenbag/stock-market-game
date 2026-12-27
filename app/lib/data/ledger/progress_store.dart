@@ -29,6 +29,8 @@ class ProgressState {
     required this.levelShown,
     this.awaySinceMs,
     this.awayTotalKurus,
+    this.tourDone = false,
+    this.guestWarned = false,
   })  : lessonsDone = Map.unmodifiable(lessonsDone),
         popupsSeen = Set.unmodifiable(popupsSeen),
         companyNewsSeenMs = Map.unmodifiable(companyNewsSeenMs);
@@ -67,6 +69,13 @@ class ProgressState {
   /// The total value at [awaySinceMs]; null if it was unknown.
   final int? awayTotalKurus;
 
+  /// The first tour was finished or skipped. A player who had traded before
+  /// there was a tour may not have it.
+  final bool tourDone;
+
+  /// The player was told that the progress is on this phone only.
+  final bool guestWarned;
+
   /// News up to this time are not unread, in the news tab or in the list of
   /// [companyId]. For a new player that is a day before the opening.
   int newsSeenUntilMs({String? companyId}) =>
@@ -87,6 +96,8 @@ class ProgressState {
         levelShown: levelShown,
         awaySinceMs: awaySinceMs,
         awayTotalKurus: awayTotalKurus,
+        tourDone: tourDone,
+        guestWarned: guestWarned,
       );
 }
 
@@ -166,6 +177,14 @@ class ProgressStore {
   /// The window for reaching [level] has been shown. Never moves back.
   Future<void> markLevelShown(int level) =>
       _db.transaction(() => _rows.raiseSetting(_levelShown, level));
+
+  /// The first tour was finished or skipped.
+  Future<void> markTourDone() =>
+      _db.transaction(() => _rows.writeSetting(_tourDone, 1));
+
+  /// The player has seen the guest warning.
+  Future<void> markGuestWarned() =>
+      _db.transaction(() => _rows.writeSetting(_guestWarned, 1));
 
   /// The player knows everything up to [sinceMs], a time of the cursor, when
   /// the total value was [totalKurus]. Does nothing if a later time is stored.
@@ -247,6 +266,7 @@ class ProgressStore {
   Future<ProgressState> _readStored() async {
     final level = await _rows.readLevel();
     final settings = await _rows.readIntSettings();
+    final marks = await _rows.readSettings();
     return ProgressState(
       level: level,
       lessonsDone: await _rows.readLessonsDone(),
@@ -262,6 +282,8 @@ class ProgressStore {
       levelShown: settings[_levelShown] ?? 1,
       awaySinceMs: settings[_awaySince],
       awayTotalKurus: settings[_awayTotal],
+      tourDone: marks.containsKey(_tourDone),
+      guestWarned: marks.containsKey(_guestWarned),
     );
   }
 

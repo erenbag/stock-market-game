@@ -358,5 +358,22 @@ void main() {
       await progress.markLevelShown(2);
       expect((await progress.loadStored()).levelShown, 3);
     });
+
+    test('tour and guest warning, whatever value is stored', () async {
+      expect((await progress.loadStored()).tourDone, isFalse);
+      expect((await progress.loadStored()).guestWarned, isFalse);
+      await progress.markTourDone();
+      expect((await progress.loadStored()).tourDone, isTrue);
+      expect((await progress.loadStored()).guestWarned, isFalse);
+      await progress.markGuestWarned();
+      expect((await progress.loadStored()).guestWarned, isTrue);
+      expect(await db.rows('SELECT * FROM settings ORDER BY "key"'), [
+        {'key': 'guest_warned', 'value': '1'},
+        {'key': 'tour_done', 'value': '1'},
+      ]);
+      await db.run("UPDATE settings SET value = 'skipped'");
+      expect((await progress.loadStored()).tourDone, isTrue);
+      expect((await progress.loadStored()).guestWarned, isTrue);
+    });
   });
 }

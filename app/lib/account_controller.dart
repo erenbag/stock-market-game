@@ -241,6 +241,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// there is no new one.
   List<Movement> get movements => _movements;
 
+  /// Whether the player has ever bought or sold something. The [movements] are
+  /// never empty again after that: only those who hold shares get a dividend.
+  bool get hasTraded => _movements.isNotEmpty;
+
   /// Level, lessons and marks; null until the ledger has been read. The check
   /// of the next level follows a moment after the first one.
   ProgressState? get progress => _progress;
@@ -524,6 +528,10 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<bool> markLevelShown(int level) =>
       _write((store) => store.markLevelShown(level));
+
+  Future<bool> markTourDone() => _write((store) => store.markTourDone());
+
+  Future<bool> markGuestWarned() => _write((store) => store.markGuestWarned());
 
   /// The player has seen [awaySummary] as it is at this call. If that could not
   /// be stored the result is false and the summary stays.
@@ -1273,6 +1281,8 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     return before.level != after.level ||
         before.newsSeenMs != after.newsSeenMs ||
         before.levelShown != after.levelShown ||
+        before.tourDone != after.tourDone ||
+        before.guestWarned != after.guestWarned ||
         !mapEquals(before.lessonsDone, after.lessonsDone) ||
         !setEquals(before.popupsSeen, after.popupsSeen) ||
         !mapEquals(before.companyNewsSeenMs, after.companyNewsSeenMs) ||

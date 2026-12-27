@@ -1065,6 +1065,12 @@ void main() {
       expect(await rig.account.markNewsSeen(500, companyId: 'C1'), isTrue);
       expect(await rig.account.markLevelShown(2), isTrue);
       expect(rig.notified, 4);
+      expect(await rig.account.markTourDone(), isTrue);
+      expect(rig.account.progress!.tourDone, isTrue);
+      expect(rig.account.progress!.guestWarned, isFalse);
+      expect(await rig.account.markGuestWarned(), isTrue);
+      expect(rig.account.progress!.guestWarned, isTrue);
+      expect(rig.notified, 6);
       final progress = rig.account.progress!;
       expect(progress.popupsSeen, {'al-sat'});
       expect(progress.newsSeenMs, 400);
@@ -1073,7 +1079,18 @@ void main() {
       expect(progress.next, isNotNull);
 
       expect(await rig.account.markNewsSeen(300), isTrue);
-      expect(rig.notified, 4);
+      expect(rig.notified, 6);
+    });
+
+    test('a trade is known at once', () async {
+      final rig = _Rig(level: 1);
+      expect(rig.account.hasTraded, isFalse);
+      await rig.start();
+      expect(rig.account.hasTraded, isFalse);
+      var seen = false;
+      rig.account.addListener(() => seen |= rig.account.hasTraded);
+      expect(await rig.buy(1), isA<OrderDone>());
+      expect(seen, isTrue);
     });
 
     test('nothing can be stored before the ledger is open', () async {
@@ -1085,6 +1102,8 @@ void main() {
       expect(await rig.account.markPopupSeen('al-sat'), isFalse);
       expect(await rig.account.markNewsSeen(1), isFalse);
       expect(await rig.account.markLevelShown(1), isFalse);
+      expect(await rig.account.markTourDone(), isFalse);
+      expect(await rig.account.markGuestWarned(), isFalse);
       expect(rig.openAttempts, 0);
       expect(rig.account.progress, isNull);
     });
