@@ -13,11 +13,13 @@ Komutlar depo kökünden, Git Bash'te çalışır; Python için `engine/.venv/Sc
 
 | Parça | Ne yapar |
 | --- | --- |
-| `publish.yml` | Her 6 saatte (`17 */6 * * *`) ve elle çalışır. Sıra (değişmez): `fetch` (canlı siteyi indir + doğrula) -> `advance` -> `verify` -> Pages'e dağıt -> durumu `engine-state` dalına commit'le (`state/engine.state.enc`). |
+| `publish.yml` | Her 6 saatte (`17 */6 * * *`) ve elle çalışır. Sıra (değişmez): `fetch` (canlı siteyi indir + doğrula) -> `advance` -> `verify` -> gizlilik sayfasını ekle -> Pages'e dağıt -> durumu `engine-state` dalına commit'le (`state/engine.state.enc`). |
 | `genesis.yml` | Yalnız elle; ilk piyasayı (ya da `force` ile yenisini) üretir. |
 | `health.yml` | 2 saatte bir (`47 */2 * * *`): manifest imzalı ve en çok 8 saat eski mi (`check`). |
 | `restore-drill.yml` | Ayda bir ve elle: yedeğin geri yüklenebildiğini kanıtlar (bkz. 7). |
 | `incident` issue'su | Tek açık issue; hat bozulunca açılır ya da yorum alır (bkz. 2). |
+
+Gizlilik sayfası (`web/gizlilik.html`) imzalı dosyalardan değildir ve yayını durduramaz. Adım kırmızı çarpı alsa da çalışma sürer; o yayında sayfa bulunmaz, nedeni çalışmanın uyarısında yazar. Yer tutucusu kalan sayfa bilerek atlanır. Düzeltme: `scripts/privacy_page.py --release` nedeni söyler; PR'dan sonra `publish.yml`'i yeniden çalıştır. `verify`, sayfanın bulunduğu bir klasörü "unlisted files present" diye reddeder; canlı siteyi `fetch` ile indir.
 
 Sıra değişmezi: **yayın durumun önünde kalabilir (güvenli), arkasında kalamaz**. Yayın durumun gerisindeyse motor çıkış kodu 3 ile durur.
 
@@ -238,6 +240,10 @@ Model geçişinden (15) önceki yedek de kullanılabilir (sürüm 2 durumlar dah
 Önce 12'deki geri yüklemeyi dene. Çalıştırmadan önce kullanıcı onayı al ve oyunculara haber ver. Eski piyasanın yedeği sonradan bulunursa geri dönme: yeni piyasada başlayan oyuncuların parası bir kez daha sıfırlanır.
 
 İlk günlük mumlar yayımlandıktan sonra hiç değişmemeli ve kırpılmamalıdır (`test_first_daily_candle_is_never_trimmed`); değişirse uygulama bunu sıfırlama sanar.
+
+**Yeni piyasada, eskisinin izindeki üç şirketten en az birinin kimliği kalmalıdır** (bugünkü evrende kimliği alfabe sırasında en küçük üç şirket). Üçü birden kalkarsa uygulama sıfırlamayı fark etmez ve eski portföyü yeni piyasaya uygular.
+
+Bilinen dar durum: sıfırlamadan hemen sonra telefondaki piyasa önbelleği bozulur ve CDN o an hâlâ eski yayını verirse, uygulama eski piyasayı geri gelmiş sanabilir; yeni yayın inince düzelir, ama yeni piyasada başlamış oyuncuya pencere yeniden çıkabilir.
 
 ## 14. İlk canlıya alma (go-live)
 

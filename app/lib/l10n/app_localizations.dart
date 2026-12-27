@@ -1400,7 +1400,7 @@ abstract class AppLocalizations {
   /// No description provided for @startOverFailed.
   ///
   /// In tr, this message translates to:
-  /// **'Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
+  /// **'Yeniden başlanamadı. Eski kaydın yerinde duruyor. Telefonunda yer azsa biraz yer aç, sonra tekrar dene.'**
   String get startOverFailed;
 
   /// No description provided for @startOverKept.
@@ -2414,6 +2414,234 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Hisse yükleniyor…'**
   String get stockLoading;
+
+  /// No description provided for @privacyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gizlilik'**
+  String get privacyTitle;
+
+  /// No description provided for @privacySummaryTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kısaca'**
+  String get privacySummaryTitle;
+
+  /// No description provided for @privacySummary.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama kişisel veri toplamaz. Hesap, reklam, izleme ve analiz aracı yok.'**
+  String get privacySummary;
+
+  /// No description provided for @privacyRecordTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyun kaydın'**
+  String get privacyRecordTitle;
+
+  /// No description provided for @privacyRecord.
+  ///
+  /// In tr, this message translates to:
+  /// **'Paran, hisselerin, emirlerin, seviyen ve derslerin yalnız telefonunda durur. Kayıtta rastgele üretilmiş bir kurulum numarası da vardır. Uygulama bunların hiçbirini göndermez.'**
+  String get privacyRecord;
+
+  /// No description provided for @privacyRecordDeleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulamayı silersen kayıt da silinir ve geri gelmez.'**
+  String get privacyRecordDeleted;
+
+  /// No description provided for @privacyFilesTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Piyasa dosyaları'**
+  String get privacyFilesTitle;
+
+  /// No description provided for @privacyFiles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama fiyat ve haber dosyalarını GitHub Pages\'ten indirir. GitHub her indirmede IP adresini görür ve güvenlik için kaydeder. İstekte uygulamanın teknik adı ve sürümü de yazar.'**
+  String get privacyFiles;
+
+  /// No description provided for @privacyFilesLog.
+  ///
+  /// In tr, this message translates to:
+  /// **'GitHub\'ın bu kaydını biz göremeyiz. Bu metnin web sayfası da GitHub Pages\'tedir.'**
+  String get privacyFilesLog;
+
+  /// No description provided for @privacyCrashTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çökme bilgisi'**
+  String get privacyCrashTitle;
+
+  /// No description provided for @privacyCrash.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama çökme bilgisi göndermez. Telefonunda izin verdiysen Google Play, çökme ve donma bilgisini toplar ve bize gösterir.'**
+  String get privacyCrash;
+
+  /// No description provided for @privacyTestersTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Testçiler'**
+  String get privacyTestersTitle;
+
+  /// No description provided for @privacyTesters.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kapalı teste katılırsan e-posta adresin Google Play\'deki testçi listesinde durur. Yalnız test için kullanılır. Test ve mağaza onayı bitince silinir.'**
+  String get privacyTesters;
+
+  /// No description provided for @privacyAgeTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yaş'**
+  String get privacyAgeTitle;
+
+  /// No description provided for @privacyAge.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyun 13 yaş ve üstü içindir. Uygulama yaşını sormaz.'**
+  String get privacyAge;
+
+  /// No description provided for @privacyNoticeTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'KVKK aydınlatması'**
+  String get privacyNoticeTitle;
+
+  /// No description provided for @privacyNotice.
+  ///
+  /// In tr, this message translates to:
+  /// **'6698 sayılı Kişisel Verilerin Korunması Kanunu\'nun (KVKK) 10. maddesine göre:'**
+  String get privacyNotice;
+
+  /// No description provided for @privacyWhoTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kim?'**
+  String get privacyWhoTitle;
+
+  /// No description provided for @privacyWho.
+  ///
+  /// In tr, this message translates to:
+  /// **'Veri sorumlusu oyunun geliştiricisidir:'**
+  String get privacyWho;
+
+  /// No description provided for @privacyWhoAddress.
+  ///
+  /// In tr, this message translates to:
+  /// **'Adresi aşağıda, İletişim bölümündedir.'**
+  String get privacyWhoAddress;
+
+  /// No description provided for @privacyPurposeTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Amaç'**
+  String get privacyPurposeTitle;
+
+  /// No description provided for @privacyPurpose.
+  ///
+  /// In tr, this message translates to:
+  /// **'IP adresi dosyaların inmesi için gerekir. Çökme bilgisi hataları düzeltmek için, testçi adresi testi yürütmek için kullanılır.'**
+  String get privacyPurpose;
+
+  /// No description provided for @privacyPurposeMessages.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bize yazarsan adresin ve iletin yalnız sana yanıt vermek için kullanılır, konu kapanınca silinir.'**
+  String get privacyPurposeMessages;
+
+  /// No description provided for @privacyTransferTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aktarım'**
+  String get privacyTransferTitle;
+
+  /// No description provided for @privacyTransfer.
+  ///
+  /// In tr, this message translates to:
+  /// **'IP adresini GitHub, testçi adresini ve çökme bilgisini Google işler. Bize yazdığın ileti e-posta hizmetimizde durur. Bu şirketlerin sunucuları yurt dışında olabilir.'**
+  String get privacyTransfer;
+
+  /// No description provided for @privacyTransferLimits.
+  ///
+  /// In tr, this message translates to:
+  /// **'Verini satmayız. Kanun zorunlu kılmadıkça başka kimseye vermeyiz.'**
+  String get privacyTransferLimits;
+
+  /// No description provided for @privacyBasisTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yöntem ve hukuki sebep'**
+  String get privacyBasisTitle;
+
+  /// No description provided for @privacyMethod.
+  ///
+  /// In tr, this message translates to:
+  /// **'IP adresi indirme sırasında kendiliğinden, çökme bilgisi Google Play üzerinden, e-posta adresi senden alınır.'**
+  String get privacyMethod;
+
+  /// No description provided for @privacyBasis.
+  ///
+  /// In tr, this message translates to:
+  /// **'Testçi adresi açık rızana (KVKK m. 5/1) dayanır. Diğerleri oyunu sunmak, düzeltmek ve sana yanıt vermek için meşru menfaate (KVKK m. 5/2-f) dayanır.'**
+  String get privacyBasis;
+
+  /// No description provided for @privacyRightsTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haklar'**
+  String get privacyRightsTitle;
+
+  /// No description provided for @privacyRightsInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'KVKK\'nın 11. maddesine göre verinin işlenip işlenmediğini, amacını, amacına uygun kullanılıp kullanılmadığını ve kime aktarıldığını öğrenebilirsin. Bilgi isteyebilirsin.'**
+  String get privacyRightsInfo;
+
+  /// No description provided for @privacyRightsChange.
+  ///
+  /// In tr, this message translates to:
+  /// **'Verinin düzeltilmesini, silinmesini ve bunun aktarılan yerlere bildirilmesini isteyebilirsin. Yalnız otomatik analizle aleyhine çıkan bir sonuca itiraz edebilir, kanuna aykırı işleme yüzünden uğradığın zararın giderilmesini isteyebilirsin.'**
+  String get privacyRightsChange;
+
+  /// No description provided for @privacyRightsHow.
+  ///
+  /// In tr, this message translates to:
+  /// **'İsteğini aşağıdaki adrese yaz. En geç 30 gün içinde yanıt veririz. Yanıtı yetersiz bulursan ya da yanıt gelmezse Kişisel Verileri Koruma Kurulu\'na şikâyet edebilirsin.'**
+  String get privacyRightsHow;
+
+  /// No description provided for @privacyContactTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'İletişim'**
+  String get privacyContactTitle;
+
+  /// No description provided for @privacyWebTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu metin webde'**
+  String get privacyWebTitle;
+
+  /// No description provided for @privacyWeb.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aynı metin uygulamada Profil > Gizlilik altında ve şu adreste durur:'**
+  String get privacyWeb;
+
+  /// No description provided for @privacyDateTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tarih'**
+  String get privacyDateTitle;
+
+  /// No description provided for @privacyPending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yayından önce doldurulacak'**
+  String get privacyPending;
 }
 
 class _AppLocalizationsDelegate

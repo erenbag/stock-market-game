@@ -1,0 +1,19 @@
+# Local Supabase for the tests in supabase/tests. It is linked to no real project and
+# holds no secret; keys that are not listed keep the default of the CLI.
+# Run (Docker must be running), from the repository root:
+#   npx supabase@3.8.0 db start
+#   npx supabase@3.8.0 test db
+#   npx supabase@3.8.0 stop --no-backup
+project_id = "borsa-oyunu"
+
+[api]
+# The widest default grants a hosted project can have: every new table and function in
+# `public` is open to anon, authenticated and service_role until the migration revokes it.
+auto_expose_new_tables = true
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false

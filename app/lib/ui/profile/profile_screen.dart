@@ -6,10 +6,11 @@ import '../../app_version.dart';
 import '../../l10n/app_localizations.dart';
 import '../level/level_names.dart';
 import '../theme.dart';
+import 'privacy_screen.dart';
 import '../trade/sheet_widgets.dart';
 import '../trade/trade_texts.dart';
 
-/// Frame 6b: level, language, data note and the app version.
+/// Frame 40: level, language, data note, the privacy text and the app version.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, this.versionLoader = loadAppVersion});
 
@@ -56,6 +57,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _InfoCard(l10n.profileLanguageLabel, l10n.profileLanguageValue),
                 const SizedBox(height: 8),
                 _InfoCard(l10n.profileDataLabel, l10n.profileDataValue),
+                const SizedBox(height: 8),
+                const _PrivacyRow(),
               ],
             ),
           ),
@@ -77,6 +80,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+}
+
+class _PrivacyRow extends StatelessWidget {
+  const _PrivacyRow();
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: MergeSemantics(
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => const PrivacyScreen())),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(AppLocalizations.of(context)!.privacyTitle,
+                          style: AppText.rowTitle),
+                    ),
+                    const Icon(Icons.chevron_right,
+                        size: 20, color: AppColors.textMuted),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _InfoCard extends StatelessWidget {

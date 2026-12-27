@@ -2332,6 +2332,41 @@ void main() {
       rig.reported.clear();
     });
 
+    for (final (name, code) in [('full', 13), ('failing', 10), ('busy', 5)]) {
+      test('a $name disk during the check moves nothing', () async {
+        final rig = _Rig();
+        await rig.start();
+        await rig.buy(10);
+        rig.faults
+          ..failWhere = 'INTO "trades"'
+          ..failWhereWith = corrupt;
+        await rig.buy(1, id: 'buy-2');
+        rig.faults
+          ..failWhere = 'integrity_check'
+          ..failWhereWith =
+              SqliteException(extendedResultCode: code, message: name);
+        expect(await rig.account.startOver(), StartOver.failed);
+        expect(rig.archived, isEmpty);
+        expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+        rig.faults.failWhere = null;
+        expect(await rig.account.startOver(), StartOver.kept);
+        expect(rig.account.account!.cashKurus, 9957858);
+        rig.reported.clear();
+      });
+    }
+
+    test('damage that the check meets as an error is damage', () async {
+      final rig = _Rig()..openError = corrupt;
+      await rig.start();
+      rig
+        ..openError = null
+        ..faults.failWhere = 'integrity_check'
+        ..faults.failWhereWith = corrupt;
+      expect(await rig.account.startOver(), StartOver.startedOver);
+      expect(rig.archived, hasLength(1));
+      rig.reported.clear();
+    });
+
     test('nothing is moved while the check still opens the ledger', () async {
       final rig = _Rig(openTimeout: const Duration(milliseconds: 50))
         ..openError = corrupt;
@@ -2497,12 +2532,26 @@ void main() {
       rig.reported.clear();
     });
 
+    test('a full disk when the check opens the ledger moves nothing', () async {
+      final rig = _Rig()..openError = corrupt;
+      await rig.start();
+      rig.openError = _diskFull;
+      expect(await rig.account.startOver(), StartOver.failed);
+      expect(rig.archived, isEmpty);
+      expect(rig.account.tradeBlock(noon), TradeBlock.ledgerDamaged);
+      rig.reported.clear();
+    });
+
     test('a full disk after the move is tried again at the next tick',
         () async {
       final rig = _Rig()..openError = corrupt;
       await rig.start();
+      final gate = rig.archiveGate = Completer<void>();
+      final done = rig.account.startOver();
+      await pumpEventQueue();
       rig.openError = _diskFull;
-      expect(await rig.account.startOver(), StartOver.startedOver);
+      gate.complete();
+      expect(await done, StartOver.startedOver);
       expect(rig.account.tradeBlock(noon), TradeBlock.storage);
       rig.openError = null;
       await rig.tickAt(noon + 10000);

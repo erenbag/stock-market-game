@@ -38,7 +38,7 @@ class _StartOverButtonState extends State<StartOverButton> {
     );
     final result = goOn == true ? await account.startOver() : null;
     // Not a snack bar, which would be behind an open sheet.
-    if (result == StartOver.kept && navigator.mounted) {
+    if (result == StartOver.kept && !account.marketReset && navigator.mounted) {
       unawaited(showDialog<void>(
         context: navigator.context,
         barrierLabel: AppLocalizations.of(navigator.context)!.windowClose,

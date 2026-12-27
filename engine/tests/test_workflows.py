@@ -2,6 +2,9 @@
 
 import re
 import shlex
+import shutil
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -178,6 +181,52 @@ def test_job_runs_only_on_main_with_least_permissions(path, name):
         assert job["environment"]["name"] == "github-pages"
 
 
+def privacy_steps(wf: dict) -> list[dict]:
+    return [s for s in steps(wf) if "privacy_page.py" in s.get("run", "")]
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_privacy_page_is_copied_between_verify_and_upload(path):
+    # verify refuses files that the manifest does not list
+    wf = load(path)
+    (copy,) = privacy_steps(wf)
+    at = steps(wf).index(copy)
+    assert "market_engine verify --out site" in steps(wf)[at - 1]["run"]
+    assert steps(wf)[at + 1]["uses"].startswith("actions/upload-pages-artifact@")
+    assert steps(wf)[at + 1]["with"] == {"path": "site"}
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+def test_privacy_page_can_neither_stop_nor_hold_up_the_market(path):
+    (copy,) = privacy_steps(load(path))
+    assert copy["continue-on-error"] is True
+    assert copy["timeout-minutes"] == 1
+    assert "if" not in copy  # not after a failed verify
+    assert "env" not in copy
+
+
+@pytest.mark.parametrize("path", [PUBLISH, GENESIS], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    ("page", "published"),
+    [("<p>finished</p></html>", True), ("<p>[[unfinished]]</p></html>", False), (None, False)],
+)
+def test_privacy_step_command_runs(path, page, published, tmp_path):
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(REPO / "scripts" / "privacy_page.py", tmp_path / "scripts")
+    (tmp_path / "web").mkdir()
+    if page is not None:
+        (tmp_path / "web" / "gizlilik.html").write_text(page, encoding="utf-8")
+    (tmp_path / "site").mkdir()
+    (tmp_path / "site" / "manifest.json").write_bytes(b"signed")
+    (copy,) = privacy_steps(load(path))
+    program, *args = shlex.split(copy["run"])
+    assert program == "python"
+    done = subprocess.run([sys.executable, *args], cwd=tmp_path, capture_output=True, check=False)
+    assert done.returncode == (1 if page is None else 0)
+    assert (tmp_path / "site" / "gizlilik.html").exists() is published
+    assert (tmp_path / "site" / "manifest.json").read_bytes() == b"signed"
+
+
 def test_publish_triggers_and_cron():
     t = triggers(load(PUBLISH))
     assert set(t) == {"schedule", "workflow_dispatch"}
@@ -283,7 +332,7 @@ def test_publish_header_documents_order_and_concurrency():
     ("path", "job", "minutes"),
     [(PUBLISH, "publish", 30), (PUBLISH, "incident", 10), (GENESIS, "genesis", 90),
      (HEALTH, "health", 10), (DRILL, "drill", 30),
-     (CI, "engine", 30), (CI, "app", 20), (CI, "engine-windows", 20)],
+     (CI, "engine", 30), (CI, "app", 20), (CI, "engine-windows", 20), (CI, "supabase", 15)],
 )
 def test_every_job_has_a_timeout(path, job, minutes):
     # fetch has only per-socket timeouts; a slow-drip server must not hold a run for 6 h
@@ -433,3 +482,30 @@ def test_drill_order_and_state_extraction():
     drill_run = steps(wf)[drill]["run"]
     assert '--state "$RUNNER_TEMP/old-state.enc" --site live-site' in drill_run
     assert '--head-state "$RUNNER_TEMP/head-state.enc"' in drill_run
+
+
+# --- database -------------------------------------------------------------------------
+
+
+def test_supabase_job_tests_a_local_database_with_a_pinned_cli():
+    job = load(CI)["jobs"]["supabase"]
+    assert "permissions" not in job  # nothing beyond the read-only top level
+    assert "environment" not in job and "if" not in job
+    assert not SECRETS_RE.search(yaml.safe_dump(job))
+    assert job["env"] == {"SUPABASE_TELEMETRY_DISABLED": "1"}
+    runs = [s["run"] for s in job["steps"] if "run" in s]
+    # the database only, not the whole stack; one exact version, never "latest"
+    assert runs == ["npx --yes supabase@3.8.0 db start", "npx --yes supabase@3.8.0 test db"]
+    assert not any(s.get("continue-on-error") for s in job["steps"])
+
+
+def test_supabase_cli_has_one_version_everywhere():
+    files = [
+        CI,
+        REPO / "supabase/config.toml",
+        REPO / "docs/veri-modeli.md",
+        *(REPO / "supabase/tests").glob("*.sql"),
+    ]
+    for f in files:
+        versions = re.findall(r"supabase@([^\s`]+)", f.read_text(encoding="utf-8"))
+        assert versions and set(versions) == {"3.8.0"}, f.name

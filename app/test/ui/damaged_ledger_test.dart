@@ -74,8 +74,8 @@ void main() {
     app.account.failNextStartOver = true;
     await _tap(tester, _startOver);
     await _tap(tester, _confirm);
-    const failed = 'Yeniden başlanamadı. Eski kaydın yerinde duruyor; biraz '
-        'sonra tekrar dene.';
+    const failed = 'Yeniden başlanamadı. Eski kaydın yerinde duruyor. '
+        'Telefonunda yer azsa biraz yer aç, sonra tekrar dene.';
     expect(find.text(failed), findsOneWidget);
     await _tap(tester, _startOver);
     await _tap(tester, _confirm);

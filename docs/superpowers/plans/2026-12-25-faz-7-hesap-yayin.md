@@ -454,6 +454,8 @@ Future<void> mergeProgress(LedgerDatabase chosen, LedgerDatabase other);
 - Profil: "Son yedek: 25.12 14:05" ya da "Yedeklenemedi, ilerlemen telefonunda".
 
 - [ ] Başarısız testler (yerel Supabase'e karşı entegrasyon ve sahte ağ): misafir 10 × 42,10 almış, giriş → bulutta sürüm 1; temiz telefonda giriş → nakit `9957858`, 10 adet; yokken tetiklenen zarar kes bir kez uygulanır ve özet çıkar. Çevrimdışı 3 işlem → bağlantıda tek yükleme. Araya başka telefonun yüklemesi girer → 0 satır, `ask`. Yükleme yarıda kesilir → sürüm bir kez artar. İndirme denetimden geçmezse defter değişmez. Duraklatılmış proje (540 ve zaman aşımı) → oyun etkilenmez.
+  - İki telefon da ilk yüklemeyi yapar → ikincisi `23505` alır, bu da `ask`'a götürür.
+  - Yükleme sunucuda kaydedilir ama yanıt kaybolur → yeniden deneme buluttaki baytları bekleyen yüklemeyle karşılaştırır; aynıysa oyuncuya kendi kopyası sorulmaz.
 - [ ] İki emülatörle elle: iki telefonda ayrı işlem, seçim, eski kopyanın `ledger-replaced-1/` içinde durduğu. Commit: `feat(app): back up and restore progress (Closes #44)`.
 
 ### Task 18: Hesap silme, KVKK, politika güncellemesi (#55)
