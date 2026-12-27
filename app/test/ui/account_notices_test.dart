@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/data/schema.dart';
+import 'package:stockgame/ui/theme.dart';
+import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
 import '../support/away_market.dart';
 import '../support/trading_app.dart';
@@ -143,6 +145,26 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.textContaining('1 adet alındı'), findsOneWidget);
     expect(find.text(_sale), findsNothing);
+    await _wait(tester, 7000);
+    expect(find.text(_sale), findsOneWidget);
+  });
+
+  tradingTest('a second message that drops it from the queue does not lose it',
+      market: _soon, (tester, app) async {
+    await _holdStop(app);
+    void message(String text) => showOrderMessage(
+        tester.state(find.byType(ScaffoldMessenger)),
+        Icons.check,
+        AppColors.up,
+        text);
+    message('first');
+    await _wait(tester, 1000);
+    await _setTime(tester, app, noon + 30000); // it waits behind the first
+    await _wait(tester, 1000);
+    expect(find.text('first'), findsOneWidget);
+    message('second');
+    await _wait(tester, 1000);
+    expect(find.text('second'), findsOneWidget);
     await _wait(tester, 7000);
     expect(find.text(_sale), findsOneWidget);
   });

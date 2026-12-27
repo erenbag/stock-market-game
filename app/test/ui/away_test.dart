@@ -1,6 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stockgame/data/market_repository.dart';
 import 'package:stockgame/data/schema.dart';
+import 'package:stockgame/domain/account.dart';
+import 'package:stockgame/domain/catch_up_result.dart';
+import 'package:stockgame/l10n/app_localizations.dart';
+import 'package:stockgame/ui/away/away_texts.dart';
 import 'package:stockgame/ui/monitor/monitor_screen.dart';
 
 import '../support/away_market.dart';
@@ -46,6 +53,37 @@ Future<void> _leaveBeforeLevelTwo(TradingApp app) async {
 }
 
 void main() {
+  test('orders that were closed without a trade', () {
+    final l10n = lookupAppLocalizations(const Locale('tr'));
+    const universe = Universe(sectors: [], companies: [], funds: []);
+    String text(AppliedEvent e) => awayEventText(l10n, universe, e, 'tr');
+    FundOrder order(TradeSide side) => FundOrder(
+        id: 1,
+        clientOrderId: 'f',
+        fundId: 'DNGE',
+        side: side,
+        amountKurus: side == TradeSide.buy ? 10000 : null,
+        qty: side == TradeSide.buy ? null : 1000000,
+        status: FundOrderStatus.voided,
+        createdMs: noon,
+        closedMs: noon + 1);
+    expect(text(FundOrderVoided(noon + 1, order: order(TradeSide.buy))),
+        'Fon emrin gerçekleşmedi, ayrılan para serbest.');
+    expect(text(FundOrderVoided(noon + 1, order: order(TradeSide.sell))),
+        'Fon emrin gerçekleşmedi, ayrılan paylar serbest.');
+    const stop = StopOrder(
+        id: 1,
+        clientOrderId: 's',
+        instrumentId: 'C1',
+        qty: 10,
+        triggerPriceKurus: 4000,
+        status: StopOrderStatus.voided,
+        createdMs: noon,
+        closedMs: noon + 1);
+    expect(text(const StopVoided(noon + 1, order: stop)),
+        'Zarar kes emrin kapandı: elinde bu hisse kalmamıştı.');
+  });
+
   tradingTest('a sale while away, once', onFile: true, market: fallingMarket,
       (tester, app) async {
     await _leaveWithStop(app);
@@ -171,6 +209,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(_in('Sen yokken'), findsOneWidget);
     expect(_in('Yeni unvan: Yatırımcı'), findsNothing);
+  });
+
+  tradingTest('a level that is due waits while a summary may still come',
+      startLevel: 1, market: levelMarket, (tester, app) async {
+    await almostLevelTwo(app);
+    await app.openStock();
+    await app.openSheet('AL');
+    await app.account.completeLesson('fon-ve-risk');
+    await app.leave();
+    final gate = app.source.refreshGate = Completer<RefreshResult>();
+    await app.comeBack(close3 + 120000);
+    await _back(tester);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(app.account.awayPending, isTrue);
+    expect(_window, findsNothing);
+    gate.complete(RefreshResult.unchanged);
+    await tester.pump();
+    await app.account.idle;
+    await tester.pumpAndSettle();
+    expect(app.account.awaySummary, isNull);
+    expect(_in('2. seviyeye geçtin'), findsOneWidget);
   });
 
   tradingTest('does not open over and over when that cannot be stored',

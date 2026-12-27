@@ -489,6 +489,18 @@ class TradingApp {
     await tester.pumpAndSettle();
   }
 
+  /// Lets the notices of what has happened come and go. The clock of the market
+  /// stands still.
+  Future<void> passNotices() async {
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      if (account.notices.isEmpty && find.byType(SnackBar).evaluate().isEmpty) {
+        return;
+      }
+    }
+    fail('the notices do not end');
+  }
+
   /// The app is in front again. Unlike [comeBack] it waits for nothing.
   void resume() => const [
         AppLifecycleState.hidden,

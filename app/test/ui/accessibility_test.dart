@@ -555,6 +555,7 @@ void main() {
         await app.orderFund(amountKurus: 10000);
         await app.openPortfolio();
         await check(tester);
+        await app.passNotices(); // they cover the last rows
         final last = find.byKey(const ValueKey('movement-2'));
         for (var i = 0; i < 20 && last.hitTestable().evaluate().isEmpty; i++) {
           await tester.drag(

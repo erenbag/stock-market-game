@@ -395,6 +395,7 @@ void main() {
             isA<OrderQueued>());
       }
       await app.jumpTo(nav1);
+      await app.passNotices();
       await app.openPortfolio();
       final cards = <String>{};
       final last = _movement(19);
@@ -418,6 +419,7 @@ void main() {
     await app.stop(10, 3000);
     await app.orderFund(amountKurus: 10000);
     await app.jumpTo(nav1);
+    await app.passNotices();
     await app.orderFund(units: 90000000);
     await app.orderFund(amountKurus: 50000);
     await app.openPortfolio();
