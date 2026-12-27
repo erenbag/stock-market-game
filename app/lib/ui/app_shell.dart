@@ -50,9 +50,10 @@ class _AppShellState extends State<AppShell> {
   /// The lessons are not read from the disk before they are wanted.
   bool _learnOpened = false;
 
-  /// Runs at every change of the account and of the tour. The windows come in this order, one at
-  /// a time: market reset (or the first tour), guest warning, summary of the
-  /// absence, new level, lesson. An open sheet makes them all wait.
+  /// Runs at every change of the account and of the tour. The windows come in
+  /// this order, one at a time: market reset (or the first tour), guest warning,
+  /// summary of the absence, new level, lesson. An open sheet makes them all
+  /// wait.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
