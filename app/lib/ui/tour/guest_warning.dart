@@ -45,11 +45,11 @@ class GuestWarning extends NavigatorObserver {
   static bool isTour(NavigatorState navigator) => navigator.widget.observers
       .any((o) => o is GuestWarning && o._tour.step != null);
 
+  /// During a market reset there is no trade.
   bool _isDue(AccountController? account) =>
       account != null &&
       !_shown &&
       _tour.step == null &&
-      !account.marketReset &&
       account.hasTraded &&
       !(account.progress?.guestWarned ?? true);
 

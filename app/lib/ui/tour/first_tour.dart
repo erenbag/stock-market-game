@@ -33,7 +33,6 @@ class FirstTour extends ChangeNotifier {
 
   late final NavigatorObserver observer = _TourObserver(this);
 
-  Route<Object?>? _top;
   TourStep _place = TourStep.office;
   bool _running = false;
   bool _bought = false;
@@ -72,7 +71,7 @@ class FirstTour extends ChangeNotifier {
     if (account.marketReset) {
       _running = false;
     } else if (!_running) {
-      _running = _top is PageRoute && _canStart(account);
+      _running = _canStart(account);
     } else if (!_bought && account.hasTraded) {
       _bought = true;
       // If this fails, the trade says the same at the next start.
@@ -96,7 +95,6 @@ class FirstTour extends ChangeNotifier {
   }
 
   void _topChanged(Route<Object?> route) {
-    _top = route;
     _place = switch (route.settings.name) {
       _ when route.isFirst => TourStep.office,
       MonitorScreen.routeName => TourStep.market,

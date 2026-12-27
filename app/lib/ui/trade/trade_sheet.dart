@@ -37,11 +37,18 @@ Future<void> showTradeSheet(
         company: company, side: side, ticker: ticker, onLesson: onLesson),
     routeName: isBuy ? FirstTour.buyRouteName : null,
     above: isBuy && FirstTour.maybeOf(context)?.step != null
-        ? (context) => TourCard(TourStep.buy,
-            short: isLargeText(context) &&
-                MediaQuery.viewInsetsOf(context).bottom > 0)
+        ? (context) => TourCard(TourStep.buy, short: _isCramped(context))
         : null,
   );
+}
+
+/// Whether the keyboard leaves too little room for the number field below a
+/// whole sentence of the tour.
+bool _isCramped(BuildContext context) {
+  final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+  return keyboard > 0 &&
+      (isLargeText(context) ||
+          MediaQuery.sizeOf(context).height - keyboard < 360);
 }
 
 /// The order as it would go through at [nowMs]; made anew in every build.

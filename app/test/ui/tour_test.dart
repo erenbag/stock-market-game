@@ -154,6 +154,34 @@ void main() {
     expectStep(tourOffice);
   });
 
+  _tourTest('starting under an open sheet it covers nothing', onFile: true,
+      (tester, app) async {
+    app.now = noon + 4 * awayHour;
+    await app.restart();
+    await app.openStock();
+    await app.touch(find.text('Şimdi değil'));
+    await app.openSheet('AL');
+    app.source
+      ..cached = tradingMarket(hours: 8)
+      ..results.add(RefreshResult.updated);
+    await app.market.refreshNow();
+    await app.account.idle;
+    await tester.pumpAndSettle();
+    expect(app.account.canTrade(app.now), isTrue);
+    expectStep(null);
+    await app.back();
+    expectStep(tourStock);
+  });
+
+  tradingTest('a new level waits for it', startLevel: 2, levelUp: true,
+      tour: true, (tester, app) async {
+    await tester.pumpAndSettle();
+    expectStep(tourOffice);
+    expect(_window, findsNothing);
+    await app.touch(_skip);
+    expect(find.text('2. seviyeye geçtin'), findsOneWidget);
+  });
+
   _tourTest('starts over after the app was closed', onFile: true,
       (tester, app) async {
     await app.tourToSheet();
@@ -193,6 +221,12 @@ void main() {
     await app.back();
     await app.touch(tourRow);
     expect(find.descendant(of: _window, matching: find.text('Al-sat')),
+        findsOneWidget);
+    // The first trade has a lesson too. It was not lost.
+    await app.touch(find.text('Şimdi değil'));
+    await app.back();
+    await app.touch(tourRow);
+    expect(find.descendant(of: _window, matching: find.text('Komisyon')),
         findsOneWidget);
   });
 
@@ -327,11 +361,14 @@ void main() {
           lessThanOrEqualTo(height - 24 - 6));
       await app.touch(find.text('AL'));
       await check(tourBuy, tourConfirm);
-      // With the keyboard the button for skipping and AL are still there.
-      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      // With the keyboard the button for skipping, the number and AL are still
+      // there.
+      await app.touch(find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(_skip.hitTestable(), findsOneWidget);
+      expect(_skip, findsOneWidget);
+      expect(find.byType(EditableText).hitTestable(), findsOneWidget);
       expect(tourConfirm.hitTestable(), findsOneWidget);
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
