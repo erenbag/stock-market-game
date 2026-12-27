@@ -168,9 +168,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   bool _reopen = false;
 
   /// The time of a pause whose cursor is still to be written, the last account
-  /// of which the player was told everything, and whether there was nothing left to tell about the
-  /// absence before it. Read then and not when the sync starts, which may be
-  /// after the resume.
+  /// of which the player was told everything, and whether there was nothing left
+  /// to tell about the absence before it. Read then and not when the sync
+  /// starts, which may be after the resume.
   ({int atMs, AccountState? seen, bool awayTold})? _flush;
 
   bool _paused = false;
