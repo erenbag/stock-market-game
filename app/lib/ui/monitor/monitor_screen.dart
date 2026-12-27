@@ -23,7 +23,7 @@ Route<void> monitorRoute({bool portfolio = false}) => PageRouteBuilder<void>(
       settings: const RouteSettings(name: MonitorScreen.routeName),
       transitionDuration: kMonitorTransition,
       reverseTransitionDuration: kMonitorTransition,
-      pageBuilder: (context, animation, secondary) => 
+      pageBuilder: (context, animation, secondary) =>
           MonitorScreen(portfolio: portfolio),
       transitionsBuilder: (context, animation, secondary, child) =>
           FadeTransition(opacity: animation, child: child),

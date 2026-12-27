@@ -63,10 +63,8 @@ class _AppShellState extends State<AppShell> {
     GuestWarning.accountChanged(context, account);
     AwayWindow.accountChanged(context, account);
     LevelUpWindow.accountChanged(context, account);
-    if (!account.hasDividend ||
-        AwayWindow.isExpected(Navigator.of(context), account)) {
-      return;
-    }
+    LessonOffers.retry(Navigator.of(context));
+    if (!account.hasDividend) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(maybeShowLesson(context, LessonTrigger.dividendPaid));

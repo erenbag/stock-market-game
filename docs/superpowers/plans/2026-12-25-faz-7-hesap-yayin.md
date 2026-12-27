@@ -259,7 +259,7 @@ AwaySummary buildAwaySummary({required int sinceMs, required int untilMs, int? b
 **Interfaces — Produces:** `class AwayWindow extends NavigatorObserver` (`LevelUpWindow` ile aynı kalıp); `class AccountNotices extends StatefulWidget`; `String awayEventText(AppLocalizations l10n, Universe u, AppliedEvent e, String locale)`.
 
 - `LevelUpWindow` ve `AppShell`'in `dividendPaid` teklifi, `awayPending` doğruyken ya da gösterilmemiş özet varken bekler.
-- Düğmeler "Portföyü aç" ve "Tamam". Pencere dışına dokunmak kapatmaz. Bildirim 6 saniye durur, ekran okuyucuya duyurulur; işlem penceresi açıkken bekler. Zaten özette olan olay bildirimde yinelenmez.
+- Düğmeler "Portföyü aç" ve "Tamam". Pencere dışına dokunmak kapatmaz. Bildirim 6 saniye durur, ekran okuyucuya duyurulur; işlem penceresi açıkken bekler. Zaten özette olan olay bildirimde yinelenmez. Bekleyen olay 3'ten çoksa tek bildirim çıkar: "Hesabında 7 hareket oldu", düğmesi "Portföyü aç".
 
 - [ ] Başarısız testler:
   - 2 saat yokluk + satış → pencerede `Zarar kes çalıştı: 10 adet Bulutkuşu Yazılım, ₺39,50 fiyattan satıldı.`, `₺394,60` ve `▼ %0,03`; "Tamam" ve yeniden başlatma → pencere yok.

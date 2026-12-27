@@ -8,6 +8,7 @@ import '../../app_scope.dart';
 import '../../domain/away_summary.dart';
 import '../../domain/catch_up_result.dart';
 import '../../l10n/app_localizations.dart';
+import '../app_shell.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
 import 'away_texts.dart';
@@ -30,7 +31,8 @@ class ScreenWatcher extends NavigatorObserver {
 ///
 /// A notice counts as shown after [_enough] on a screen that nothing covers, or
 /// when the player swipes it away. One that was covered or replaced before that
-/// comes again; if the player leaves, the next summary has it.
+/// comes again; if the player leaves, the next summary has it. More than
+/// [_most] events come as one notice, which tells only how many there are.
 class AccountNotices extends StatefulWidget {
   const AccountNotices({super.key, required this.watcher, required this.child});
 
@@ -43,6 +45,7 @@ class AccountNotices extends StatefulWidget {
 
 class _AccountNoticesState extends State<AccountNotices>
     with WidgetsBindingObserver {
+  static const _most = 3;
   static const _enough = Duration(seconds: 2);
   static const _duration = Duration(seconds: 6);
 
@@ -58,8 +61,7 @@ class _AccountNoticesState extends State<AccountNotices>
   Timer? _counting;
   bool _queued = false;
 
-  /// The short summary that is being told, how many of its notices were shown,
-  /// and whether that was all.
+  /// The short summary that is being told, and how many of its events were.
   AwaySummary? _summary;
   int _shown = 0;
 
@@ -68,12 +70,12 @@ class _AccountNoticesState extends State<AccountNotices>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.watcher.onScreen.addListener(_screenChanged);
-    orderMessages.addListener(_orderMessageShown);
+    orderMessage.addListener(_orderMessageChanged);
   }
 
   @override
   void dispose() {
-    orderMessages.removeListener(_orderMessageShown);
+    orderMessage.removeListener(_orderMessageChanged);
     widget.watcher.onScreen.removeListener(_screenChanged);
     WidgetsBinding.instance.removeObserver(this);
     _counting?.cancel();
@@ -93,10 +95,10 @@ class _AccountNoticesState extends State<AccountNotices>
     _queue();
   }
 
-  /// The order's message has removed every other one from the messenger. Ours
-  /// comes behind it.
-  void _orderMessageShown() {
-    _forget();
+  /// The message of an order has removed ours, or is closed: ours comes then.
+  /// It must not queue behind it in the messenger, which cannot take it out.
+  void _orderMessageChanged() {
+    if (orderMessage.value != null) _forget();
     _queue();
   }
 
@@ -140,25 +142,30 @@ class _AccountNoticesState extends State<AccountNotices>
         AwayWindow.isExpected(navigator, account)) {
       return null;
     }
-    final summary = account.awaySummary;
-    if (summary != null && summary.presentation == AwayPresentation.notice) {
-      if (!identical(summary, _summary)) {
-        _summary = summary;
-        _shown = 0;
-      }
-      // Oldest first; the summary has them the other way round.
-      final events = [...summary.events.reversed];
-      if (_shown < events.length) return _Notice(events[_shown]);
-      if (_shown == events.length && summary.hiddenEvents > 0) {
-        return _Notice.more(summary.hiddenEvents);
-      }
+    final current = account.awaySummary;
+    final summary =
+        current?.presentation == AwayPresentation.notice ? current : null;
+    if (summary != null && !identical(summary, _summary)) {
+      _summary = summary;
+      _shown = 0;
     }
-    final event = account.notices.firstOrNull;
-    return event == null ? null : _Notice(event);
+    // Oldest first; the summary has them the other way round.
+    final events = [
+      ...?summary?.events.reversed.skip(_shown),
+      ...account.notices,
+    ];
+    final isUntold = summary != null && _shown < _countOf(summary);
+    final count = events.length + (isUntold ? summary.hiddenEvents : 0);
+    if (count > _most) return _Notice(events, count);
+    return events.isEmpty ? null : _Notice([events.first], 1);
   }
+
+  static int _countOf(AwaySummary summary) =>
+      summary.events.length + summary.hiddenEvents;
 
   void _showNext() {
     if (_current != null ||
+        (orderMessage.value?.isOpen ?? false) ||
         !widget.watcher.onScreen.value ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
       return;
@@ -168,15 +175,23 @@ class _AccountNoticesState extends State<AccountNotices>
     if (notice == null || universe == null) return;
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final event = notice.event;
     _current = notice;
     unawaited(ScaffoldMessenger.of(context)
         .showSnackBar(messageBar(
           Icons.info_outline,
           AppColors.accent,
-          event == null
-              ? l10n.awayMore('${notice.more}')
-              : awayEventText(l10n, universe, event, locale),
+          notice.count > 1
+              ? l10n.eventsMany('${notice.count}')
+              : awayEventText(l10n, universe, notice.events.single, locale),
+          button: notice.count > 1
+              ? TextButton(
+                  style: TextButton.styleFrom(
+                      foregroundColor: AppColors.accent,
+                      minimumSize: const Size(48, 48)),
+                  onPressed: _openPortfolio,
+                  child: Text(l10n.awayOpenPortfolio),
+                )
+              : null,
           duration: MediaQuery.accessibleNavigationOf(context)
               ? _longDuration
               : _duration,
@@ -190,13 +205,21 @@ class _AccountNoticesState extends State<AccountNotices>
         .closed
         .then((reason) {
       if (!mounted || !identical(_current, notice)) return;
-      if (reason == SnackBarClosedReason.swipe ||
+      if (reason == SnackBarClosedReason.action ||
+          reason == SnackBarClosedReason.swipe ||
           reason == SnackBarClosedReason.dismiss) {
         _markShown(notice);
       }
       _forget();
       _queue();
     }));
+  }
+
+  void _openPortfolio() {
+    ScaffoldMessenger.of(context)
+        .hideCurrentSnackBar(reason: SnackBarClosedReason.action);
+    final navigator = widget.watcher.navigator;
+    if (navigator != null) AppShell.openPortfolio(navigator);
   }
 
   /// Starts or stops the time that the notice can be seen.
@@ -217,29 +240,25 @@ class _AccountNoticesState extends State<AccountNotices>
     final account = _account;
     if (notice.isShown || account == null) return;
     notice.isShown = true;
-    final event = notice.event;
     final summary = _summary;
     final isOfSummary = summary != null &&
         identical(account.awaySummary, summary) &&
-        (event == null || summary.events.contains(event));
-    if (event != null) account.markNoticeShown(event);
+        summary.events.contains(notice.events.first);
+    account.markNoticesShown(notice.events);
     if (!isOfSummary) return;
-    _shown++;
-    if (_shown == summary.events.length + (summary.hiddenEvents > 0 ? 1 : 0)) {
-      unawaited(account.markAwayShown());
-    }
+    _shown = notice.count > 1 ? _countOf(summary) : _shown + 1;
+    if (_shown == _countOf(summary)) unawaited(account.markAwayShown());
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
 }
 
-/// One event, or how many more there were.
+/// One event, or all that wait; [count] has those too that are not listed.
 class _Notice {
-  _Notice(AppliedEvent this.event) : more = 0;
-  _Notice.more(this.more) : event = null;
+  _Notice(this.events, this.count);
 
-  final AppliedEvent? event;
-  final int more;
+  final List<AppliedEvent> events;
+  final int count;
   bool isShown = false;
 }

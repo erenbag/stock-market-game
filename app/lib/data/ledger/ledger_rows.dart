@@ -418,6 +418,19 @@ class LedgerRows {
   Future<bool> hasTrade() async =>
       (await (_db.select(_db.trades)..limit(1)).get()).isNotEmpty;
 
+  /// Whether the player bought or sold shares in that time; what a stop-loss
+  /// or a fund order did does not count.
+  Future<bool> hasOwnTrade({required int afterMs, required int untilMs}) async =>
+      (await (_db.select(_db.trades)
+                ..where((t) =>
+                    t.source.equals(TradeSource.user.dbName) &
+                    t.instrumentKind.equals(InstrumentKind.stock.dbName) &
+                    t.timeMs.isBiggerThanValue(afterMs) &
+                    t.timeMs.isSmallerOrEqualValue(untilMs))
+                ..limit(1))
+              .get())
+          .isNotEmpty;
+
   /// The settings that are whole numbers.
   Future<Map<String, int>> readIntSettings() async => {
         for (final row in await _db.select(_db.settings).get())

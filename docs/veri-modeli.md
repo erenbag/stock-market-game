@@ -350,12 +350,14 @@ Tablo değişmez, şema v2 kalır, göç yoktur. Hepsi cihazda kalır, buluta gi
 | `market_marker` | Defterin ait olduğu piyasanın izi: kimliği alfabe sırasında en küçük üç şirketin (dosyadaki sıraya bakılmaz) ilk günlük mumu (`<kod>:<zaman>:<açılış>:<en yüksek>:<en düşük>:<kapanış>`, şirketler <code>&#124;</code> ile ayrılır) | Yakalamadan önce karşılaştırılır; tutmazsa işlem kapanır, eski deftere hiçbir şey uygulanmaz. İzi olmayan eski defter bugünkü piyasayı benimser. Yalnız izde yazılı üç şirkete bakılır: biri farklıysa piyasa başkadır; farklı olan yok ama biri dosyada yoksa bilinemez ve hiçbir şey kapanmaz. Yeni defterde ilk kayıtla aynı işlemde yazılır |
 | `away_since_ms` | Uygulama arka plana geçerken `market_cursor.applied_ms` | `away_total_kurus` ile aynı işlemde yazılır. Gösterilecek özet varken, sunucuya ulaşılmamışken ya da dönüşe kadarki fiyatlar eksikken değişmez, yoksa özet görülmeden silinirdi; özet görülünce onun bittiği ana ilerler. Bildirimi gösterilmemiş bir olay varsa ondan önceki imleç yazılır |
 | `away_total_kurus` | O andaki toplam değer (kuruş) | Fiyatı bilinmeyen varlık varsa yazılmaz; özette değer değişimi satırı çıkmaz |
+| `away_left_ms` | Oyuncunun gerçekten çıktığı andaki `market_cursor.applied_ms` | `away_since_ms` ile aynı işlemde yazılır; bildirimi gösterilmemiş bir olay varsa ondan sonradır. Yokluk süresi bundan hesaplanır. Özet görülünce ya da özet anlatılmadan yeniden çıkılınca silinir: arada oyuncu uygulamadaydı, süre bilinmez ve pencere "Son girişinden bu yana" der. Çıkıştan sonra oyuncunun kendi hisse emri varsa da öyle sayılır ve değer değişimi satırı çıkmaz |
+| `away_told` | `away_since_ms`'ten sonraki olaylardan bildirimi gösterilenler: boşlukla ayrılmış `<zaman>:dividend:<şirket>`, `<zaman>:fund:<emir>`, `<zaman>:stop:<emir>` | Bildirim görülünce eklenir, sonraki özet bunları atlar. `away_since_ms` ilerleyince ondan eski olanlar silinir. Yeni defterde ve piyasa sıfırlanınca yoktur, çünkü emir numaraları baştan başlar; Bölüm C'deki geri yükleme bütün anahtarları siler |
 | `tour_done` | Turun bittiği ya da geçildiği | Yoksa ve defterde hiç işlem yoksa tur başlar. Piyasa sıfırlanınca taşınır; eski defterde işlem varsa `1` yazılır, yoksa eski oyuncuya tur yeniden başlardı |
 | `guest_warned` | Misafir uyarısının gösterildiği | Uyarı ilk işlemden sonra bir kez çıkar; işlemi olan eski defterde de bir kez |
 | `cloud_version` (Bölüm C) | Telefonun bildiği son bulut sürümü | Başarılı yükleme ve geri yüklemede yazılır; yoksa telefon hiç eşitlenmemiştir |
 | `cloud_changed` (Bölüm C) | Son yüklemeden beri oyuncunun işi (emir, ders) olduğu | Oyuncunun işiyle aynı işlemde yazılır, yükleme o hâli kapsıyorsa silinir |
 
-Özetin olayları ayrıca saklanmaz; defterden okunur (`trades.source = 'stop_loss'`, `dividend_payouts`, `stop_orders`, `fund_orders`, `level_events`).
+Özetin olaylarının kendisi ayrıca saklanmaz; defterden okunur (`trades.source = 'stop_loss'`, `dividend_payouts`, `stop_orders`, `fund_orders`, `level_events`).
 
 ## 5. Değişmezler ve denetim sorguları
 

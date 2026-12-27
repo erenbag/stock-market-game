@@ -19,6 +19,7 @@ class AwaySummary {
   AwaySummary({
     required this.sinceMs,
     required this.untilMs,
+    required this.awayMs,
     required this.beforeKurus,
     required this.afterKurus,
     required List<AppliedEvent> events,
@@ -29,12 +30,18 @@ class AwaySummary {
   })  : events = List.unmodifiable(events),
         news = List.unmodifiable(news);
 
-  /// The market cursor when the player left and now. The device clock has no
-  /// part in it.
+  /// The market cursor up to which the player knew everything, and at the
+  /// return. The device clock has no part in it.
   final int sinceMs;
   final int untilMs;
 
-  /// The total value at those times; null when a price was unknown.
+  /// How long the player was away. Null when the player was here for a while
+  /// between [sinceMs] and [untilMs], as when absences are told together.
+  final int? awayMs;
+
+  /// The total value at those times. Null when a price was unknown, and the
+  /// first one also when the change would have something else in it than what
+  /// the summary says it is of.
   final int? beforeKurus;
   final int? afterKurus;
 
@@ -64,13 +71,17 @@ class AwaySummary {
       };
 }
 
-/// The summary of the time after [sinceMs] up to [untilMs]. [events] are those
+/// The summary of the time after [sinceMs] up to [untilMs]. The player left at
+/// [leftMs], null if that is unknown; [traded] is whether there was an order of
+/// the player to buy or sell shares after it. [events] are those
 /// of that time, oldest first. Of [feed], which is newest first, it takes the
 /// news of that time about [companyIds], the companies held now, and about
 /// those that a stop-loss sold.
 AwaySummary buildAwaySummary({
   required int sinceMs,
   required int untilMs,
+  int? leftMs,
+  bool traded = false,
   int? beforeKurus,
   int? afterKurus,
   required List<AppliedEvent> events,
@@ -83,11 +94,16 @@ AwaySummary buildAwaySummary({
     for (final event in events)
       if (event is StopSold) event.trade.instrumentId,
   };
-  final awayMs = untilMs - sinceMs;
+  // Someone who trades is here.
+  final awayMs =
+      leftMs == null || traded ? null : max(0, untilMs - leftMs);
+  final toldMs = awayMs ?? untilMs - sinceMs;
   return AwaySummary(
     sinceMs: sinceMs,
     untilMs: untilMs,
-    beforeKurus: beforeKurus,
+    awayMs: awayMs,
+    beforeKurus:
+        traded || awayMs != null && leftMs != sinceMs ? null : beforeKurus,
     afterKurus: afterKurus,
     events: [...events.reversed.take(_shownEvents)],
     hiddenEvents: max(0, events.length - _shownEvents),
@@ -101,9 +117,9 @@ AwaySummary buildAwaySummary({
     ],
     newLevel: newLevel,
     presentation: events.isEmpty
-        ? (awayMs < 8 * hourMs
+        ? (toldMs < 8 * hourMs
             ? AwayPresentation.none
             : AwayPresentation.window)
-        : (awayMs < hourMs ? AwayPresentation.notice : AwayPresentation.window),
+        : (toldMs < hourMs ? AwayPresentation.notice : AwayPresentation.window),
   );
 }

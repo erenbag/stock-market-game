@@ -2,6 +2,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stockgame/data/schema.dart';
 import 'package:stockgame/data/market_snapshot.dart';
 import 'package:stockgame/domain/account.dart';
 import 'package:stockgame/ui/stock/candle_painter.dart';
@@ -81,6 +82,27 @@ void main() {
             findsOneWidget);
       });
     }
+
+    test('the notice for many events', startLevel: 3,
+        market: () => fallingMarket(fallMs: noon + 10000, dividends: [
+              for (var i = 1; i <= 11; i++)
+                DividendRecord(
+                    companyId: 'C1',
+                    announceMs: noon - awayDay,
+                    exMs: noon + i * 500,
+                    amountPerShareKurus: 85),
+            ]), (tester, app) async {
+      final h = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(320, 640);
+      await app.buy(10);
+      await app.stop(10, 4000);
+      await app.tickAt(noon + 10000);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Hesabında 12 hareket oldu'), findsOneWidget);
+      expect(find.text('Portföyü aç').hitTestable(), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      h.dispose();
+    });
 
     test('the tab labels are whole', (tester, app) async {
       final h = tester.ensureSemantics();

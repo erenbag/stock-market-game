@@ -1517,6 +1517,12 @@ abstract class AppLocalizations {
   /// **'{days} gündür yoktun'**
   String awayDays(String days);
 
+  /// No description provided for @awaySince.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son girişinden bu yana'**
+  String get awaySince;
+
   /// No description provided for @awayValue.
   ///
   /// In tr, this message translates to:
@@ -1594,6 +1600,12 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Tamam'**
   String get awayOk;
+
+  /// No description provided for @eventsMany.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesabında {count} hareket oldu'**
+  String eventsMany(String count);
 
   /// No description provided for @eventStopSold.
   ///

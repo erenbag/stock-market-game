@@ -205,8 +205,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// The events for [notices], each with the account before it.
   List<({AppliedEvent event, AccountState before})> _notices = [];
 
-  /// The events that a notice has told, see [_keyOf].
-  final _noticed = <Object>{};
+  /// The events that a notice has told, whether or not that could be stored;
+  /// see [ProgressStore.toldKey].
+  final _noticed = <String>{};
 
   /// An open that was given up but has not ended.
   bool _lateOpen = false;
@@ -226,14 +227,25 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   List<AppliedEvent> get notices => [for (final n in _notices) n.event];
 
   /// The player has seen the notice for [event], one of the [notices] or of a
-  /// short [awaySummary]. A later summary leaves it out. Those that are left do
-  /// not count as told when the player leaves: the next summary has them.
-  void markNoticeShown(AppliedEvent event) {
-    final isNotice = _notices.any((n) => identical(n.event, event));
-    if (!isNotice && !(_awaySummary?.events.contains(event) ?? false)) return;
-    _noticed.add(_keyOf(event));
-    if (!isNotice) return;
-    _notices.removeWhere((n) => identical(n.event, event));
+  /// short [awaySummary]. A later summary leaves it out, also after a restart
+  /// if that could be stored. Those that are left do not count as told when the
+  /// player leaves: the next summary has them.
+  void markNoticeShown(AppliedEvent event) => markNoticesShown([event]);
+
+  /// The same for one notice that told all [events].
+  void markNoticesShown(Iterable<AppliedEvent> events) {
+    final notices = Set<AppliedEvent>.identity()..addAll(this.notices);
+    final told = [
+      for (final event in events)
+        if (notices.contains(event) ||
+            (_awaySummary?.events.contains(event) ?? false))
+          event,
+    ];
+    if (told.isEmpty) return;
+    _noticed.addAll(told.map(ProgressStore.toldKey));
+    unawaited(_write((store) => store.markTold(told)));
+    if (!told.any(notices.contains)) return;
+    _notices.removeWhere((n) => told.any((e) => identical(e, n.event)));
     notifyListeners();
   }
 
@@ -931,18 +943,6 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
         account.cursorMs >= (catchUpTarget(snapshot, returnMs) ?? 0);
   }
 
-  /// The same for an event that was applied and for that event read from the
-  /// ledger.
-  static Object _keyOf(AppliedEvent event) => switch (event) {
-        DividendApplied(:final timeMs, :final companyId) => (timeMs, companyId),
-        FundOrderFilled(:final order) ||
-        FundOrderVoided(:final order) =>
-          ('fund', order.id),
-        StopSold(:final order) ||
-        StopVoided(:final order) =>
-          ('stop', order.id),
-      };
-
   /// After a catch-up at a time read in [visit]; see [_caughtUpIn].
   Future<void> _caughtUp(int? visit) async {
     if (visit == null || _failure != null) return;
@@ -981,15 +981,21 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       if (stored.awaySinceMs case final sinceMs?) {
         if (_evaluationKey != null) return;
         final untilMs = atReturn.account.cursorMs;
+        final leftMs = stored.awayLeftMs;
+        final told = {...stored.awayTold, ..._noticed};
+        final store = LedgerStore(ledger);
         summary = buildAwaySummary(
           sinceMs: sinceMs,
           untilMs: untilMs,
+          leftMs: leftMs,
+          traded: await store.hasOwnTrade(
+              afterMs: leftMs ?? sinceMs, untilMs: untilMs),
           beforeKurus: stored.awayTotalKurus,
           afterKurus: atReturn.totalKurus,
           events: [
-            for (final event in await LedgerStore(ledger)
-                .loadEvents(afterMs: sinceMs, untilMs: untilMs))
-              if (!_noticed.contains(_keyOf(event))) event,
+            for (final event in await store.loadEvents(
+                afterMs: sinceMs, untilMs: untilMs))
+              if (!told.contains(ProgressStore.toldKey(event))) event,
           ],
           // The cursor can be ahead of a clock that has been corrected.
           feed: newsFeed(snapshot, min(untilMs, _market.nowMs())),
@@ -1011,22 +1017,28 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Stores that the player left now, or at the cursor of [seen] if events were
-  /// applied after it: the player was gone by then. If the absence before was
-  /// not [told], its time of leaving stays: the next summary covers both. A
-  /// failure does the same.
+  /// Stores that the player left now and knows everything up to now, or up to
+  /// the cursor of [seen] if events were applied after it. If the absence before
+  /// was not [told], that time stays: the next summary covers both, and what was
+  /// between them. A failure does the same.
   Future<void> _markLeaving(AccountState? seen, MarketSnapshot snapshot,
       {required bool told}) async {
     final ledger = _ledger;
     final unseen = seen != null &&
         _events.isNotEmpty &&
         _events.last.timeMs > seen.cursorMs;
-    final account = unseen ? seen : _account;
-    if (_failure != null || ledger == null || account == null) return;
+    final now = _account;
+    final account = unseen ? seen : now;
+    if (_failure != null || ledger == null) return;
+    if (now == null || account == null) return;
     final store = ProgressStore(ledger);
     try {
-      if (!told && (await store.loadStored()).awaySinceMs != null) return;
-      await store.markAway(account.cursorMs, _totalKurus(account, snapshot));
+      if (!told && (await store.loadStored()).awaySinceMs != null) {
+        await store.markLeftUntold();
+      } else {
+        await store.markAway(account.cursorMs, _totalKurus(account, snapshot),
+            leftMs: now.cursorMs);
+      }
       _progress = (await store.loadStored()).withNext(_progress?.next);
     } on Object catch (e, st) {
       if (!isLedgerStorageFailure(e)) _report(e, st);
