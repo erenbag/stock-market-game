@@ -11,7 +11,6 @@ import '../../domain/money.dart';
 import '../../domain/news_feed.dart';
 import '../../l10n/app_localizations.dart';
 import '../app_shell.dart';
-import '../education/lesson_popup.dart';
 import '../level/level_names.dart';
 import '../news/news_row.dart';
 import '../news/news_texts.dart';
@@ -106,10 +105,7 @@ class AwayWindow extends NavigatorObserver {
     );
     _closed = account.awaySummary;
     if (openPortfolio ?? false) AppShell.openPortfolio(navigator!);
-    // The account says nothing if that failed.
-    if (!await account.markAwayShown() && (navigator?.mounted ?? false)) {
-      LessonOffers.retry(navigator!);
-    }
+    await account.markAwayShown();
   }
 }
 
