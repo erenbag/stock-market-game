@@ -225,14 +225,15 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   /// oldest first. What happened before the return is told by [awaySummary].
   List<AppliedEvent> get notices => [for (final n in _notices) n.event];
 
-  /// The player has seen the notice for [event], one of the [notices]. Those
-  /// that are left do not count as told when the player leaves: the next
-  /// [awaySummary] has them.
+  /// The player has seen the notice for [event], one of the [notices] or of a
+  /// short [awaySummary]. A later summary leaves it out. Those that are left do
+  /// not count as told when the player leaves: the next summary has them.
   void markNoticeShown(AppliedEvent event) {
-    final before = _notices.length;
-    _notices.removeWhere((n) => identical(n.event, event));
-    if (_notices.length == before) return;
+    final isNotice = _notices.any((n) => identical(n.event, event));
+    if (!isNotice && !(_awaySummary?.events.contains(event) ?? false)) return;
     _noticed.add(_keyOf(event));
+    if (!isNotice) return;
+    _notices.removeWhere((n) => identical(n.event, event));
     notifyListeners();
   }
 

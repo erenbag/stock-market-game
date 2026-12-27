@@ -17,17 +17,20 @@ import 'portfolio_tab.dart';
 const Duration kMonitorTransition = Duration(milliseconds: 250);
 
 /// Route that fades the monitor in; popping it (button or Android back)
-/// returns to the office.
-Route<void> monitorRoute() => PageRouteBuilder<void>(
+/// returns to the office. It opens on the market, or on the [portfolio].
+Route<void> monitorRoute({bool portfolio = false}) => PageRouteBuilder<void>(
       transitionDuration: kMonitorTransition,
       reverseTransitionDuration: kMonitorTransition,
-      pageBuilder: (context, animation, secondary) => const MonitorScreen(),
+      pageBuilder: (context, animation, secondary) => 
+          MonitorScreen(portfolio: portfolio),
       transitionsBuilder: (context, animation, secondary, child) =>
           FadeTransition(opacity: animation, child: child),
     );
 
 class MonitorScreen extends StatefulWidget {
-  const MonitorScreen({super.key});
+  const MonitorScreen({super.key, this.portfolio = false});
+
+  final bool portfolio;
 
   @override
   State<MonitorScreen> createState() => _MonitorScreenState();
@@ -41,6 +44,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
   /// For the news tab and the dot on its label.
   NewsFeedNotifier? _news;
   static const _newsTab = 1;
+  static const _portfolioTab = 2;
 
   /// What the market tab lists; kept while another tab is open.
   MarketSection _marketSection = MarketSection.stocks;
@@ -65,6 +69,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
     final l10n = AppLocalizations.of(context)!;
     return DefaultTabController(
       length: 3,
+      initialIndex: widget.portfolio ? _portfolioTab : 0,
       child: Scaffold(
         // The keyboard belongs to a sheet above. Making room for it here too
         // leaves the header and the tabs too little with large text.

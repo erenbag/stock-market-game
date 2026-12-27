@@ -81,7 +81,7 @@ class NewsRow extends StatelessWidget {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _Tag(label),
+                        NewsTag(label),
                         Text(localClock(context, item.timeMs),
                             style: AppText.caption),
                       ],
@@ -122,8 +122,9 @@ class NewsRow extends StatelessWidget {
   }
 }
 
-class _Tag extends StatelessWidget {
-  const _Tag(this.text);
+/// The label with the kind of a news item.
+class NewsTag extends StatelessWidget {
+  const NewsTag(this.text, {super.key});
 
   final String text;
 

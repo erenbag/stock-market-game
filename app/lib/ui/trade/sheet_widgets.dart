@@ -142,16 +142,15 @@ void setFieldText(TextEditingController controller, String text) =>
     controller.value = TextEditingValue(
         text: text, selection: TextSelection.collapsed(offset: text.length));
 
-/// Tells how an order ended, on whatever screen is open by then.
-void showOrderMessage(ScaffoldMessengerState messenger, IconData icon,
-    Color iconColor, String text) {
-  if (!messenger.mounted) return;
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(
+/// A message at the bottom of the screen; screen readers read it out.
+SnackBar messageBar(IconData icon, Color iconColor, String text,
+        {Duration duration = const Duration(seconds: 6),
+        VoidCallback? onVisible}) =>
+    SnackBar(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.surface2,
-      duration: const Duration(seconds: 6),
+      duration: duration,
+      onVisible: onVisible,
       content: Row(
         children: [
           Icon(icon, color: iconColor, size: 20),
@@ -159,7 +158,19 @@ void showOrderMessage(ScaffoldMessengerState messenger, IconData icon,
           Expanded(child: Text(text, style: AppText.body)),
         ],
       ),
-    ));
+    );
+
+/// Changes with every message of an order, which takes the place of any other.
+final orderMessages = ValueNotifier(0);
+
+/// Tells how an order ended, on whatever screen is open by then.
+void showOrderMessage(ScaffoldMessengerState messenger, IconData icon,
+    Color iconColor, String text) {
+  if (!messenger.mounted) return;
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(messageBar(icon, iconColor, text));
+  orderMessages.value++;
 }
 
 /// Label and value; the value goes below the label when both do not fit.

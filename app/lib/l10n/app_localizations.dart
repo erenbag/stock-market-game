@@ -1439,6 +1439,138 @@ abstract class AppLocalizations {
   /// **'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.'**
   String get marketResetFailed;
 
+  /// No description provided for @awayTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sen yokken'**
+  String get awayTitle;
+
+  /// No description provided for @awayHours.
+  ///
+  /// In tr, this message translates to:
+  /// **'{hours} saattir yoktun'**
+  String awayHours(String hours);
+
+  /// No description provided for @awayDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'{days} gündür yoktun'**
+  String awayDays(String days);
+
+  /// No description provided for @awayValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Portföyünün değeri'**
+  String get awayValue;
+
+  /// No description provided for @awayRose.
+  ///
+  /// In tr, this message translates to:
+  /// **'{amount} arttı'**
+  String awayRose(String amount);
+
+  /// No description provided for @awayFell.
+  ///
+  /// In tr, this message translates to:
+  /// **'{amount} azaldı'**
+  String awayFell(String amount);
+
+  /// No description provided for @awayUnchanged.
+  ///
+  /// In tr, this message translates to:
+  /// **'değişmedi'**
+  String get awayUnchanged;
+
+  /// No description provided for @awayNewLevel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni unvan: {name}'**
+  String awayNewLevel(String name);
+
+  /// No description provided for @awayEvents.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesabında olanlar'**
+  String get awayEvents;
+
+  /// No description provided for @awayNoEvents.
+  ///
+  /// In tr, this message translates to:
+  /// **'Emirlerinde ve temettüde hareket olmadı'**
+  String get awayNoEvents;
+
+  /// No description provided for @awayMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'ve {count} hareket daha'**
+  String awayMore(String count);
+
+  /// No description provided for @awayOldSales.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eski satışların fiyatı yaklaşıktır.'**
+  String get awayOldSales;
+
+  /// No description provided for @awayNews.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şirketlerinden haberler'**
+  String get awayNews;
+
+  /// No description provided for @awayOldNews.
+  ///
+  /// In tr, this message translates to:
+  /// **'7 günden eski haberlerin çoğu listede yok.'**
+  String get awayOldNews;
+
+  /// No description provided for @awayOpenPortfolio.
+  ///
+  /// In tr, this message translates to:
+  /// **'Portföyü aç'**
+  String get awayOpenPortfolio;
+
+  /// No description provided for @awayOk.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam'**
+  String get awayOk;
+
+  /// No description provided for @eventStopSold.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes çalıştı: {qty} adet {company}, {price} fiyattan satıldı. Hesabına {amount} geçti.'**
+  String eventStopSold(String qty, String company, String price, String amount);
+
+  /// No description provided for @eventStopVoided.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zarar kes emrin kapandı: elinde bu hisse kalmamıştı.'**
+  String get eventStopVoided;
+
+  /// No description provided for @eventDividend.
+  ///
+  /// In tr, this message translates to:
+  /// **'{company} {qty} adet için {amount} temettü ödedi.'**
+  String eventDividend(String company, String qty, String amount);
+
+  /// No description provided for @eventFundFilled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon emrin gerçekleşti: {units} pay {fund}.'**
+  String eventFundFilled(String units, String fund);
+
+  /// No description provided for @eventFundBuyVoided.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon emrin gerçekleşmedi, ayrılan para serbest.'**
+  String get eventFundBuyVoided;
+
+  /// No description provided for @eventFundSaleVoided.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fon emrin gerçekleşmedi, ayrılan paylar serbest.'**
+  String get eventFundSaleVoided;
+
   /// No description provided for @blockAppOutdated.
   ///
   /// In tr, this message translates to:

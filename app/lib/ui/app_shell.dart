@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_scope.dart';
 import '../domain/lesson.dart';
 import '../l10n/app_localizations.dart';
+import 'away/away_window.dart';
 import 'education/education_screen.dart';
 import 'education/lesson_popup.dart';
 import 'ledger/market_reset_dialog.dart';
@@ -26,11 +27,20 @@ class AppShell extends StatefulWidget {
     _key.currentState?._select(_AppShellState._learnTab);
   }
 
+  /// Closes what is open above the shell and shows the portfolio; behind it is
+  /// the office.
+  static void openPortfolio(NavigatorState navigator) {
+    navigator.popUntil((route) => route.isFirst);
+    _key.currentState?._select(_AppShellState._officeTab);
+    unawaited(navigator.push(monitorRoute(portfolio: true)));
+  }
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _officeTab = 0;
   static const _learnTab = 1;
 
   int _index = 0;
@@ -38,14 +48,20 @@ class _AppShellState extends State<AppShell> {
   /// The lessons are not read from the disk before they are wanted.
   bool _learnOpened = false;
 
-  /// Runs at every change of the account.
+  /// Runs at every change of the account. The windows come in this order, one at
+  /// a time: market reset (or the first tour), guest warning, summary of the
+  /// absence, new level, lesson. An open sheet makes them all wait.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final account = AppScope.accountOf(context);
     MarketResetWindow.accountChanged(context, account);
+    AwayWindow.accountChanged(context, account);
     LevelUpWindow.accountChanged(context, account);
-    if (!account.hasDividend) return;
+    if (!account.hasDividend ||
+        AwayWindow.isExpected(Navigator.of(context), account)) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(maybeShowLesson(context, LessonTrigger.dividendPaid));

@@ -20,6 +20,8 @@ import 'data/site_verifier.dart';
 import 'l10n/app_localizations.dart';
 import 'market_controller.dart';
 import 'ui/app_shell.dart';
+import 'ui/away/account_notices.dart';
+import 'ui/away/away_window.dart';
 import 'ui/education/lesson_popup.dart';
 import 'ui/education/lesson_screen.dart';
 import 'ui/fund/fund_screen.dart';
@@ -102,7 +104,9 @@ class StockGameApp extends StatefulWidget {
 class _StockGameAppState extends State<StockGameApp> {
   final _lessonOffers = LessonOffers();
   final _marketResetWindow = MarketResetWindow();
+  final _awayWindow = AwayWindow();
   final _levelUpWindow = LevelUpWindow();
+  final _screenWatcher = ScreenWatcher();
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +124,15 @@ class _StockGameAppState extends State<StockGameApp> {
           ...GlobalMaterialLocalizations.delegates,
         ],
         home: AppShell(),
-        navigatorObservers: [_marketResetWindow, _lessonOffers, _levelUpWindow],
+        builder: (_, child) =>
+            AccountNotices(watcher: _screenWatcher, child: child!),
+        navigatorObservers: [
+          _screenWatcher,
+          _marketResetWindow,
+          _lessonOffers,
+          _awayWindow,
+          _levelUpWindow,
+        ],
         onGenerateRoute: (settings) {
           final id = settings.arguments;
           if (id is! String) return null;

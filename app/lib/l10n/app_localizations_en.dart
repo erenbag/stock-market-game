@@ -888,6 +888,98 @@ class AppLocalizationsEn extends AppLocalizations {
       'Starting in the new market did not work. Your old account is still in place; try again in a moment.';
 
   @override
+  String get awayTitle => 'While you were away';
+
+  @override
+  String awayHours(String hours) {
+    return 'You were away for $hours h';
+  }
+
+  @override
+  String awayDays(String days) {
+    return 'You were away for $days days';
+  }
+
+  @override
+  String get awayValue => 'Value of your portfolio';
+
+  @override
+  String awayRose(String amount) {
+    return 'up by $amount';
+  }
+
+  @override
+  String awayFell(String amount) {
+    return 'down by $amount';
+  }
+
+  @override
+  String get awayUnchanged => 'unchanged';
+
+  @override
+  String awayNewLevel(String name) {
+    return 'New title: $name';
+  }
+
+  @override
+  String get awayEvents => 'In your account';
+
+  @override
+  String get awayNoEvents => 'Nothing happened to your orders or dividends';
+
+  @override
+  String awayMore(String count) {
+    return 'and $count more';
+  }
+
+  @override
+  String get awayOldSales => 'The prices of older sales are approximate.';
+
+  @override
+  String get awayNews => 'News about your companies';
+
+  @override
+  String get awayOldNews => 'Most news older than 7 days is not listed.';
+
+  @override
+  String get awayOpenPortfolio => 'Open portfolio';
+
+  @override
+  String get awayOk => 'OK';
+
+  @override
+  String eventStopSold(
+    String qty,
+    String company,
+    String price,
+    String amount,
+  ) {
+    return 'Your stop-loss sold $qty shares of $company at $price. You received $amount.';
+  }
+
+  @override
+  String get eventStopVoided =>
+      'Your stop-loss order was closed: you no longer held this stock.';
+
+  @override
+  String eventDividend(String company, String qty, String amount) {
+    return '$company paid a dividend of $amount on $qty shares.';
+  }
+
+  @override
+  String eventFundFilled(String units, String fund) {
+    return 'Your fund order was filled: $units units of $fund.';
+  }
+
+  @override
+  String get eventFundBuyVoided =>
+      'Your fund order was not filled; the reserved money is free again.';
+
+  @override
+  String get eventFundSaleVoided =>
+      'Your fund order was not filled; the reserved units are free again.';
+
+  @override
   String get blockAppOutdated =>
       'Your saved account belongs to a newer version of the app. Update the app to trade.';
 

@@ -266,6 +266,13 @@ class TestAccount extends AccountController {
   Future<bool> markLevelShown(int level) async =>
       !failLevelShown && await super.markLevelShown(level);
 
+  /// That the summary was shown is not stored, as when the disk is full.
+  bool failAwayShown = false;
+
+  @override
+  Future<bool> markAwayShown() async =>
+      !failAwayShown && await super.markAwayShown();
+
   int retries = 0;
 
   @override
@@ -379,6 +386,7 @@ class TradingApp {
   Future<void> restart() async {
     expect(_file, isNotNull, reason: 'needs onFile');
     await _close();
+    if (tester.binding.lifecycleState == AppLifecycleState.paused) resume();
     await _start();
   }
 
@@ -460,6 +468,40 @@ class TradingApp {
     await account.idle;
     await tickAt(ms);
   }
+
+  /// The player leaves the app.
+  Future<void> leave() async {
+    const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await account.idle;
+  }
+
+  /// The player is back at [ms]. The windows that follow are open then, unless
+  /// they wait for something.
+  Future<void> comeBack(int ms) async {
+    now = ms;
+    resume();
+    await tester.pump();
+    await account.idle;
+    await tester.pumpAndSettle();
+  }
+
+  /// The app is in front again. Unlike [comeBack] it waits for nothing.
+  void resume() => const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+
+  /// From now on no refresh reaches the server, or every one does.
+  void setOnline(bool online) => source.results
+    ..clear()
+    ..add(online
+        ? RefreshResult.unchanged
+        : const RefreshResult.failed('offline'));
 
   /// Orders DNGE without the screen.
   Future<void> orderFund({int? amountKurus, int? units}) async {

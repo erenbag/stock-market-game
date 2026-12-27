@@ -10,9 +10,11 @@ import 'package:stockgame/ui/stock/candle_painter.dart';
 import 'package:stockgame/ui/stock/indicator_panel.dart';
 import 'package:stockgame/ui/trade/sheet_widgets.dart';
 
+import '../support/away_market.dart';
 import '../support/chart_market.dart';
 import '../support/news_market.dart';
 import '../support/trading_app.dart';
+import '../support/trading_desk.dart' show noon;
 
 /// Text at 200 % and the largest display size of a phone, with the font of
 /// Android: the letters of the test font are about twice as wide.
@@ -82,6 +84,20 @@ void main() {
           await body(tester, app);
           expect(tester.takeException(), isNull);
         });
+
+    for (final height in [640.0, 711.0]) {
+      test('the longest notice, $height high', startLevel: 3,
+          market: () => fallingMarket(fallMs: noon + 10000),
+          (tester, app) async {
+        tester.view.physicalSize = Size(320, height);
+        await app.buy(10);
+        await app.stop(10, 4000);
+        await app.tickAt(noon + 10000);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.textContaining('Zarar kes çalıştı: 10 adet'),
+            findsOneWidget);
+      });
+    }
 
     test('the tab labels are whole', (tester, app) async {
       final h = tester.ensureSemantics();

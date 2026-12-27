@@ -884,6 +884,98 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yeni piyasada başlanamadı. Eski kaydın yerinde duruyor; biraz sonra tekrar dene.';
 
   @override
+  String get awayTitle => 'Sen yokken';
+
+  @override
+  String awayHours(String hours) {
+    return '$hours saattir yoktun';
+  }
+
+  @override
+  String awayDays(String days) {
+    return '$days gündür yoktun';
+  }
+
+  @override
+  String get awayValue => 'Portföyünün değeri';
+
+  @override
+  String awayRose(String amount) {
+    return '$amount arttı';
+  }
+
+  @override
+  String awayFell(String amount) {
+    return '$amount azaldı';
+  }
+
+  @override
+  String get awayUnchanged => 'değişmedi';
+
+  @override
+  String awayNewLevel(String name) {
+    return 'Yeni unvan: $name';
+  }
+
+  @override
+  String get awayEvents => 'Hesabında olanlar';
+
+  @override
+  String get awayNoEvents => 'Emirlerinde ve temettüde hareket olmadı';
+
+  @override
+  String awayMore(String count) {
+    return 've $count hareket daha';
+  }
+
+  @override
+  String get awayOldSales => 'Eski satışların fiyatı yaklaşıktır.';
+
+  @override
+  String get awayNews => 'Şirketlerinden haberler';
+
+  @override
+  String get awayOldNews => '7 günden eski haberlerin çoğu listede yok.';
+
+  @override
+  String get awayOpenPortfolio => 'Portföyü aç';
+
+  @override
+  String get awayOk => 'Tamam';
+
+  @override
+  String eventStopSold(
+    String qty,
+    String company,
+    String price,
+    String amount,
+  ) {
+    return 'Zarar kes çalıştı: $qty adet $company, $price fiyattan satıldı. Hesabına $amount geçti.';
+  }
+
+  @override
+  String get eventStopVoided =>
+      'Zarar kes emrin kapandı: elinde bu hisse kalmamıştı.';
+
+  @override
+  String eventDividend(String company, String qty, String amount) {
+    return '$company $qty adet için $amount temettü ödedi.';
+  }
+
+  @override
+  String eventFundFilled(String units, String fund) {
+    return 'Fon emrin gerçekleşti: $units pay $fund.';
+  }
+
+  @override
+  String get eventFundBuyVoided =>
+      'Fon emrin gerçekleşmedi, ayrılan para serbest.';
+
+  @override
+  String get eventFundSaleVoided =>
+      'Fon emrin gerçekleşmedi, ayrılan paylar serbest.';
+
+  @override
   String get blockAppOutdated =>
       'Hesap kaydın uygulamanın daha yeni bir sürümüne ait. İşlem yapmak için uygulamayı güncelle.';
 

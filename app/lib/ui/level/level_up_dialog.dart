@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../account_controller.dart';
 import '../../l10n/app_localizations.dart';
+import '../away/away_window.dart';
 import '../office/office_picture.dart';
 import '../theme.dart';
 import '../trade/sheet_widgets.dart';
@@ -12,8 +13,9 @@ import 'level_names.dart';
 import 'tool_list.dart';
 
 /// Shows the window for a new level on whatever screen is open, but never over
-/// a sheet, a question or a lesson pop-up: it comes when those are closed. A
-/// lesson pop-up in turn waits for this window, as for any other.
+/// a sheet, a question or a lesson pop-up: it comes when those are closed, and
+/// after the summary of an absence. A lesson pop-up in turn waits for this
+/// window, as for any other.
 ///
 /// The level counts as shown when the player closes the window; until then it
 /// comes again at every start. One for the whole app, among the observers of
@@ -70,7 +72,12 @@ class LevelUpWindow extends NavigatorObserver {
   Future<void> _show() async {
     final due = _due;
     final context = navigator?.context;
-    if (due == null || context == null || _top is! PageRoute) return;
+    if (due == null ||
+        context == null ||
+        _top is! PageRoute ||
+        AwayWindow.isExpected(navigator!, _account!)) {
+      return;
+    }
     final (from, level) = due;
     _shown = level;
     await showDialog<void>(
