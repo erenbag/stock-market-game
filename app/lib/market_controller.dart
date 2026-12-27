@@ -72,6 +72,10 @@ class MarketController extends ChangeNotifier with WidgetsBindingObserver {
   /// Server-estimated "now" in epoch ms.
   int nowMs() => _source.clock.nowMs();
 
+  /// See [ServerClock.mark] and [ServerClock.timeOf].
+  int clockMark() => _source.clock.mark();
+  int timeOfMark(int mark) => _source.clock.timeOf(mark);
+
   /// [nowMs] for what must not show the future even for a moment: the device
   /// clock may have been changed while the app was closed or paused. So until
   /// the first refresh has ended it is at most the time the data was made, and

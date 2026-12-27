@@ -316,6 +316,9 @@ class _Rig {
   List<String> get events =>
       [for (final e in account.appliedEvents) describeApplied(e)];
 
+  List<String> get notices =>
+      [for (final e in account.notices) describeApplied(e)];
+
   /// The stored time of leaving and the total at it.
   (int?, int?) get mark {
     int? setting(String key) => switch (
@@ -1488,11 +1491,240 @@ void main() {
       await rig.stop(10, 4000);
       await rig.tickAt(noon + 30000);
       expect(rig.events, hasLength(1));
+      expect(rig.notices, ['30 stop 1 triggered: 10 at 3950']);
+      rig.account.markNoticeShown(rig.account.notices.single);
+      expect(rig.notices, isEmpty);
       await rig.pause();
       expect(rig.mark, (noon + 30000, 9997318));
       rig.now = noon + 9 * _hour;
       await rig.resume();
       expect(rig.account.awaySummary!.events, isEmpty);
+    });
+
+    test('an event whose notice was not shown does not count as told',
+        () async {
+      final rig = _Rig(market: falling(30000));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.tickAt(noon + 30000);
+      // It waits behind an open sheet; the player leaves and the app dies.
+      expect(rig.notices, ['30 stop 1 triggered: 10 at 3950']);
+      await rig.pause();
+      expect(rig.mark, (noon, 9999958));
+      final next = await rig.restart(at: noon + 2 * _hour);
+      expect(events(next.awaySummary), ['30 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('the summary has only the events whose notice was not shown',
+        () async {
+      final rig = _Rig(
+          market: _market(hours: 12, c1: {
+        for (var i = 3; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 20000, 85),
+      ]));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.tickAt(noon + 30000);
+      expect(rig.notices,
+          ['20 C1 pays 10 x 85 = 850', '30 stop 1 triggered: 10 at 3950']);
+      rig.account.markNoticeShown(rig.account.notices.first);
+      await rig.pause();
+      rig.now = noon + 50000;
+      await rig.resume();
+      final summary = rig.account.awaySummary;
+      expect(events(summary), ['30 stop 1 triggered: 10 at 3950']);
+      expect(summary!.presentation, AwayPresentation.notice);
+      expect(rig.notices, isEmpty); // not there as well
+    });
+
+    test('a dividend of 0 is not worth a notice', () async {
+      final rig = _Rig(market: _market(dividends: [dividend(noon + 20000, 0)]));
+      await rig.start();
+      await rig.buy(10);
+      await rig.tickAt(noon + 20000);
+      expect(rig.events, hasLength(1));
+      expect(rig.notices, isEmpty);
+    });
+
+    /// 20 shares and a stop for 10 of them; the player has left at [noon].
+    Future<_Rig> leftWithMore(MarketSnapshot market) async {
+      final rig = _Rig(market: market);
+      await rig.start();
+      await rig.buy(20);
+      await rig.stop(10, 4000);
+      await rig.pause();
+      return rig;
+    }
+
+    void offline(_Rig rig) => rig.source.results
+      ..clear()
+      ..add(const RefreshResult.failed('offline'));
+
+    Future<void> online(_Rig rig) async {
+      rig.source.results
+        ..clear()
+        ..add(RefreshResult.updated);
+      await rig.market.refreshNow();
+      await rig.account.idle;
+    }
+
+    test('published data that has ended: it waits, and nothing waits for it',
+        () async {
+      final rig = await leftWithMore(_market(hours: 1));
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.dataEnded);
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isFalse);
+      await rig.pause();
+      expect(rig.mark, (noon, 9999916));
+
+      await rig.resume();
+      rig
+        ..source.cached = _market(hours: 12, c1: {
+          for (var i = 360; i < 12 * 360; i++) i: 3950,
+        }, dividends: [
+          dividend(noon + 150 * _minute, 85),
+        ])
+        ..now = noon + 3 * _hour;
+      await online(rig);
+      final summary = rig.account.awaySummary!;
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 2 * _hour));
+      expect(events(summary), ['3600 stop 1 triggered: 10 at 3950']);
+      // 99,157.16 + 394.60 in cash, 395.00 in shares; not yet the dividend.
+      expect((summary.beforeKurus, summary.afterKurus), (9999916, 9994676));
+      expect(rig.notices, ['9000 C1 pays 10 x 85 = 850']);
+    });
+
+    test('missing prices: the same', () async {
+      final rig = await leftWithMore(_market(hours: 1));
+      final holed = handSnapshot(windows: [
+        ticksFrom(noon, {'C1': List.filled(360, 4210)}),
+        ticksFrom(noon + 2 * _hour, {'C1': List.filled(3600, 3950)}),
+      ]);
+      rig
+        ..source.cached = holed
+        ..source.results.add(RefreshResult.updated)
+        ..now = noon + 3 * _hour;
+      await rig.resume();
+      expect(rig.account.tradeBlock(rig.now), TradeBlock.pricesMissing);
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.account.awayPending, isFalse);
+
+      rig
+        ..source.cached = falling(90 * _minute)
+        ..now = noon + 4 * _hour;
+      await online(rig);
+      final summary = rig.account.awaySummary!;
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 3 * _hour));
+      expect(events(summary), ['5400 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('an offline return: the summary ends at it, notices tell the rest',
+        () async {
+      final rig = await leftWithMore(_market(hours: 12, c1: {
+        for (var i = 360; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 150 * _minute, 85),
+      ]));
+      offline(rig);
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary, isNull);
+      expect(rig.notices, isEmpty);
+      await rig.tickAt(noon + 150 * _minute);
+      expect(rig.notices, ['9000 C1 pays 10 x 85 = 850']);
+      rig.account.markNoticeShown(rig.account.notices.single);
+
+      rig.now = noon + 3 * _hour;
+      await online(rig);
+      final summary = rig.account.awaySummary!;
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 2 * _hour));
+      expect(events(summary), ['3600 stop 1 triggered: 10 at 3950']);
+      expect((summary.beforeKurus, summary.afterKurus), (9999916, 9994676));
+      expect(rig.notices, isEmpty);
+      expect(await rig.account.markAwayShown(), isTrue);
+      expect(rig.mark, (noon + 2 * _hour, 9994676));
+      await rig.pause();
+      expect(rig.mark, (noon + 3 * _hour, 9995526));
+    });
+
+    test('with a device clock that is behind, up to the real return', () async {
+      final rig = await leftWithMore(_market(hours: 12, c1: {
+        for (var i = 360; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 125 * _minute, 85),
+      ]));
+      offline(rig);
+      rig
+        ..source.clock.offsetMs = -90 * _minute
+        ..now = noon + 2 * _hour;
+      await rig.resume();
+      expect(rig.cursor(), noon + 30 * _minute);
+      rig
+        ..source.clock.offsetMs = 0
+        ..now = noon + 130 * _minute;
+      await online(rig);
+      final summary = rig.account.awaySummary!;
+      expect((summary.sinceMs, summary.untilMs), (noon, noon + 2 * _hour));
+      expect(events(summary), ['3600 stop 1 triggered: 10 at 3950']);
+      expect(rig.notices, ['7500 C1 pays 10 x 85 = 850']);
+    });
+
+    test('what a notice has told is not in a later summary', () async {
+      final rig = await leftWithMore(_market(hours: 12, c1: {
+        for (var i = 360; i < 12 * 360; i++) i: 3950,
+      }, dividends: [
+        dividend(noon + 150 * _minute, 85),
+      ]));
+      offline(rig);
+      rig.now = noon + 2 * _hour;
+      await rig.resume();
+      await rig.tickAt(noon + 150 * _minute);
+      rig.account.markNoticeShown(rig.account.notices.single);
+      await rig.pause();
+      expect(rig.mark, (noon, 9999916));
+      rig
+        ..source.results.clear()
+        ..source.results.add(RefreshResult.unchanged)
+        ..now = noon + 4 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary!.untilMs, noon + 4 * _hour);
+      expect(events(rig.account.awaySummary),
+          ['3600 stop 1 triggered: 10 at 3950']);
+    });
+
+    test('a second pause does not replace the first one that still waits',
+        () async {
+      final rig = _Rig(market: falling(_hour));
+      await rig.start();
+      await rig.buy(10);
+      await rig.stop(10, 4000);
+      await rig.pause();
+      await rig.resume();
+      await rig.tickAt(noon + 10 * _minute);
+      final hold = rig.faults.gate = Completer<void>();
+      final order = rig.buy(1, id: 'running');
+      await pumpEventQueue();
+      _appState(AppLifecycleState.paused);
+      rig.now = noon + 2 * _hour;
+      _appState(AppLifecycleState.resumed);
+      await pumpEventQueue(); // the clock has been checked
+      _appState(AppLifecycleState.paused);
+      rig.faults.gate = null;
+      hold.complete();
+      expect(await order, isA<OrderDone>());
+      await rig.account.idle;
+      expect(rig.mark, (noon + 10 * _minute, 9999954));
+
+      rig.now = noon + 3 * _hour;
+      await rig.resume();
+      expect(rig.account.awaySummary!.sinceMs, noon + 10 * _minute);
+      expect(events(rig.account.awaySummary),
+          ['3600 stop 1 triggered: 10 at 3950']);
     });
 
     test('seen during the refresh of the next return: the rest comes', () async {

@@ -95,7 +95,7 @@ KVKK ve 5651 satırları hukuki görüş değildir. C canlıya çıkmadan önce 
 | Konu | Kural |
 | --- | --- |
 | Hangi saat? | Süre = yeni imleç − ayrılırkenki imleç. İmleç yayımlanmış son tick'i geçemez ve geri gitmez; cihaz saatini değiştirmek en çok 18 saat kazandırır |
-| Özet ne zaman hazır? | Açılış ya da dönüşten sonraki yenileme sunucuya ulaşınca (`clockChecked`), yakalama ve seviye değerlendirmesi bitince. İnternet yoksa özet bekler, oyun ve seviye penceresi beklemez |
+| Özet ne zaman hazır? | Açılış ya da dönüşten sonraki yenileme sunucuya ulaşınca (`clockChecked`), yakalama ve seviye değerlendirmesi bitince. İnternet yoksa, yayımlanmış veri bitmişse ya da fiyat eksikse özet bekler, oyun ve seviye penceresi beklemez. Geç gelen özet yalnız dönüş anına kadar olanı anlatır; sonrasını bildirimler anlatır |
 | Ayrılma anı | Uygulama arka plana geçerken imleç ve toplam değer yazılır. Gösterilecek özet varken yazılmaz, yoksa görülmeden silinirdi. Uygulama çökerse eski an kalır: özet biraz fazla söyler, eksik söylemez |
 | Değer değişimi | Şimdiki toplam − ayrılırkenki toplam. Dışarıdan para girmediği için fark kazanç ya da kayıptır. Biri bilinmiyorsa satır çıkmaz |
 | Piyasa sıfırlanırsa | Eski defter klasöre taşınır, 100.000 TL ile yeni defter açılır. Unvan, ders ve pop-up kayıtları taşınır (unvan geri alınmaz); para, hisse ve emir taşınmaz |
@@ -116,7 +116,7 @@ KVKK ve 5651 satırları hukuki görüş değildir. C canlıya çıkmadan önce 
 - **Para olayı:** zarar kes satışı, kapanan zarar kes, gerçekleşen ya da gerçekleşmeyen fon emri, 0'dan büyük temettü. En yeni 5 satır; fazlası "ve {n} hareket daha" olur ve Portföy'e götürür.
 - **Satırlar:** "Zarar kes çalıştı: 10 adet C1, ₺39,50 fiyattan satıldı. Hesabına ₺394,60 geçti." · "C1 10 adet için ₺8,50 temettü ödedi." · "Fon emrin gerçekleşti: 97,560975 pay DNGE." · "Fon emrin gerçekleşmedi, ayrılan para serbest." · "Zarar kes emrin kapandı: elinde bu hisse kalmamıştı."
 - Yokluk 2 günü geçtiyse ve satış varsa: "Eski satışların fiyatı yaklaşıktır."
-- **Haber:** yalnız eldeki ya da yokken satılan şirketlerin, `newsFeed`'de duran en yeni 3 haberi. İyi/kötü etiketi, "al/sat" sözü yoktur.
+- **Haber:** yalnız eldeki ya da yokken satılan şirketlerin, `newsFeed`'de duran en yeni 3 haberi; yokluk sırasında çıkmış şirket haberleridir, sektör haberi girmez. İyi/kötü etiketi, "al/sat" sözü yoktur.
 - **Seviye:** `progress.level > levelShown` ise tek satır: "Yeni unvan: Yatırımcı". Ayrıntıyı ardından gelen seviye penceresi anlatır.
 - **Sıra:** piyasa sıfırlama penceresi ya da tur → misafir uyarısı → özet → seviye penceresi → ders pop-up'ı. Açık bir işlem penceresi varsa hepsi onun kapanmasını bekler.
 - **Uygulama açıkken** çalışan zarar kes ve kapanan fon emri aynı cümleyle alttaki bildirimde görünür (#45 notu).

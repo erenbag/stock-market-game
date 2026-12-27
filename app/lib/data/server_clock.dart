@@ -56,5 +56,12 @@ class ServerClock {
   /// Estimated server time, UTC epoch ms.
   int nowMs() => _deviceNowMs() + offsetMs;
 
+  /// A moment that [timeOf] can turn into server time later, when the offset
+  /// may have been corrected.
+  int mark() => _deviceNowMs();
+
+  /// The server time of a [mark], by the offset of now.
+  int timeOf(int mark) => mark + offsetMs;
+
   Map<String, Object?> toJson() => {'offset_ms': offsetMs, 'synced': synced};
 }
